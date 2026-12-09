@@ -338,7 +338,7 @@ describe("the interface, end to end", () => {
     await clickText("Write it again");
     expect($("dialog[open] .past-stone .note").textContent).toMatch(/No folder is chosen/);
     await clickText("Close");
-    expect($(".title-art").textContent).toBe("WAYSTONE");
+    expect($(".title-art").getAttribute("aria-label")).toBe("Waystone");
   });
 
   it("holds the first quarterly meeting, resumes it where it was left, and lays a small stone", async () => {

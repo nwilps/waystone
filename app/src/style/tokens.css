@@ -17,6 +17,7 @@
   --colour-faint: #928374;
   --colour-border: #3c3836;
   --colour-accent: #fabd2f;
+  --colour-title: var(--colour-accent);
   --colour-on-accent: #1d2021;
   /* A quiet problem worth saying, never a toast. */
   --colour-problem: #fb4934;
@@ -34,8 +35,13 @@
   --size-heading: 19px;
   --size-step-heading: 23px;
   --size-title: 27px;
+  /* The ASCII title: never larger than this, smaller to fit the window. */
+  --size-title-art-max: 16px;
+  /* A monospace glyph's width over its font size (about 0.6), with room spare. */
+  --glyph-width: 0.62;
   --leading-body: 1.5;
   --leading-title: 1.1;
+  --leading-title-art: 1.15;
   --weight-regular: 400;
   --weight-bold: 700;
   --tracking-label: 0.08em;

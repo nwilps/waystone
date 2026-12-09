@@ -62,7 +62,7 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 - `content/` — text that ships with the app (ADR-0004): prompts and meeting scripts, one entry per
   line under `[section]` lines. `meetings/` holds, per meeting type, its script, its questionnaire
   (always asked) and its pool (drawn at random). All of it is drafts, marked `# DRAFT`, for Noah to
-  replace.
+  replace. `brand/` holds Noah's ASCII title, kept byte for byte (not a draft).
 - `src/scoring/` — the scoring engine. Pure TypeScript: no DOM, no database, no Tauri. Every
   tunable number is a named constant in `constants.ts`. One file per tracking style in `styles/`.
 - `src-tauri/` — the Rust shell. `src/database.rs` opens the database and applies migrations;

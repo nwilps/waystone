@@ -278,14 +278,26 @@ textarea.writing {
 
 /* The title: a placeholder for Noah's ASCII art (ui/title.ts). */
 
+/*
+ * The title takes the header's full width, and its art is sized to fit it:
+ * the container's width over the art's columns, each about one glyph wide.
+ * `--title-columns` is set from the art itself in title.ts.
+ */
 .title-art {
+  flex: 1 0 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.title-art-text {
   margin: 0;
   font-family: var(--face-interface);
-  font-size: var(--size-title);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-label);
-  line-height: var(--leading-title);
-  color: var(--colour-accent);
+  font-size: min(var(--size-title-art-max), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
+  font-weight: var(--weight-regular);
+  letter-spacing: normal;
+  line-height: var(--leading-title-art);
+  white-space: pre;
+  color: var(--colour-title);
 }
 
 /* The dashboard */
