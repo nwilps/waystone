@@ -1,0 +1,58 @@
+# DRAFT: placeholder wording for Noah to replace. Nothing here is final.
+#
+# What Waystone says at each scripted moment of the onboarding (ADR-0012).
+# Each [section] is one moment; each line under it is one paragraph. Lines
+# starting with # are comments. {name}, {year} and {next-year} are filled in.
+
+[opening]
+Welcome, {name}. This is your first meeting, and it takes two days.
+Today you look back at {year}, from memory: no numbers, just what you remember and how it felt.
+Tomorrow you look forward: what matters to you, where you are heading, and what you will do about it in {next-year}.
+Every meeting lays a stone on your cairn. This one lays the first.
+
+[reflect]
+Write freely. Nothing here is graded, and it saves as you type.
+
+[memories]
+Now the moments. One line each: the ones you would want to find again in ten years.
+
+[felt]
+Last, one number: how did {year} feel, overall, from 0 to 100? Go with your gut. Once it's in, it stays.
+
+[send-off]
+That's day one. Rest on it.
+Tomorrow you'll turn what you wrote into a plan.
+
+[day-two]
+Welcome back, {name}. Today is about {next-year} and beyond.
+
+[categories]
+What are the areas of your life you want to look after? Keep it to a handful.
+
+[category-felt]
+Before you plan anything: how did {year} feel in each of them? Once a score is in, it stays.
+
+[levels]
+How much does each one matter right now? Core, Important or Light.
+
+[vision]
+Picture yourself thirty years from now. What does a good life look like? Rough is fine; you'll sharpen it every December.
+
+[ten-year]
+Ten years from now: where do you need to be for that vision to be on its way?
+
+[five-year]
+Five years from now: what has to be true by then?
+
+[stepping-stones]
+The stepping stones: the big things to get done on the way to the five-year mark.
+
+[goals]
+Now {next-year}'s goals, area by area. Choose how each is tracked.
+
+[focus]
+Pick one area to lead with this first quarter, if one stands out.
+
+[reveal]
+Here is your path, from now to thirty years out.
+The first stone is set.

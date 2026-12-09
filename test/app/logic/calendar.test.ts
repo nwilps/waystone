@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import type { CheckIn, Goal, GoalVersion, Signal, SignalRating } from "../../../app/src/data/types.ts";
+import type { StyleConfig } from "../../../src/scoring/types.ts";
+import { dayState, gridSpan, logged, monthGrid, shiftMonth } from "../../../app/src/logic/calendar.ts";
+
+/** Invented example data. */
+const T = "2027-01-01T00:00:00.000Z";
+const version = (config: StyleConfig, effectiveOn: string, extra: Partial<GoalVersion> = {}): GoalVersion => ({
+  id: `v-${effectiveOn}-${config.style}`, effectiveOn, retired: false, recordedAt: T,
+  categoryId: "health", name: "A goal", priority: "Medium", elevated: false, style: config.style, config, ...extra,
+});
+const workouts: Goal = { id: "workouts", createdAt: T, versions: [version({ style: "frequency", per: "week", times: 4 }, "2027-01-01")] };
+const mood: Goal = { id: "mood", createdAt: T, versions: [version({ style: "rating", cadence: "weekly", target: 7 }, "2027-01-01")] };
+const energy: Signal = { id: "energy", createdAt: T, versions: [{ id: "s", effectiveOn: "2027-01-01", retired: false, recordedAt: T, name: "Energy" }] };
+const check = (goalId: string, day: string, value: CheckIn["value"]): CheckIn => ({ id: `${goalId}${day}`, goalId, day, value, loggedAt: T });
+const rate = (day: string, rating: number | null): SignalRating => ({ id: day, signalId: "energy", day, rating, loggedAt: T });
+
+describe("the check-in calendar's days (ADR-0015)", () => {
+  const today = "2027-01-08";
+
+  it("are full when every goal and Signal has an entry, partial with some, empty with none", () => {
+    const log = logged([check("workouts", "2027-01-05", { count: 0 }), check("workouts", "2027-01-06", { count: 1 })], [rate("2027-01-06", 6)]);
+    expect(dayState("2027-01-06", today, [workouts], [energy], log)).toBe("full");
+    expect(dayState("2027-01-05", today, [workouts], [energy], log)).toBe("partial");
+    expect(dayState("2027-01-07", today, [workouts], [energy], log)).toBe("empty");
+  });
+
+  it("count a cleared entry as not logged", () => {
+    const log = logged([check("workouts", "2027-01-05", null)], [rate("2027-01-05", null)]);
+    expect(dayState("2027-01-05", today, [workouts], [energy], log)).toBe("empty");
+  });
+
+  it("count a weekly rating on every day of its week", () => {
+    const log = logged([check("mood", "2027-01-05", { rating: 6 })], []);
+    expect(dayState("2027-01-08", today, [mood], [], log)).toBe("full");
+    expect(dayState("2027-01-03", today, [mood], [], log)).toBe("empty");
+  });
+
+  it("have nothing to log before the goals start or after they retire, and are future after today", () => {
+    const retired: Goal = {
+      ...workouts,
+      versions: [...workouts.versions, version({ style: "frequency", per: "week", times: 4 }, "2027-01-07", { id: "r", retired: true, reason: "Swapped" })],
+    };
+    const log = logged([], []);
+    expect(dayState("2026-12-31", today, [workouts], [], log)).toBe("nothing-to-log");
+    expect(dayState("2027-01-07", today, [retired], [], log)).toBe("nothing-to-log");
+    expect(dayState("2027-01-09", today, [workouts], [], log)).toBe("future");
+  });
+});
+
+describe("the calendar's month grid", () => {
+  it("runs Monday to Sunday, blank outside the month", () => {
+    const grid = monthGrid(2027, 2);
+    expect(grid[0]).toEqual(["2027-02-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05", "2027-02-06", "2027-02-07"]);
+    expect(grid).toHaveLength(4);
+    const march = monthGrid(2027, 3);
+    expect(march.at(-1)).toEqual(["2027-03-29", "2027-03-30", "2027-03-31", null, null, null, null]);
+    expect(gridSpan(2027, 3)).toEqual({ start: "2027-03-01", end: "2027-04-04" });
+  });
+
+  it("steps across years", () => {
+    expect(shiftMonth(2027, 1, -1)).toEqual([2026, 12]);
+    expect(shiftMonth(2026, 12, 1)).toEqual([2027, 1]);
+  });
+});

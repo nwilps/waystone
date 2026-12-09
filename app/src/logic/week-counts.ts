@@ -1,0 +1,68 @@
+/**
+ * This week's plain counts for each goal (ADR-0010, ADR-0015): "3 of 4",
+ * "1,200 of 2,000 words". Never a percentage, a score or a quarter total.
+ */
+import { daysOf, type Day, type Span } from "../../../src/scoring/days.ts";
+import { field } from "../../../src/scoring/styles/shared.ts";
+import type { CheckInValue, StyleConfig } from "../../../src/scoring/types.ts";
+import { weeklyAmount } from "./styles.ts";
+
+export interface WeekCount {
+  readonly done: number;
+  /** This week's target or limit, when the goal has one per week. */
+  readonly target: number | null;
+  /** 'of' a target to reach, or 'limit' for one not to pass. */
+  readonly kind: "of" | "limit" | "rated";
+  readonly unit: string;
+}
+
+/** A goal's count for one week, from each day's current value. */
+export function weekCount(
+  config: StyleConfig,
+  values: ReadonlyMap<Day, NonNullable<CheckInValue>>,
+  week: Span,
+): WeekCount {
+  const days = daysOf(week);
+  const sum = (name: "count" | "amount") => days.reduce((total, day) => total + (field(values.get(day), name) ?? 0), 0);
+  switch (config.style) {
+    case "frequency": {
+      const target = config.per === "day" ? config.times * 7 : config.per === "week" ? config.times : null;
+      return { done: sum("count"), target, kind: "of", unit: "" };
+    }
+    case "negative-frequency": {
+      const target = config.per === "day" ? config.limit * 7 : config.per === "week" ? config.limit : null;
+      return { done: sum("count"), target, kind: "limit", unit: "" };
+    }
+    case "qualitative":
+      if (config.kind === "concrete") {
+        return { done: sum("amount"), target: weeklyAmount(config), kind: "of", unit: config.unit?.trim() ?? "" };
+      } else {
+        const sessions = days.filter((day) => {
+          const value = values.get(day);
+          return value !== undefined && "done" in value && value.done;
+        }).length;
+        return { done: sessions, target: config.sessionsPerWeek, kind: "of", unit: "sessions" };
+      }
+    case "rating": {
+      const rated = days.filter((day) => field(values.get(day), "rating") !== undefined).length;
+      return config.cadence === "daily"
+        ? { done: rated, target: 7, kind: "rated", unit: "days" }
+        : { done: Math.min(rated, 1), target: 1, kind: "rated", unit: "week" };
+    }
+  }
+}
+
+const n = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 1 });
+
+/** The count in words: "3 of 4", "1,200 of 2,000 words", "1, limit 2", "rated 5 of 7 days". */
+export function formatWeekCount(count: WeekCount): string {
+  const unit = count.unit ? ` ${count.unit}` : "";
+  if (count.kind === "rated") {
+    if (count.unit === "week") return count.done > 0 ? "rated this week" : "not rated yet this week";
+    return `rated ${count.done} of ${count.target} days`;
+  }
+  if (count.kind === "limit") {
+    return count.target === null ? `${n(count.done)} this week` : `${n(count.done)}, limit ${n(count.target)}`;
+  }
+  return count.target === null ? `${n(count.done)}${unit} this week` : `${n(count.done)} of ${n(count.target)}${unit}`;
+}

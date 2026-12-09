@@ -1,0 +1,22 @@
+# DRAFT: placeholder prompts for Noah to replace. Nothing here is final.
+#
+# The guided reflection on day one of the onboarding (ADR-0012): free writing
+# about the year that is ending, one prompt per screen, in this order.
+#
+# Format (ADR-0004): one question per line, grouped under a [bucket] line.
+# Bucket names are internal labels and are never shown. Lines starting with #
+# are comments.
+
+[looking-back]
+What happened this year? Write whatever comes to mind first.
+What took up most of your time and attention?
+
+[highs-and-lows]
+What went better than you expected?
+What was hard, and how did you get through it?
+
+[people]
+Who mattered most to you this year?
+
+[carry-forward]
+What do you want to carry into next year, and what do you want to leave behind?

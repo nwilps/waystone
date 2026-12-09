@@ -32,6 +32,8 @@ export interface ConcreteQualitativeConfig {
   readonly kind: "concrete";
   readonly target: { readonly amount: number; readonly per: "session" | "week" | "month" | "year" };
   readonly sessionsPerWeek: number;
+  /** What is counted ("words", "pages"), for display only. */
+  readonly unit?: string;
 }
 
 /** Qualitative, vague (ADR-0008): sessions a week, each rated 1–10. Logged as done, with a rating. */

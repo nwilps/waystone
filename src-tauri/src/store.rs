@@ -524,7 +524,10 @@ pub struct VersionStamp {
     pub id: String,
     pub effective_on: String,
     pub retired: bool,
+    // Left out when empty, so a version reads as the scoring engine's `Versioned`.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub meeting_id: Option<String>,
     pub recorded_at: String,
 }
