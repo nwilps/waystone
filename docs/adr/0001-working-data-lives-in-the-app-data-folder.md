@@ -1,6 +1,6 @@
 # Working data lives in the app-data folder; reports live elsewhere
 
-*Decided 2026-12-08 with Noah. Amended by ADR-0003.*
+*Decided 2026-12-08 with Noah. Amended by ADR-0003; automatic backups are added by ADR-0014.*
 
 Waystone's working data (meeting answers, the daily log, categories, goals, the trajectory,
 settings, time-capsule questions, which questions have been drawn) lives in the platform's normal

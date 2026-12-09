@@ -1,6 +1,6 @@
 # The blind felt score, and Waystone as dungeon master
 
-*Decided 2026-12-08 with Noah. Amends ADR-0007's running progress.*
+*Decided 2026-12-08 with Noah. Amends ADR-0007's running progress. The felt-score scale is set by ADR-0012.*
 
 The current quarter's scores stay hidden until its meeting.
 

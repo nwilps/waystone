@@ -1,6 +1,6 @@
 # Scoring qualitative goals
 
-*Decided 2026-12-08 with Noah.*
+*Decided 2026-12-08 with Noah. Its second worked example was corrected by ADR-0016.*
 
 Qualitative goals combine showing up with how well it went. There are two kinds, chosen when the goal
 is set, weighted by how trustworthy the quality measure is.
@@ -16,7 +16,9 @@ derives per-session and per-week targets (100,000 words a year at 4 sessions a w
   ones within the week. Capped at 100 for scoring, with the real number shown as overflow. Nothing
   carries past the week.
 
-Against 4 × 500 a week, two 1,000-word sessions give 25% × 50 + 75% × 100 = 87.5.
+Against 4 × 500 a week, two 1,000-word sessions give 25% × 50 + 75% × 100 = 87.5, and four 200-word
+sessions give 25% × 40 + 75% × 40 = 40 (each session earns 0.4 of its credit, and the week pools
+800 of 2,000). Extra words always count toward the weekly total.
 
 **Vague (a 1–10 rating: focus during prayer, reading comprehension).** Showing up carries most of
 the weight: **sessions done, 75%** (scored like frequency) and **average rating, 25%**, across the
@@ -31,8 +33,3 @@ splits are starting values. A goal can switch kinds like any style switch (ADR-0
 **Rejected.** A flat 50/50 per session (treats a word count and a feeling as equally reliable, and
 wastes the extra words of a big session).
 
-## Open
-
-The decision's second example ("four 200-word sessions → 25% × 100 + 75% × 40 = 55") counts four
-short sessions as full consistency, which disagrees with its own partial-credit rule (which gives
-40). The code follows the rule; Noah to confirm.

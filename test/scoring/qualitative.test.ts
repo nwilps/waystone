@@ -48,12 +48,7 @@ describe("qualitative, concrete (ADR-0008)", () => {
     expect(result.sessions).toBeCloseTo((100 * 0.6) / 4, 10);
   });
 
-  it("four 200-word sessions: the rule's partial credit gives 40, not the decision's example 55 (flagged)", () => {
-    // ADR-0008's rule gives each session partial credit (200 of 500 = 0.4), so
-    // consistency is 4 × 0.4 / 4 = 40 and the week 25% × 40 + 75% × 40 = 40.
-    // D8's worked example counts the four sessions as full consistency
-    // (25% × 100 + 75% × 40 = 55). The two disagree; the rule text is followed
-    // and the disagreement is raised in the pull request.
+  it("four 200-word sessions against 4 × 500: 25% × 40 + 75% × 40 = 40", () => {
     const result = concreteWeek([200, 200, 200, 200], fourByFiveHundred);
     expect(result.sessions).toBeCloseTo(40, 10);
     expect(result.pooled).toBeCloseTo(40, 10);
