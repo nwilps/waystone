@@ -79,7 +79,8 @@ describe("migrations", () => {
       expect.arrayContaining([
         "this_device", "settings", "meetings", "categories", "category_versions", "goals", "goal_versions",
         "check_ins", "signals", "signal_versions", "signal_ratings", "tasks", "task_versions", "focus_choices",
-        "felt_scores", "reports",
+        "felt_scores", "reports", "profile_entries", "meeting_steps", "meeting_answers", "memories",
+        "trajectory_items", "trajectory_versions", "drafts",
       ]),
     );
   });
@@ -234,5 +235,94 @@ describe("tasks and signals (ADR-0009, ADR-0011)", () => {
     rate("a", 6, "2027-01-04T08:00:00.000Z");
     rate("b", 8, "2027-01-04T21:00:00.000Z");
     expect(db.prepare("SELECT rating FROM signal_ratings_current").all()).toEqual([{ rating: 8 }]);
+  });
+});
+
+describe("onboarding and the dashboard (migration 2)", () => {
+  beforeEach(() => {
+    db.exec(`INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id)
+             VALUES ('y1', 'yearly', '2025-12-29', '2027-01-03', '${T}', 'laptop')`);
+  });
+
+  it("keep the name and birthday as entries, newest wins", () => {
+    const entry = (id: string, key: string, value: string, at: string) =>
+      db.prepare("INSERT INTO profile_entries (id, key, value, recorded_at, device_id) VALUES (?, ?, ?, ?, 'laptop')").run(id, key, value, at);
+    entry("a", "name", "Sam", "2026-12-30T08:00:00.000Z");
+    entry("b", "name", "Sam Example", "2026-12-30T09:00:00.000Z");
+    entry("c", "birthday", "1990-04-12", "2026-12-30T08:00:00.000Z");
+    expect(db.prepare("SELECT key, value FROM profile_current ORDER BY key").all()).toEqual([
+      { key: "birthday", value: "1990-04-12" },
+      { key: "name", value: "Sam Example" },
+    ]);
+    expect(() => entry("d", "birthday", "12 April", T)).toThrow(/CHECK/);
+    expect(() => entry("e", "name", "  ", T)).toThrow(/CHECK/);
+    expect(() => db.exec("UPDATE profile_entries SET value = 'x'")).toThrow(/new entry/);
+  });
+
+  it("record each step reached, and never change them", () => {
+    db.exec(`INSERT INTO meeting_steps (meeting_id, step, reached_at, device_id) VALUES ('y1', 'profile', '${T}', 'laptop')`);
+    expect(() => db.exec("DELETE FROM meeting_steps")).toThrow(/as they happened/);
+  });
+
+  it("let answers and memories change while the meeting is open, and fix them once it ends", () => {
+    db.exec(`INSERT INTO meeting_answers (meeting_id, bucket, prompt, answer, created_at, updated_at, device_id)
+             VALUES ('y1', 'year', 'What surprised you?', 'The garden', '${T}', '${T}', 'laptop')`);
+    db.exec(`INSERT INTO memories (id, meeting_id, text, created_at, updated_at, device_id)
+             VALUES ('m1', 'y1', 'Swimming in the lake', '${T}', '${T}', 'laptop'),
+                    ('m2', 'y1', 'A typo', '${T}', '${T}', 'laptop')`);
+    db.exec("UPDATE meeting_answers SET answer = 'The garden, mostly'");
+    db.exec("DELETE FROM memories WHERE id = 'm2'");
+    expect(() => db.exec("DELETE FROM meeting_answers")).toThrow(/never deleted/);
+    expect(() =>
+      db.exec(`INSERT INTO meeting_answers (meeting_id, bucket, prompt, answer, created_at, updated_at, device_id)
+               VALUES ('y1', 'year', 'What surprised you?', 'Again', '${T}', '${T}', 'laptop')`),
+    ).toThrow(/UNIQUE/);
+    expect(() =>
+      db.exec(`INSERT INTO memories (meeting_id, text, created_at, updated_at, device_id)
+               VALUES ('y1', 'Two' || char(10) || 'lines', '${T}', '${T}', 'laptop')`),
+    ).toThrow(/CHECK/);
+
+    db.exec(`UPDATE meetings SET finished_at = '${T}'`);
+    expect(() => db.exec("UPDATE meeting_answers SET answer = 'later'")).toThrow(/over/);
+    expect(() => db.exec("UPDATE memories SET text = 'later'")).toThrow(/over/);
+    expect(() => db.exec("DELETE FROM memories")).toThrow(/over/);
+  });
+
+  it("keep a felt score's note with it, locked", () => {
+    db.exec(`INSERT INTO felt_scores (meeting_id, scope, score, note, entered_at, device_id)
+             VALUES ('y1', 'overall', 64, 'A slow spring', '${T}', 'laptop')`);
+    expect(db.prepare("SELECT note FROM felt_scores").get()).toEqual({ note: "A slow spring" });
+    expect(() => db.exec("UPDATE felt_scores SET note = NULL")).toThrow(/lock/);
+  });
+
+  it("keep one vision, any number of stepping stones, and every dated change", () => {
+    const item = (id: string, kind: string) =>
+      db.prepare("INSERT INTO trajectory_items (id, kind, created_at, device_id) VALUES (?, ?, ?, 'laptop')").run(id, kind, T);
+    item("v", "vision");
+    item("s1", "stepping-stone");
+    item("s2", "stepping-stone");
+    expect(() => item("v2", "vision")).toThrow(/UNIQUE/);
+    expect(() => item("x", "someday")).toThrow(/CHECK/);
+
+    const version = (itemId: string, text: string, retired: number, reason: string | null, meeting: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO trajectory_versions (item_id, effective_on, text, retired, reason, meeting_id, recorded_at, device_id)
+           VALUES (?, '2026-12-31', ?, ?, ?, ?, ?, 'laptop')`,
+        )
+        .run(itemId, text, retired, reason, meeting, T);
+    version("v", "A quiet house by the sea", 0, null, null);
+    expect(() => version("s1", "Learn to sail", 1, null, null)).toThrow(/CHECK/);
+    expect(() => version("v", "A house by a lake", 0, null, "y1")).toThrow(/CHECK/);
+    version("v", "A house by a lake", 0, "Moved inland", "y1");
+    expect(() => db.exec("UPDATE trajectory_versions SET text = 'x'")).toThrow(/kept as they were/);
+    expect(() => db.exec("DELETE FROM trajectory_items")).toThrow(/never deleted/);
+  });
+
+  it("keep drafts as plain editable text", () => {
+    db.exec(`INSERT INTO drafts (key, text, updated_at) VALUES ('vision', 'A quiet', '${T}')`);
+    db.exec("UPDATE drafts SET text = 'A quiet house'");
+    db.exec("DELETE FROM drafts");
+    expect(db.prepare("SELECT count(*) AS n FROM drafts").get()).toEqual({ n: 0 });
   });
 });

@@ -1,0 +1,1782 @@
+//! Every read and write the webview may make, as plain functions on a
+//! connection. `commands.rs` wraps each in a Tauri command; the webview never
+//! sends SQL (ADR-0003).
+//!
+//! The database enforces the history rules with CHECKs and triggers
+//! (migrations 0001 and 0002); these functions add what SQL can't express
+//! neatly: the style settings, a check-in fitting the goal on its day, the
+//! 0–100 felt scale, and the moment and device of every row.
+
+use crate::styles;
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::sync::atomic::{AtomicI64, Ordering};
+
+/// Errors are plain sentences, shown to the user as they are.
+pub type Result<T> = std::result::Result<T, String>;
+
+fn sql(error: rusqlite::Error) -> String {
+    // A trigger's RAISE message is already a plain sentence; pass it through.
+    match &error {
+        rusqlite::Error::SqliteFailure(_, Some(message))
+            if !message.contains("constraint failed") =>
+        {
+            message.clone()
+        }
+        _ => format!("That couldn't be saved ({error})."),
+    }
+}
+
+static LAST_MOMENT: AtomicI64 = AtomicI64::new(0);
+
+/// Now, in UTC ISO 8601 with milliseconds. Each call is later than the last,
+/// so the newest row always wins even when two land in one millisecond.
+pub fn now(connection: &Connection) -> Result<String> {
+    let clock = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let mut last = LAST_MOMENT.load(Ordering::SeqCst);
+    let ms = loop {
+        let next = clock.max(last + 1);
+        match LAST_MOMENT.compare_exchange(last, next, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => break next,
+            Err(seen) => last = seen,
+        }
+    };
+    connection
+        .query_row(
+            "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', ?1 / 1000.0, 'unixepoch')",
+            [ms],
+            |row| row.get(0),
+        )
+        .map_err(sql)
+}
+
+pub fn device(connection: &Connection) -> Result<String> {
+    connection
+        .query_row("SELECT id FROM this_device", [], |row| row.get(0))
+        .map_err(sql)
+}
+
+/// An empty or blank reason is no reason.
+fn reason(text: &Option<String>) -> Option<String> {
+    text.as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+}
+
+fn is_day(text: &str) -> bool {
+    let b = text.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b.iter()
+            .enumerate()
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+}
+
+fn check_day(text: &str) -> Result<()> {
+    if is_day(text) {
+        Ok(())
+    } else {
+        Err(format!("\"{text}\" isn't a date."))
+    }
+}
+
+// ---------------------------------------------------------------- profile
+
+#[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    pub name: Option<String>,
+    pub birthday: Option<String>,
+}
+
+pub fn profile(connection: &Connection) -> Result<Profile> {
+    let mut statement = connection
+        .prepare("SELECT key, value FROM profile_current WHERE key IN ('name', 'birthday')")
+        .map_err(sql)?;
+    let mut out = Profile::default();
+    let rows = statement
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(sql)?;
+    for row in rows {
+        let (key, value) = row.map_err(sql)?;
+        match key.as_str() {
+            "name" => out.name = Some(value),
+            _ => out.birthday = Some(value),
+        }
+    }
+    Ok(out)
+}
+
+/// Records the name and birthday; only what changed gets a new entry.
+pub fn set_profile(connection: &Connection, name: &str, birthday: &str) -> Result<Profile> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Your name can't be empty.".into());
+    }
+    check_day(birthday)?;
+    let current = profile(connection)?;
+    let device = device(connection)?;
+    for (key, value, held) in [
+        ("name", name, current.name),
+        ("birthday", birthday, current.birthday),
+    ] {
+        if held.as_deref() == Some(value) {
+            continue;
+        }
+        connection
+            .execute(
+                "INSERT INTO profile_entries (key, value, recorded_at, device_id) VALUES (?1, ?2, ?3, ?4)",
+                params![key, value, now(connection)?, device],
+            )
+            .map_err(sql)?;
+    }
+    profile(connection)
+}
+
+// ---------------------------------------------------------------- meetings
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Meeting {
+    pub id: String,
+    pub kind: String,
+    pub period_start: String,
+    pub period_end: String,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StepReached {
+    pub step: String,
+    pub reached_at: String,
+}
+
+/// The onboarding: the first yearly meeting (ADR-0012), and every step reached.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Onboarding {
+    pub meeting: Option<Meeting>,
+    pub steps: Vec<StepReached>,
+}
+
+fn meeting_row(row: &Row) -> rusqlite::Result<Meeting> {
+    Ok(Meeting {
+        id: row.get(0)?,
+        kind: row.get(1)?,
+        period_start: row.get(2)?,
+        period_end: row.get(3)?,
+        started_at: row.get(4)?,
+        finished_at: row.get(5)?,
+    })
+}
+
+const MEETING_COLUMNS: &str = "id, kind, period_start, period_end, started_at, finished_at";
+
+fn first_yearly(connection: &Connection) -> Result<Option<Meeting>> {
+    connection
+        .query_row(
+            &format!(
+                "SELECT {MEETING_COLUMNS} FROM meetings WHERE kind = 'yearly' ORDER BY started_at, id LIMIT 1"
+            ),
+            [],
+            meeting_row,
+        )
+        .optional()
+        .map_err(sql)
+}
+
+pub fn onboarding(connection: &Connection) -> Result<Onboarding> {
+    let Some(meeting) = first_yearly(connection)? else {
+        return Ok(Onboarding {
+            meeting: None,
+            steps: vec![],
+        });
+    };
+    let mut statement = connection
+        .prepare("SELECT step, reached_at FROM meeting_steps WHERE meeting_id = ?1 ORDER BY reached_at, id")
+        .map_err(sql)?;
+    let steps = statement
+        .query_map([&meeting.id], |row| {
+            Ok(StepReached {
+                step: row.get(0)?,
+                reached_at: row.get(1)?,
+            })
+        })
+        .map_err(sql)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(sql)?;
+    Ok(Onboarding {
+        meeting: Some(meeting),
+        steps,
+    })
+}
+
+/// Starts the onboarding meeting, or returns the one already started.
+pub fn begin_onboarding(
+    connection: &Connection,
+    period_start: &str,
+    period_end: &str,
+) -> Result<Onboarding> {
+    check_day(period_start)?;
+    check_day(period_end)?;
+    if first_yearly(connection)?.is_none() {
+        connection
+            .execute(
+                "INSERT INTO meetings (kind, period_start, period_end, started_at, device_id)
+                 VALUES ('yearly', ?1, ?2, ?3, ?4)",
+                params![
+                    period_start,
+                    period_end,
+                    now(connection)?,
+                    device(connection)?
+                ],
+            )
+            .map_err(sql)?;
+    }
+    onboarding(connection)
+}
+
+fn open_meeting(connection: &Connection, meeting_id: &str) -> Result<()> {
+    let finished: Option<Option<String>> = connection
+        .query_row(
+            "SELECT finished_at FROM meetings WHERE id = ?1",
+            [meeting_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(sql)?;
+    match finished {
+        None => Err("That meeting doesn't exist.".into()),
+        Some(Some(_)) => Err("That meeting is over.".into()),
+        Some(None) => Ok(()),
+    }
+}
+
+/// Records that the user reached a step; the newest is where the meeting reopens.
+pub fn reach_step(connection: &Connection, meeting_id: &str, step: &str) -> Result<StepReached> {
+    open_meeting(connection, meeting_id)?;
+    let reached_at = now(connection)?;
+    connection
+        .execute(
+            "INSERT INTO meeting_steps (meeting_id, step, reached_at, device_id) VALUES (?1, ?2, ?3, ?4)",
+            params![meeting_id, step, reached_at, device(connection)?],
+        )
+        .map_err(sql)?;
+    Ok(StepReached {
+        step: step.into(),
+        reached_at,
+    })
+}
+
+pub fn finish_meeting(connection: &Connection, meeting_id: &str) -> Result<Meeting> {
+    open_meeting(connection, meeting_id)?;
+    connection
+        .execute(
+            "UPDATE meetings SET finished_at = ?2 WHERE id = ?1",
+            params![meeting_id, now(connection)?],
+        )
+        .map_err(sql)?;
+    connection
+        .query_row(
+            &format!("SELECT {MEETING_COLUMNS} FROM meetings WHERE id = ?1"),
+            [meeting_id],
+            meeting_row,
+        )
+        .map_err(sql)
+}
+
+// ---------------------------------------------------------------- answers and memories
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Answer {
+    pub bucket: String,
+    pub prompt: String,
+    pub answer: String,
+    pub updated_at: String,
+}
+
+pub fn answers(connection: &Connection, meeting_id: &str) -> Result<Vec<Answer>> {
+    let mut statement = connection
+        .prepare("SELECT bucket, prompt, answer, updated_at FROM meeting_answers WHERE meeting_id = ?1 ORDER BY created_at")
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([meeting_id], |row| {
+            Ok(Answer {
+                bucket: row.get(0)?,
+                prompt: row.get(1)?,
+                answer: row.get(2)?,
+                updated_at: row.get(3)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+/// Saves an answer as it is typed: one row per prompt, rewritten while the meeting is open.
+pub fn save_answer(
+    connection: &Connection,
+    meeting_id: &str,
+    bucket: &str,
+    prompt: &str,
+    answer: &str,
+) -> Result<()> {
+    open_meeting(connection, meeting_id)?;
+    let at = now(connection)?;
+    connection
+        .execute(
+            "INSERT INTO meeting_answers (meeting_id, bucket, prompt, answer, created_at, updated_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)
+             ON CONFLICT (meeting_id, prompt) DO UPDATE SET answer = excluded.answer, updated_at = excluded.updated_at",
+            params![meeting_id, bucket, prompt, answer, at, device(connection)?],
+        )
+        .map_err(sql)?;
+    Ok(())
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Memory {
+    pub id: String,
+    pub text: String,
+    pub created_at: String,
+}
+
+fn one_line(text: &str) -> Result<String> {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.is_empty() {
+        Err("A memory needs a few words.".into())
+    } else {
+        Ok(line)
+    }
+}
+
+pub fn memories(connection: &Connection, meeting_id: &str) -> Result<Vec<Memory>> {
+    let mut statement = connection
+        .prepare("SELECT id, text, created_at FROM memories WHERE meeting_id = ?1 ORDER BY created_at, id")
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([meeting_id], |row| {
+            Ok(Memory {
+                id: row.get(0)?,
+                text: row.get(1)?,
+                created_at: row.get(2)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+pub fn add_memory(connection: &Connection, meeting_id: &str, text: &str) -> Result<Memory> {
+    open_meeting(connection, meeting_id)?;
+    let text = one_line(text)?;
+    let at = now(connection)?;
+    let id: String = connection
+        .query_row(
+            "INSERT INTO memories (meeting_id, text, created_at, updated_at, device_id)
+             VALUES (?1, ?2, ?3, ?3, ?4) RETURNING id",
+            params![meeting_id, text, at, device(connection)?],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    Ok(Memory {
+        id,
+        text,
+        created_at: at,
+    })
+}
+
+pub fn edit_memory(connection: &Connection, id: &str, text: &str) -> Result<()> {
+    let text = one_line(text)?;
+    connection
+        .execute(
+            "UPDATE memories SET text = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, text, now(connection)?],
+        )
+        .map_err(sql)?;
+    Ok(())
+}
+
+pub fn remove_memory(connection: &Connection, id: &str) -> Result<()> {
+    connection
+        .execute("DELETE FROM memories WHERE id = ?1", [id])
+        .map_err(sql)?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------- felt scores
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FeltScore {
+    pub scope: String,
+    pub category_id: Option<String>,
+    pub goal_id: Option<String>,
+    pub score: f64,
+    pub note: Option<String>,
+    pub entered_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewFeltScore {
+    pub meeting_id: String,
+    pub scope: String,
+    pub category_id: Option<String>,
+    pub goal_id: Option<String>,
+    pub score: f64,
+    pub note: Option<String>,
+}
+
+pub fn felt_scores(connection: &Connection, meeting_id: &str) -> Result<Vec<FeltScore>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT scope, category_id, goal_id, score, note, entered_at FROM felt_scores
+             WHERE meeting_id = ?1 ORDER BY entered_at",
+        )
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([meeting_id], |row| {
+            Ok(FeltScore {
+                scope: row.get(0)?,
+                category_id: row.get(1)?,
+                goal_id: row.get(2)?,
+                score: row.get(3)?,
+                note: row.get(4)?,
+                entered_at: row.get(5)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+/// Enters a felt score, 0 to 100 (ADR-0012). It locks at once (ADR-0010).
+pub fn enter_felt_score(connection: &Connection, input: &NewFeltScore) -> Result<FeltScore> {
+    open_meeting(connection, &input.meeting_id)?;
+    if !(0.0..=100.0).contains(&input.score) {
+        return Err("A felt score is between 0 and 100.".into());
+    }
+    let note = reason(&input.note);
+    let at = now(connection)?;
+    connection
+        .execute(
+            "INSERT INTO felt_scores (meeting_id, scope, category_id, goal_id, score, note, entered_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![input.meeting_id, input.scope, input.category_id, input.goal_id, input.score, note, at, device(connection)?],
+        )
+        .map_err(|error| match error {
+            rusqlite::Error::SqliteFailure(e, _) if e.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE => {
+                "That score is already locked in.".to_string()
+            }
+            other => sql(other),
+        })?;
+    Ok(FeltScore {
+        scope: input.scope.clone(),
+        category_id: input.category_id.clone(),
+        goal_id: input.goal_id.clone(),
+        score: input.score,
+        note,
+        entered_at: at,
+    })
+}
+
+// ---------------------------------------------------------------- drafts
+
+pub fn draft(connection: &Connection, key: &str) -> Result<Option<String>> {
+    connection
+        .query_row("SELECT text FROM drafts WHERE key = ?1", [key], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(sql)
+}
+
+/// Keeps text while it is typed. Saving `None` clears the draft.
+pub fn save_draft(connection: &Connection, key: &str, text: Option<&str>) -> Result<()> {
+    match text {
+        Some(text) => connection.execute(
+            "INSERT INTO drafts (key, text, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (key) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at",
+            params![key, text, now(connection)?],
+        ),
+        None => connection.execute("DELETE FROM drafts WHERE key = ?1", [key]),
+    }
+    .map_err(sql)?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------- versioned things
+
+/// What every dated version carries (ADR-0005).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionStamp {
+    pub id: String,
+    pub effective_on: String,
+    pub retired: bool,
+    pub reason: Option<String>,
+    pub meeting_id: Option<String>,
+    pub recorded_at: String,
+}
+
+/// What every new version is given besides its own fields.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Change {
+    pub effective_on: String,
+    #[serde(default)]
+    pub retired: bool,
+    pub reason: Option<String>,
+    pub meeting_id: Option<String>,
+}
+
+impl Change {
+    fn check(&self) -> Result<Option<String>> {
+        check_day(&self.effective_on)?;
+        let reason = reason(&self.reason);
+        if reason.is_none() && self.retired {
+            return Err("Say why, so the record shows it.".into());
+        }
+        if reason.is_none() && self.meeting_id.is_some() {
+            return Err("Changes at a meeting need a reason.".into());
+        }
+        Ok(reason)
+    }
+}
+
+fn stamp(row: &Row, at: usize) -> rusqlite::Result<VersionStamp> {
+    Ok(VersionStamp {
+        id: row.get(at)?,
+        effective_on: row.get(at + 1)?,
+        retired: row.get::<_, i64>(at + 2)? == 1,
+        reason: row.get(at + 3)?,
+        meeting_id: row.get(at + 4)?,
+        recorded_at: row.get(at + 5)?,
+    })
+}
+
+const STAMP: &str = "id, effective_on, retired, reason, meeting_id, recorded_at";
+
+/// Groups version rows (already ordered by owner) under their owners.
+fn group<V>(rows: Vec<(String, String, V)>) -> Vec<(String, String, Vec<V>)> {
+    let mut out: Vec<(String, String, Vec<V>)> = vec![];
+    for (owner, created_at, version) in rows {
+        match out.last_mut() {
+            Some((id, _, versions)) if *id == owner => versions.push(version),
+            _ => out.push((owner, created_at, vec![version])),
+        }
+    }
+    out
+}
+
+/// Creates the identity row when there is none yet, and returns its ID.
+fn identity(
+    connection: &Connection,
+    table: &str,
+    id: &Option<String>,
+    extra: &[(&str, &str)],
+) -> Result<String> {
+    if let Some(id) = id {
+        let found: Option<String> = connection
+            .query_row(
+                &format!("SELECT id FROM {table} WHERE id = ?1"),
+                [id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(sql)?;
+        return found.ok_or_else(|| "That no longer exists.".to_string());
+    }
+    let mut columns = vec!["created_at", "device_id"];
+    let mut values = vec![now(connection)?, device(connection)?];
+    for (column, value) in extra {
+        columns.push(column);
+        values.push((*value).to_string());
+    }
+    let marks = (1..=values.len())
+        .map(|i| format!("?{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    connection
+        .query_row(
+            &format!(
+                "INSERT INTO {table} ({}) VALUES ({marks}) RETURNING id",
+                columns.join(", ")
+            ),
+            rusqlite::params_from_iter(values.iter()),
+            |row| row.get(0),
+        )
+        .map_err(sql)
+}
+
+// Categories
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryVersion {
+    #[serde(flatten)]
+    pub stamp: VersionStamp,
+    pub name: String,
+    pub level: String,
+    pub tasks_priority: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Category {
+    pub id: String,
+    pub created_at: String,
+    pub versions: Vec<CategoryVersion>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewCategoryVersion {
+    /// None creates the category.
+    pub category_id: Option<String>,
+    pub name: String,
+    pub level: String,
+    pub tasks_priority: Option<String>,
+    #[serde(flatten)]
+    pub change: Change,
+}
+
+pub fn categories(connection: &Connection) -> Result<Vec<Category>> {
+    let mut statement = connection
+        .prepare(&format!(
+            "SELECT c.id, c.created_at, v.name, v.level, v.tasks_priority, {}
+             FROM categories c JOIN category_versions v ON v.category_id = c.id
+             ORDER BY c.created_at, c.id, v.effective_on, v.recorded_at, v.id",
+            STAMP
+                .split(", ")
+                .map(|s| format!("v.{s}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                CategoryVersion {
+                    name: row.get(2)?,
+                    level: row.get(3)?,
+                    tasks_priority: row.get(4)?,
+                    stamp: stamp(row, 5)?,
+                },
+            ))
+        })
+        .map_err(sql)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(sql)?;
+    Ok(group(rows)
+        .into_iter()
+        .map(|(id, created_at, versions)| Category {
+            id,
+            created_at,
+            versions,
+        })
+        .collect())
+}
+
+pub fn save_category_version(
+    connection: &mut Connection,
+    input: &NewCategoryVersion,
+) -> Result<Category> {
+    let reason = input.change.check()?;
+    let transaction = connection.transaction().map_err(sql)?;
+    let id = identity(&transaction, "categories", &input.category_id, &[])?;
+    transaction
+        .execute(
+            "INSERT INTO category_versions
+               (category_id, effective_on, name, level, tasks_priority, retired, reason, meeting_id, recorded_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                id,
+                input.change.effective_on,
+                input.name.trim(),
+                input.level,
+                input.tasks_priority.as_deref().unwrap_or("Medium"),
+                input.change.retired,
+                reason,
+                input.change.meeting_id,
+                now(&transaction)?,
+                device(&transaction)?
+            ],
+        )
+        .map_err(sql)?;
+    transaction.commit().map_err(sql)?;
+    find(categories(connection)?, &id, |c| &c.id)
+}
+
+fn find<T>(list: Vec<T>, id: &str, key: impl Fn(&T) -> &String) -> Result<T> {
+    list.into_iter()
+        .find(|item| key(item) == id)
+        .ok_or_else(|| "That couldn't be found.".into())
+}
+
+// Goals
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalVersion {
+    #[serde(flatten)]
+    pub stamp: VersionStamp,
+    pub category_id: String,
+    pub name: String,
+    pub priority: String,
+    pub elevated: bool,
+    pub style: String,
+    pub config: Value,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Goal {
+    pub id: String,
+    pub created_at: String,
+    pub versions: Vec<GoalVersion>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewGoalVersion {
+    /// None creates the goal.
+    pub goal_id: Option<String>,
+    pub category_id: String,
+    pub name: String,
+    pub priority: String,
+    #[serde(default)]
+    pub elevated: bool,
+    pub style: String,
+    pub config: Value,
+    #[serde(flatten)]
+    pub change: Change,
+}
+
+pub fn goals(connection: &Connection) -> Result<Vec<Goal>> {
+    let mut statement = connection
+        .prepare(&format!(
+            "SELECT g.id, g.created_at, v.category_id, v.name, v.priority, v.elevated, v.style, v.style_config, {}
+             FROM goals g JOIN goal_versions v ON v.goal_id = g.id
+             ORDER BY g.created_at, g.id, v.effective_on, v.recorded_at, v.id",
+            STAMP.split(", ").map(|s| format!("v.{s}")).collect::<Vec<_>>().join(", ")
+        ))
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([], |row| {
+            let config: String = row.get(7)?;
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                GoalVersion {
+                    category_id: row.get(2)?,
+                    name: row.get(3)?,
+                    priority: row.get(4)?,
+                    elevated: row.get::<_, i64>(5)? == 1,
+                    style: row.get(6)?,
+                    config: serde_json::from_str(&config).unwrap_or(Value::Null),
+                    stamp: stamp(row, 8)?,
+                },
+            ))
+        })
+        .map_err(sql)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(sql)?;
+    Ok(group(rows)
+        .into_iter()
+        .map(|(id, created_at, versions)| Goal {
+            id,
+            created_at,
+            versions,
+        })
+        .collect())
+}
+
+pub fn save_goal_version(connection: &mut Connection, input: &NewGoalVersion) -> Result<Goal> {
+    let reason = input.change.check()?;
+    styles::check_config(&input.style, &input.config)?;
+    let transaction = connection.transaction().map_err(sql)?;
+    let id = identity(&transaction, "goals", &input.goal_id, &[])?;
+    transaction
+        .execute(
+            "INSERT INTO goal_versions
+               (goal_id, effective_on, category_id, name, priority, elevated, style, style_config,
+                retired, reason, meeting_id, recorded_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            params![
+                id,
+                input.change.effective_on,
+                input.category_id,
+                input.name.trim(),
+                input.priority,
+                input.elevated,
+                input.style,
+                input.config.to_string(),
+                input.change.retired,
+                reason,
+                input.change.meeting_id,
+                now(&transaction)?,
+                device(&transaction)?
+            ],
+        )
+        .map_err(sql)?;
+    transaction.commit().map_err(sql)?;
+    find(goals(connection)?, &id, |g| &g.id)
+}
+
+// Signals
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SignalVersion {
+    #[serde(flatten)]
+    pub stamp: VersionStamp,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Signal {
+    pub id: String,
+    pub created_at: String,
+    pub versions: Vec<SignalVersion>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewSignalVersion {
+    pub signal_id: Option<String>,
+    pub name: String,
+    #[serde(flatten)]
+    pub change: Change,
+}
+
+pub fn signals(connection: &Connection) -> Result<Vec<Signal>> {
+    let mut statement = connection
+        .prepare(&format!(
+            "SELECT s.id, s.created_at, v.name, {}
+             FROM signals s JOIN signal_versions v ON v.signal_id = s.id
+             ORDER BY s.created_at, s.id, v.effective_on, v.recorded_at, v.id",
+            STAMP
+                .split(", ")
+                .map(|s| format!("v.{s}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                SignalVersion {
+                    name: row.get(2)?,
+                    stamp: stamp(row, 3)?,
+                },
+            ))
+        })
+        .map_err(sql)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(sql)?;
+    Ok(group(rows)
+        .into_iter()
+        .map(|(id, created_at, versions)| Signal {
+            id,
+            created_at,
+            versions,
+        })
+        .collect())
+}
+
+pub fn save_signal_version(
+    connection: &mut Connection,
+    input: &NewSignalVersion,
+) -> Result<Signal> {
+    let reason = input.change.check()?;
+    let transaction = connection.transaction().map_err(sql)?;
+    let id = identity(&transaction, "signals", &input.signal_id, &[])?;
+    transaction
+        .execute(
+            "INSERT INTO signal_versions (signal_id, effective_on, name, retired, reason, meeting_id, recorded_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id,
+                input.change.effective_on,
+                input.name.trim(),
+                input.change.retired,
+                reason,
+                input.change.meeting_id,
+                now(&transaction)?,
+                device(&transaction)?
+            ],
+        )
+        .map_err(sql)?;
+    transaction.commit().map_err(sql)?;
+    find(signals(connection)?, &id, |s| &s.id)
+}
+
+// Trajectory
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TrajectoryVersion {
+    #[serde(flatten)]
+    pub stamp: VersionStamp,
+    pub text: String,
+    pub position: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TrajectoryItem {
+    pub id: String,
+    pub kind: String,
+    pub created_at: String,
+    pub versions: Vec<TrajectoryVersion>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewTrajectoryVersion {
+    /// None creates the item; for the vision and the marks, the existing one is used.
+    pub item_id: Option<String>,
+    pub kind: String,
+    pub text: String,
+    #[serde(default)]
+    pub position: i64,
+    #[serde(flatten)]
+    pub change: Change,
+}
+
+pub fn trajectory(connection: &Connection) -> Result<Vec<TrajectoryItem>> {
+    let mut statement = connection
+        .prepare(&format!(
+            "SELECT t.id, t.created_at, t.kind, v.text, v.position, {}
+             FROM trajectory_items t JOIN trajectory_versions v ON v.item_id = t.id
+             ORDER BY t.created_at, t.id, v.effective_on, v.recorded_at, v.id",
+            STAMP
+                .split(", ")
+                .map(|s| format!("v.{s}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get(1)?,
+                (
+                    row.get::<_, String>(2)?,
+                    TrajectoryVersion {
+                        text: row.get(3)?,
+                        position: row.get(4)?,
+                        stamp: stamp(row, 5)?,
+                    },
+                ),
+            ))
+        })
+        .map_err(sql)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(sql)?;
+    Ok(group(rows)
+        .into_iter()
+        .map(|(id, created_at, versions)| TrajectoryItem {
+            id,
+            created_at,
+            kind: versions[0].0.clone(),
+            versions: versions.into_iter().map(|(_, v)| v).collect(),
+        })
+        .collect())
+}
+
+pub fn save_trajectory_version(
+    connection: &mut Connection,
+    input: &NewTrajectoryVersion,
+) -> Result<TrajectoryItem> {
+    let reason = input.change.check()?;
+    let transaction = connection.transaction().map_err(sql)?;
+    let mut item_id = input.item_id.clone();
+    if item_id.is_none() && input.kind != "stepping-stone" {
+        item_id = transaction
+            .query_row(
+                "SELECT id FROM trajectory_items WHERE kind = ?1",
+                [&input.kind],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(sql)?;
+    }
+    let id = identity(
+        &transaction,
+        "trajectory_items",
+        &item_id,
+        &[("kind", &input.kind)],
+    )?;
+    transaction
+        .execute(
+            "INSERT INTO trajectory_versions
+               (item_id, effective_on, text, position, retired, reason, meeting_id, recorded_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                id,
+                input.change.effective_on,
+                input.text.trim(),
+                input.position,
+                input.change.retired,
+                reason,
+                input.change.meeting_id,
+                now(&transaction)?,
+                device(&transaction)?
+            ],
+        )
+        .map_err(sql)?;
+    transaction.commit().map_err(sql)?;
+    find(trajectory(connection)?, &id, |t| &t.id)
+}
+
+// Tasks
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskVersion {
+    pub id: String,
+    pub title: String,
+    pub category_id: String,
+    pub priority: String,
+    pub quarter: String,
+    pub due_on: Option<String>,
+    pub status: String,
+    pub done_on: Option<String>,
+    pub reason: Option<String>,
+    pub meeting_id: Option<String>,
+    pub recorded_at: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub id: String,
+    pub added_on: String,
+    /// Set when the task was part of a meeting's plan (ADR-0011).
+    pub planned_at: Option<String>,
+    pub created_at: String,
+    pub versions: Vec<TaskVersion>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewTaskVersion {
+    /// None adds the task, on `added_on`, as part of `planned_at`'s plan if given.
+    pub task_id: Option<String>,
+    pub added_on: Option<String>,
+    pub planned_at: Option<String>,
+    pub title: String,
+    pub category_id: String,
+    pub priority: String,
+    pub quarter: String,
+    pub due_on: Option<String>,
+    pub status: String,
+    pub done_on: Option<String>,
+    pub reason: Option<String>,
+    pub meeting_id: Option<String>,
+}
+
+pub fn tasks(connection: &Connection) -> Result<Vec<Task>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT t.id, t.added_on, t.meeting_id, t.created_at,
+                    v.id, v.title, v.category_id, v.priority, v.quarter, v.due_on, v.status, v.done_on,
+                    v.reason, v.meeting_id, v.recorded_at
+             FROM tasks t JOIN task_versions v ON v.task_id = t.id
+             ORDER BY t.created_at, t.id, v.recorded_at, v.id",
+        )
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                (
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, String>(3)?,
+                ),
+                TaskVersion {
+                    id: row.get(4)?,
+                    title: row.get(5)?,
+                    category_id: row.get(6)?,
+                    priority: row.get(7)?,
+                    quarter: row.get(8)?,
+                    due_on: row.get(9)?,
+                    status: row.get(10)?,
+                    done_on: row.get(11)?,
+                    reason: row.get(12)?,
+                    meeting_id: row.get(13)?,
+                    recorded_at: row.get(14)?,
+                },
+            ))
+        })
+        .map_err(sql)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(sql)?;
+    let mut out: Vec<Task> = vec![];
+    for (id, (added_on, planned_at, created_at), version) in rows {
+        match out.last_mut() {
+            Some(task) if task.id == id => task.versions.push(version),
+            _ => out.push(Task {
+                id,
+                added_on,
+                planned_at,
+                created_at,
+                versions: vec![version],
+            }),
+        }
+    }
+    Ok(out)
+}
+
+pub fn save_task_version(connection: &mut Connection, input: &NewTaskVersion) -> Result<Task> {
+    let reason = reason(&input.reason);
+    if input.status == "dropped" && reason.is_none() {
+        return Err("Say why the task is dropped, so the record shows it.".into());
+    }
+    if input.meeting_id.is_some() && reason.is_none() {
+        return Err("Changes at a meeting need a reason.".into());
+    }
+    for day in [&input.due_on, &input.done_on, &input.added_on]
+        .into_iter()
+        .flatten()
+    {
+        check_day(day)?;
+    }
+    let transaction = connection.transaction().map_err(sql)?;
+    let id = match &input.task_id {
+        Some(_) => identity(&transaction, "tasks", &input.task_id, &[])?,
+        None => {
+            let added_on = input
+                .added_on
+                .as_deref()
+                .ok_or("A new task needs the day it was added.")?;
+            let mut extra = vec![("added_on", added_on)];
+            if let Some(meeting) = &input.planned_at {
+                extra.push(("meeting_id", meeting.as_str()));
+            }
+            identity(&transaction, "tasks", &None, &extra)?
+        }
+    };
+    transaction
+        .execute(
+            "INSERT INTO task_versions
+               (task_id, title, category_id, priority, quarter, due_on, status, done_on, reason, meeting_id, recorded_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                id,
+                input.title.trim(),
+                input.category_id,
+                input.priority,
+                input.quarter,
+                input.due_on,
+                input.status,
+                input.done_on,
+                reason,
+                input.meeting_id,
+                now(&transaction)?,
+                device(&transaction)?
+            ],
+        )
+        .map_err(sql)?;
+    transaction.commit().map_err(sql)?;
+    find(tasks(connection)?, &id, |t| &t.id)
+}
+
+// Focus
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Focus {
+    pub quarter: String,
+    pub category_id: Option<String>,
+    pub reason: Option<String>,
+    pub recorded_at: String,
+}
+
+pub fn focus(connection: &Connection, quarter: &str) -> Result<Option<Focus>> {
+    connection
+        .query_row(
+            "SELECT quarter, category_id, reason, recorded_at FROM focus_choices
+             WHERE quarter = ?1 ORDER BY recorded_at DESC, id DESC LIMIT 1",
+            [quarter],
+            |row| {
+                Ok(Focus {
+                    quarter: row.get(0)?,
+                    category_id: row.get(1)?,
+                    reason: row.get(2)?,
+                    recorded_at: row.get(3)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(sql)
+}
+
+/// Chooses the quarter's focus; `None` clears it. The newest choice wins.
+pub fn choose_focus(
+    connection: &Connection,
+    quarter: &str,
+    category_id: Option<&str>,
+    why: &Option<String>,
+    meeting_id: Option<&str>,
+) -> Result<Focus> {
+    connection
+        .execute(
+            "INSERT INTO focus_choices (quarter, category_id, reason, meeting_id, recorded_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![quarter, category_id, reason(why), meeting_id, now(connection)?, device(connection)?],
+        )
+        .map_err(sql)?;
+    focus(connection, quarter)?.ok_or_else(|| "The focus couldn't be saved.".into())
+}
+
+// ---------------------------------------------------------------- the daily log
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckIn {
+    pub id: String,
+    pub goal_id: String,
+    pub day: String,
+    pub value: Value,
+    pub logged_at: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SignalRating {
+    pub id: String,
+    pub signal_id: String,
+    pub day: String,
+    pub rating: Option<i64>,
+    pub logged_at: String,
+}
+
+/// Each goal's current entry for each day from `start` to `end`: the newest row wins (ADR-0003).
+pub fn check_ins(connection: &Connection, start: &str, end: &str) -> Result<Vec<CheckIn>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT id, goal_id, day, value, logged_at FROM check_ins_current
+             WHERE day BETWEEN ?1 AND ?2 ORDER BY day, goal_id",
+        )
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([start, end], |row| {
+            let value: String = row.get(3)?;
+            Ok(CheckIn {
+                id: row.get(0)?,
+                goal_id: row.get(1)?,
+                day: row.get(2)?,
+                value: serde_json::from_str(&value).unwrap_or(Value::Null),
+                logged_at: row.get(4)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+/// Logs a goal's entry for a day, today or any past day (ADR-0016). Never an
+/// edit: a correction is a new row, and the newest wins.
+pub fn log_check_in(
+    connection: &Connection,
+    goal_id: &str,
+    day: &str,
+    value: &Value,
+) -> Result<CheckIn> {
+    check_day(day)?;
+    let version: Option<(String, i64)> = connection
+        .query_row(
+            "SELECT style_config, retired FROM goal_versions WHERE goal_id = ?1 AND effective_on <= ?2
+             ORDER BY effective_on DESC, recorded_at DESC, id DESC LIMIT 1",
+            params![goal_id, day],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(sql)?;
+    let config = match version {
+        Some((config, 0)) => serde_json::from_str::<Value>(&config).map_err(|e| e.to_string())?,
+        _ => return Err("That goal wasn't being tracked on that day.".into()),
+    };
+    styles::check_value(&config, value)?;
+    let logged_at = now(connection)?;
+    let id: String = connection
+        .query_row(
+            "INSERT INTO check_ins (goal_id, day, value, logged_at, device_id) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+            params![goal_id, day, value.to_string(), logged_at, device(connection)?],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    Ok(CheckIn {
+        id,
+        goal_id: goal_id.into(),
+        day: day.into(),
+        value: value.clone(),
+        logged_at,
+    })
+}
+
+pub fn signal_ratings(
+    connection: &Connection,
+    start: &str,
+    end: &str,
+) -> Result<Vec<SignalRating>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT id, signal_id, day, rating, logged_at FROM signal_ratings_current
+             WHERE day BETWEEN ?1 AND ?2 ORDER BY day, signal_id",
+        )
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([start, end], |row| {
+            Ok(SignalRating {
+                id: row.get(0)?,
+                signal_id: row.get(1)?,
+                day: row.get(2)?,
+                rating: row.get(3)?,
+                logged_at: row.get(4)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+/// Rates a Signal for a day, 1 to 10; `None` clears the day.
+pub fn rate_signal(
+    connection: &Connection,
+    signal_id: &str,
+    day: &str,
+    rating: Option<i64>,
+) -> Result<SignalRating> {
+    check_day(day)?;
+    if rating.is_some_and(|r| !(1..=10).contains(&r)) {
+        return Err("A Signal is rated from 1 to 10.".into());
+    }
+    let logged_at = now(connection)?;
+    let id: String = connection
+        .query_row(
+            "INSERT INTO signal_ratings (signal_id, day, rating, logged_at, device_id) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+            params![signal_id, day, rating, logged_at, device(connection)?],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    Ok(SignalRating {
+        id,
+        signal_id: signal_id.into(),
+        day: day.into(),
+        rating,
+        logged_at,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database;
+    use serde_json::json;
+
+    fn fresh() -> Connection {
+        let mut connection = Connection::open_in_memory().unwrap();
+        database::configure(&connection).unwrap();
+        database::migrate(&mut connection).unwrap();
+        connection
+    }
+
+    fn change(day: &str) -> Change {
+        Change {
+            effective_on: day.into(),
+            retired: false,
+            reason: None,
+            meeting_id: None,
+        }
+    }
+
+    fn category(connection: &mut Connection, name: &str) -> Category {
+        save_category_version(
+            connection,
+            &NewCategoryVersion {
+                category_id: None,
+                name: name.into(),
+                level: "Important".into(),
+                tasks_priority: None,
+                change: change("2026-12-31"),
+            },
+        )
+        .unwrap()
+    }
+
+    fn goal(connection: &mut Connection, category_id: &str, config: Value) -> Goal {
+        save_goal_version(
+            connection,
+            &NewGoalVersion {
+                goal_id: None,
+                category_id: category_id.into(),
+                name: "Work out".into(),
+                priority: "High".into(),
+                elevated: false,
+                style: config["style"].as_str().unwrap().into(),
+                config,
+                change: change("2027-01-01"),
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn keeps_the_newest_name_and_birthday() {
+        let connection = fresh();
+        assert_eq!(profile(&connection).unwrap(), Profile::default());
+        set_profile(&connection, "  Sam ", "1990-04-12").unwrap();
+        let changed = set_profile(&connection, "Sam Example", "1990-04-12").unwrap();
+        assert_eq!(changed.name.as_deref(), Some("Sam Example"));
+        assert_eq!(changed.birthday.as_deref(), Some("1990-04-12"));
+        let entries: i64 = connection
+            .query_row("SELECT count(*) FROM profile_entries", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(entries, 3);
+        assert!(set_profile(&connection, " ", "1990-04-12").is_err());
+        assert!(set_profile(&connection, "Sam", "12/04/1990").is_err());
+    }
+
+    #[test]
+    fn starts_the_onboarding_once_and_records_each_step() {
+        let connection = fresh();
+        assert!(onboarding(&connection).unwrap().meeting.is_none());
+        let first = begin_onboarding(&connection, "2025-12-29", "2027-01-03").unwrap();
+        let again = begin_onboarding(&connection, "2025-12-29", "2027-01-03").unwrap();
+        let meeting = first.meeting.unwrap();
+        assert_eq!(again.meeting.unwrap().id, meeting.id);
+        reach_step(&connection, &meeting.id, "profile").unwrap();
+        reach_step(&connection, &meeting.id, "opening").unwrap();
+        let steps = onboarding(&connection).unwrap().steps;
+        assert_eq!(
+            steps.iter().map(|s| s.step.as_str()).collect::<Vec<_>>(),
+            ["profile", "opening"]
+        );
+        assert!(steps[0].reached_at < steps[1].reached_at);
+        finish_meeting(&connection, &meeting.id).unwrap();
+        assert!(reach_step(&connection, &meeting.id, "reveal").is_err());
+    }
+
+    #[test]
+    fn saves_answers_as_typed_and_fixes_them_when_the_meeting_ends() {
+        let connection = fresh();
+        let meeting = begin_onboarding(&connection, "2025-12-29", "2027-01-03")
+            .unwrap()
+            .meeting
+            .unwrap();
+        save_answer(
+            &connection,
+            &meeting.id,
+            "year",
+            "What surprised you?",
+            "The garden",
+        )
+        .unwrap();
+        save_answer(
+            &connection,
+            &meeting.id,
+            "year",
+            "What surprised you?",
+            "The garden, mostly",
+        )
+        .unwrap();
+        let saved = answers(&connection, &meeting.id).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].answer, "The garden, mostly");
+
+        let memory = add_memory(&connection, &meeting.id, "  Swimming in\nthe lake ").unwrap();
+        assert_eq!(memory.text, "Swimming in the lake");
+        edit_memory(&connection, &memory.id, "Swimming in the cold lake").unwrap();
+        let spare = add_memory(&connection, &meeting.id, "A typo").unwrap();
+        remove_memory(&connection, &spare.id).unwrap();
+        assert_eq!(memories(&connection, &meeting.id).unwrap().len(), 1);
+
+        finish_meeting(&connection, &meeting.id).unwrap();
+        assert!(save_answer(&connection, &meeting.id, "year", "What surprised you?", "x").is_err());
+        assert!(edit_memory(&connection, &memory.id, "Changed later").is_err());
+        assert!(remove_memory(&connection, &memory.id).is_err());
+    }
+
+    #[test]
+    fn locks_felt_scores_from_0_to_100() {
+        let mut connection = fresh();
+        let meeting = begin_onboarding(&connection, "2025-12-29", "2027-01-03")
+            .unwrap()
+            .meeting
+            .unwrap();
+        let overall = |score: f64| NewFeltScore {
+            meeting_id: meeting.id.clone(),
+            scope: "overall".into(),
+            category_id: None,
+            goal_id: None,
+            score,
+            note: Some(" ".into()),
+        };
+        assert!(enter_felt_score(&connection, &overall(101.0)).is_err());
+        let entered = enter_felt_score(&connection, &overall(64.0)).unwrap();
+        assert_eq!(entered.note, None);
+        assert_eq!(
+            enter_felt_score(&connection, &overall(80.0)).unwrap_err(),
+            "That score is already locked in."
+        );
+
+        let health = category(&mut connection, "Health");
+        enter_felt_score(
+            &connection,
+            &NewFeltScore {
+                meeting_id: meeting.id.clone(),
+                scope: "category".into(),
+                category_id: Some(health.id),
+                goal_id: None,
+                score: 55.0,
+                note: Some("Slept badly in spring".into()),
+            },
+        )
+        .unwrap();
+        let scores = felt_scores(&connection, &meeting.id).unwrap();
+        assert_eq!(scores.len(), 2);
+        assert_eq!(scores[1].note.as_deref(), Some("Slept badly in spring"));
+    }
+
+    #[test]
+    fn versions_categories_and_asks_why_on_retiring() {
+        let mut connection = fresh();
+        let health = category(&mut connection, "Health");
+        let mut input = NewCategoryVersion {
+            category_id: Some(health.id.clone()),
+            name: "Health".into(),
+            level: "Core".into(),
+            tasks_priority: None,
+            change: change("2026-12-31"),
+        };
+        let changed = save_category_version(&mut connection, &input).unwrap();
+        assert_eq!(changed.versions.len(), 2);
+        assert_eq!(changed.versions[1].level, "Core");
+
+        input.change.retired = true;
+        assert!(save_category_version(&mut connection, &input).is_err());
+        input.change.reason = Some("Folded into Fitness".into());
+        assert!(
+            save_category_version(&mut connection, &input)
+                .unwrap()
+                .versions[2]
+                .stamp
+                .retired
+        );
+
+        input.change = Change {
+            meeting_id: Some("m".into()),
+            ..change("2027-03-24")
+        };
+        assert_eq!(
+            save_category_version(&mut connection, &input).unwrap_err(),
+            "Changes at a meeting need a reason."
+        );
+    }
+
+    #[test]
+    fn checks_goal_settings_and_each_check_in_against_them() {
+        let mut connection = fresh();
+        let health = category(&mut connection, "Health");
+        let bad = NewGoalVersion {
+            goal_id: None,
+            category_id: health.id.clone(),
+            name: "Work out".into(),
+            priority: "High".into(),
+            elevated: false,
+            style: "frequency".into(),
+            config: json!({"style": "frequency", "per": "fortnight", "times": 2}),
+            change: change("2027-01-01"),
+        };
+        assert!(save_goal_version(&mut connection, &bad).is_err());
+        let workouts = goal(
+            &mut connection,
+            &health.id,
+            json!({"style": "frequency", "per": "week", "times": 4}),
+        );
+
+        assert!(log_check_in(
+            &connection,
+            &workouts.id,
+            "2026-12-31",
+            &json!({"count": 1})
+        )
+        .is_err());
+        assert!(log_check_in(
+            &connection,
+            &workouts.id,
+            "2027-01-04",
+            &json!({"rating": 4})
+        )
+        .is_err());
+        log_check_in(
+            &connection,
+            &workouts.id,
+            "2027-01-04",
+            &json!({"count": 0}),
+        )
+        .unwrap();
+        // A correction, and a backfill of an earlier day.
+        log_check_in(
+            &connection,
+            &workouts.id,
+            "2027-01-04",
+            &json!({"count": 1}),
+        )
+        .unwrap();
+        log_check_in(
+            &connection,
+            &workouts.id,
+            "2027-01-02",
+            &json!({"count": 1}),
+        )
+        .unwrap();
+        let logged = check_ins(&connection, "2027-01-01", "2027-01-07").unwrap();
+        assert_eq!(
+            logged
+                .iter()
+                .map(|c| (c.day.as_str(), c.value["count"].as_i64()))
+                .collect::<Vec<_>>(),
+            [("2027-01-02", Some(1)), ("2027-01-04", Some(1))]
+        );
+        let rows: i64 = connection
+            .query_row("SELECT count(*) FROM check_ins", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 3);
+    }
+
+    #[test]
+    fn rates_signals_and_clears_a_day() {
+        let mut connection = fresh();
+        let energy = save_signal_version(
+            &mut connection,
+            &NewSignalVersion {
+                signal_id: None,
+                name: "Energy".into(),
+                change: change("2027-01-01"),
+            },
+        )
+        .unwrap();
+        assert!(rate_signal(&connection, &energy.id, "2027-01-04", Some(11)).is_err());
+        rate_signal(&connection, &energy.id, "2027-01-04", Some(6)).unwrap();
+        rate_signal(&connection, &energy.id, "2027-01-04", None).unwrap();
+        let ratings = signal_ratings(&connection, "2027-01-04", "2027-01-04").unwrap();
+        assert_eq!(ratings.len(), 1);
+        assert_eq!(ratings[0].rating, None);
+    }
+
+    #[test]
+    fn keeps_one_vision_and_many_stepping_stones() {
+        let mut connection = fresh();
+        let vision = |text: &str| NewTrajectoryVersion {
+            item_id: None,
+            kind: "vision".into(),
+            text: text.into(),
+            position: 0,
+            change: change("2026-12-31"),
+        };
+        let first =
+            save_trajectory_version(&mut connection, &vision("A quiet house by the sea")).unwrap();
+        let second =
+            save_trajectory_version(&mut connection, &vision("A quiet house by a lake")).unwrap();
+        assert_eq!(first.id, second.id);
+        assert_eq!(second.versions.len(), 2);
+        for (i, text) in ["Learn to sail", "Save a deposit"].iter().enumerate() {
+            save_trajectory_version(
+                &mut connection,
+                &NewTrajectoryVersion {
+                    kind: "stepping-stone".into(),
+                    position: i as i64,
+                    ..vision(text)
+                },
+            )
+            .unwrap();
+        }
+        let items = trajectory(&connection).unwrap();
+        assert_eq!(
+            items.iter().filter(|i| i.kind == "stepping-stone").count(),
+            2
+        );
+    }
+
+    #[test]
+    fn adds_tasks_and_records_them_done() {
+        let mut connection = fresh();
+        let money = category(&mut connection, "Money");
+        let mut input = NewTaskVersion {
+            task_id: None,
+            added_on: Some("2027-01-05".into()),
+            planned_at: None,
+            title: "File the taxes".into(),
+            category_id: money.id.clone(),
+            priority: "High".into(),
+            quarter: "2027-Q1".into(),
+            due_on: None,
+            status: "open".into(),
+            done_on: None,
+            reason: None,
+            meeting_id: None,
+        };
+        let task = save_task_version(&mut connection, &input).unwrap();
+        input.task_id = Some(task.id.clone());
+        input.status = "done".into();
+        input.done_on = Some("2027-02-01".into());
+        let done = save_task_version(&mut connection, &input).unwrap();
+        assert_eq!(done.versions.len(), 2);
+        input.status = "dropped".into();
+        input.done_on = None;
+        assert!(save_task_version(&mut connection, &input).is_err());
+    }
+
+    #[test]
+    fn keeps_drafts_and_the_newest_focus() {
+        let mut connection = fresh();
+        save_draft(&connection, "vision", Some("A quiet")).unwrap();
+        save_draft(&connection, "vision", Some("A quiet house")).unwrap();
+        assert_eq!(
+            draft(&connection, "vision").unwrap().as_deref(),
+            Some("A quiet house")
+        );
+        save_draft(&connection, "vision", None).unwrap();
+        assert_eq!(draft(&connection, "vision").unwrap(), None);
+
+        let health = category(&mut connection, "Health");
+        choose_focus(&connection, "2027-Q1", Some(&health.id), &None, None).unwrap();
+        let cleared = choose_focus(
+            &connection,
+            "2027-Q1",
+            None,
+            &Some("Too much at once".into()),
+            None,
+        )
+        .unwrap();
+        assert_eq!(cleared.category_id, None);
+        assert_eq!(
+            focus(&connection, "2027-Q1")
+                .unwrap()
+                .unwrap()
+                .reason
+                .as_deref(),
+            Some("Too much at once")
+        );
+    }
+}

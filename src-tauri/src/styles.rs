@@ -1,0 +1,180 @@
+//! The tracking styles' settings and daily values, checked before they are
+//! stored (ADR-0005: "the app checks the style name and its JSON settings").
+//!
+//! These mirror `StyleConfig` and `CheckInValue` in `src/scoring/types.ts`.
+//! Tasks (ADR-0011) are their own tables, not a goal style, so they are not here.
+
+use serde_json::Value;
+
+const FREQUENCY_PERIODS: &[&str] = &["day", "week", "month"];
+const LIMIT_PERIODS: &[&str] = &["day", "week", "month", "quarter"];
+const TARGET_PERIODS: &[&str] = &["session", "week", "month", "year"];
+
+fn number(value: &Value, key: &str) -> Option<f64> {
+    value.get(key)?.as_f64().filter(|n| n.is_finite())
+}
+
+fn one_of(value: &Value, key: &str, allowed: &[&str]) -> bool {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .is_some_and(|s| allowed.contains(&s))
+}
+
+fn is_rating(n: f64) -> bool {
+    (1.0..=10.0).contains(&n) && n.fract() == 0.0
+}
+
+/// Checks a goal's style and settings. The settings carry the style's name too,
+/// as the scoring engine reads them.
+pub fn check_config(style: &str, config: &Value) -> Result<(), String> {
+    if config.get("style").and_then(Value::as_str) != Some(style) {
+        return Err("The goal's settings don't match its tracking style.".into());
+    }
+    let positive = |key: &str| number(config, key).is_some_and(|n| n > 0.0);
+    let ok = match style {
+        "frequency" => one_of(config, "per", FREQUENCY_PERIODS) && positive("times"),
+        "negative-frequency" => {
+            one_of(config, "per", LIMIT_PERIODS)
+                && number(config, "limit").is_some_and(|n| n >= 0.0)
+        }
+        "qualitative" => {
+            let sessions = number(config, "sessionsPerWeek").is_some_and(|n| n > 0.0 && n <= 7.0);
+            match config.get("kind").and_then(Value::as_str) {
+                Some("vague") => sessions,
+                Some("concrete") => {
+                    let target = config.get("target").unwrap_or(&Value::Null);
+                    sessions
+                        && number(target, "amount").is_some_and(|n| n > 0.0)
+                        && one_of(target, "per", TARGET_PERIODS)
+                }
+                _ => false,
+            }
+        }
+        "rating" => {
+            one_of(config, "cadence", &["daily", "weekly"])
+                && number(config, "target").is_some_and(is_rating)
+        }
+        _ => {
+            return Err(format!(
+                "Waystone has no tracking style called \"{style}\"."
+            ))
+        }
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err("Those settings don't fit the tracking style.".into())
+    }
+}
+
+/// Checks a day's check-in against the goal's settings on that day. `null`
+/// clears the day back to unknown and always fits.
+pub fn check_value(config: &Value, value: &Value) -> Result<(), String> {
+    if value.is_null() {
+        return Ok(());
+    }
+    let whole = |key: &str| number(value, key).is_some_and(|n| n >= 0.0 && n.fract() == 0.0);
+    let ok = match config.get("style").and_then(Value::as_str) {
+        Some("frequency") | Some("negative-frequency") => whole("count"),
+        Some("qualitative") => match config.get("kind").and_then(Value::as_str) {
+            Some("concrete") => number(value, "amount").is_some_and(|n| n >= 0.0),
+            _ => {
+                value.get("done").is_some_and(Value::is_boolean)
+                    && value
+                        .get("rating")
+                        .map_or(true, |r| r.as_f64().is_some_and(is_rating))
+            }
+        },
+        Some("rating") => number(value, "rating").is_some_and(is_rating),
+        _ => false,
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err("That entry doesn't fit how this goal is tracked.".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn accepts_each_style_with_its_settings() {
+        let good = [
+            (
+                "frequency",
+                json!({"style": "frequency", "per": "week", "times": 4}),
+            ),
+            (
+                "negative-frequency",
+                json!({"style": "negative-frequency", "per": "quarter", "limit": 0}),
+            ),
+            (
+                "qualitative",
+                json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 500, "per": "session"}, "sessionsPerWeek": 4, "unit": "words"}),
+            ),
+            (
+                "qualitative",
+                json!({"style": "qualitative", "kind": "vague", "sessionsPerWeek": 3}),
+            ),
+            (
+                "rating",
+                json!({"style": "rating", "cadence": "weekly", "target": 7}),
+            ),
+        ];
+        for (style, config) in good {
+            assert_eq!(check_config(style, &config), Ok(()), "{config}");
+        }
+    }
+
+    #[test]
+    fn refuses_unknown_styles_and_bad_settings() {
+        assert!(check_config("vibes", &json!({"style": "vibes"})).is_err());
+        assert!(check_config(
+            "rating",
+            &json!({"style": "frequency", "per": "week", "times": 4})
+        )
+        .is_err());
+        assert!(check_config(
+            "frequency",
+            &json!({"style": "frequency", "per": "fortnight", "times": 4})
+        )
+        .is_err());
+        assert!(check_config(
+            "frequency",
+            &json!({"style": "frequency", "per": "week", "times": 0})
+        )
+        .is_err());
+        assert!(check_config(
+            "rating",
+            &json!({"style": "rating", "cadence": "daily", "target": 11})
+        )
+        .is_err());
+        assert!(check_config(
+            "qualitative",
+            &json!({"style": "qualitative", "kind": "vague", "sessionsPerWeek": 8})
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn checks_a_day_against_the_goal_settings() {
+        let weekly = json!({"style": "frequency", "per": "week", "times": 4});
+        assert!(check_value(&weekly, &json!({"count": 1})).is_ok());
+        assert!(check_value(&weekly, &json!({"count": 1.5})).is_err());
+        assert!(check_value(&weekly, &json!({"rating": 5})).is_err());
+        assert!(check_value(&weekly, &Value::Null).is_ok());
+
+        let vague = json!({"style": "qualitative", "kind": "vague", "sessionsPerWeek": 3});
+        assert!(check_value(&vague, &json!({"done": true, "rating": 8})).is_ok());
+        assert!(check_value(&vague, &json!({"done": false})).is_ok());
+        assert!(check_value(&vague, &json!({"done": true, "rating": 0})).is_err());
+
+        let rated = json!({"style": "rating", "cadence": "daily", "target": 7});
+        assert!(check_value(&rated, &json!({"rating": 7})).is_ok());
+        assert!(check_value(&rated, &json!({"rating": 12})).is_err());
+    }
+}

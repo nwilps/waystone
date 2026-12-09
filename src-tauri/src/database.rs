@@ -6,6 +6,7 @@
 //! any SQLite tool can tell which schema a file has. The same SQL files are
 //! tested from TypeScript (`test/db/migrations.test.ts`).
 
+use crate::backup;
 use rusqlite::{params, Connection};
 use std::path::Path;
 
@@ -14,13 +15,18 @@ pub const FILE_NAME: &str = "waystone.sqlite3";
 
 /// Every migration, in order. A migration is never edited once it has shipped:
 /// a change to the schema is a new migration.
-pub const MIGRATIONS: &[(i64, &str, &str)] = &[(
-    1,
-    "initial",
-    include_str!("../migrations/0001_initial.sql"),
-)];
+pub const MIGRATIONS: &[(i64, &str, &str)] = &[
+    (1, "initial", include_str!("../migrations/0001_initial.sql")),
+    (
+        2,
+        "onboarding_and_dashboard",
+        include_str!("../migrations/0002_onboarding_and_dashboard.sql"),
+    ),
+];
 
-/// Opens (or creates) the database at `path` and brings it up to date.
+/// Opens (or creates) the database at `path` and brings it up to date. A
+/// database that holds data is copied aside before a migration changes it, and
+/// once a day (ADR-0014).
 pub fn open(path: &Path) -> Result<Connection, Box<dyn std::error::Error>> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
@@ -30,7 +36,15 @@ pub fn open(path: &Path) -> Result<Connection, Box<dyn std::error::Error>> {
     // mid-write; foreign keys are off in SQLite unless asked for, per connection.
     connection.pragma_update(None, "journal_mode", "WAL")?;
     configure(&connection)?;
+    let backups = backup::folder_for(path);
+    let current = schema_version_or_zero(&connection)?;
+    if let Some(&(next, _, _)) = MIGRATIONS.iter().find(|(version, _, _)| *version > current) {
+        if current > 0 {
+            backup::before_update(&connection, &backups, next)?;
+        }
+    }
     migrate(&mut connection)?;
+    backup::daily(&connection, &backups)?;
     Ok(connection)
 }
 
@@ -67,6 +81,11 @@ pub fn migrate(connection: &mut Connection) -> rusqlite::Result<i64> {
         current = version;
     }
     Ok(current)
+}
+
+/// The schema version of a database that may not have `schema_migrations` yet.
+fn schema_version_or_zero(connection: &Connection) -> rusqlite::Result<i64> {
+    connection.query_row("PRAGMA user_version", [], |row| row.get(0))
 }
 
 /// The newest migration applied, or 0 for an empty database.
