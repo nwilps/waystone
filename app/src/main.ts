@@ -1,28 +1,34 @@
 /**
- * Waystone's window.
- *
- * A placeholder only: the dashboard, onboarding, meetings and reports are still
- * being designed, so nothing here is a design for them. The cairn is three
- * stones, the largest at the bottom: each meeting lays a stone (ADR-0002).
+ * Waystone's window: the onboarding until the first meeting is finished
+ * (ADR-0012), then the dashboard (ADR-0015).
  */
-import { createElement, Stone } from "lucide";
+import { createClient } from "./data/client.ts";
+import { renderDashboard } from "./screens/dashboard.ts";
+import { renderOnboarding } from "./screens/onboarding.ts";
+import { h } from "./ui/dom.ts";
 import "./style/tokens.css";
 import "./style/app.css";
 
 const root = document.querySelector<HTMLDivElement>("#app");
+
+async function start(root: HTMLElement): Promise<void> {
+  const client = createClient();
+  const onboarding = await client.getOnboarding();
+  if (onboarding.meeting?.finishedAt) await renderDashboard(root, client);
+  else await renderOnboarding(root, client, () => void renderDashboard(root, client));
+}
+
 if (root) {
-  const cairn = document.createElement("div");
-  cairn.className = "cairn";
-  cairn.setAttribute("aria-hidden", "true");
-  for (const size of ["small", "medium", "large"]) {
-    const stone = createElement(Stone);
-    stone.classList.add("stone", `stone-${size}`);
-    cairn.append(stone);
-  }
-
-  const name = document.createElement("h1");
-  name.className = "name";
-  name.textContent = "Waystone";
-
-  root.replaceChildren(cairn, name);
+  start(root).catch((error) => {
+    // Outside the app's own window (a plain browser on the dev server) there
+    // is no database to talk to.
+    const inTauri = "__TAURI_INTERNALS__" in window;
+    root.replaceChildren(
+      h(
+        "p",
+        { class: "note" },
+        inTauri ? `Waystone couldn't open your data: ${String(error)}` : "Waystone runs in its own window: start it with npm run app.",
+      ),
+    );
+  });
 }

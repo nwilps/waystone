@@ -16,7 +16,7 @@ import { describeConfig } from "../logic/styles.ts";
 import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
 import { onContextMenu } from "../ui/context-menu.ts";
-import { fill, h, note } from "../ui/dom.ts";
+import { fill, h, longDay, note } from "../ui/dom.ts";
 import { counter, ratingPicker, segmented } from "../ui/inputs.ts";
 
 export interface CheckInPanel {
@@ -176,9 +176,11 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     const firstStart = goals.map((g) => g.versions[0]?.effectiveOn).filter((d): d is string => !!d && d > day).sort()[0];
     fill(
       element,
-      nothing
-        ? h("p", { class: "quiet" }, firstStart ? `Your goals start on ${firstStart}.` : "Nothing to log on this day.")
-        : null,
+      activeGoals.length === 0 && firstStart
+        ? h("p", { class: "quiet" }, `Your goals start on ${longDay(firstStart)}.`)
+        : nothing
+          ? h("p", { class: "quiet" }, "Nothing to log on this day.")
+          : null,
       sections,
       signalRows.length > 0 ? h("section", { class: "area" }, h("h3", {}, "Signals"), h("ul", { class: "entries" }, signalRows)) : null,
       problem.element,

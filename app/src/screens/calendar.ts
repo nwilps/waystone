@@ -43,7 +43,7 @@ export function checkInCalendar(options: { client: Client; today: Day; onPick: (
         "button",
         {
           type: "button",
-          class: `day day-${state}${day === today ? " today" : ""}`,
+          class: `day day-${state}${day === today ? " is-today" : ""}`,
           title: label,
           "aria-label": label,
           disabled: state === "future",

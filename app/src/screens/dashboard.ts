@@ -68,7 +68,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
       h(
         "div",
         { class: "columns" },
-        h("section", { class: "today", "aria-label": "Today's check-in" }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element),
+        h("section", { class: "today-panel", "aria-label": "Today's check-in" }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element),
         calendar.element,
       ),
     ),

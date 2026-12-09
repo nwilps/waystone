@@ -17,18 +17,58 @@
   --colour-faint: #928374;
   --colour-border: #3c3836;
   --colour-accent: #fabd2f;
+  --colour-on-accent: #1d2021;
+  /* A quiet problem worth saying, never a toast. */
+  --colour-problem: #fb4934;
+  /* The calendar's days (ADR-0015): completeness, never a score. */
+  --colour-day-full: #b8bb26;
+  --colour-day-partial: #d79921;
+  --colour-day-empty: #3c3836;
+  --colour-shade: #000000b3;
 
   /* No font is bundled yet; the system's own monospace face stands in. */
   --face-interface: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
 
   --size-body: 15px;
+  --size-small: 13px;
+  --size-heading: 19px;
+  --size-step-heading: 23px;
   --size-title: 27px;
+  --leading-body: 1.5;
+  --leading-title: 1.1;
   --weight-regular: 400;
   --weight-bold: 700;
   --tracking-label: 0.08em;
 
   --space-gap: 12px;
+  --space-tight: 4px;
+  --space-small: 8px;
+  --space-large: 24px;
+  --space-page: 32px;
   --space-stone-overlap: -10px;
+
+  --border-width: 1px;
+  --focus-width: 2px;
+  --radius: 4px;
+
+  --width-page: 1040px;
+  --width-step: 680px;
+  --width-dialog: 640px;
+  --width-number: 72px;
+  --width-field: 220px;
+  --width-wide: 420px;
+  --width-label: 140px;
+  --size-day: 36px;
+  --size-icon: 18px;
+  --size-icon-button: 30px;
+  --height-writing: 280px;
+
+  --height-window: 100vh;
+  --height-dialog: 90vh;
+  --opacity-disabled: 0.5;
+  --layer-menu: 10;
+
+  --duration-reveal: 900ms;
 
   --size-stone-small: 36px;
   --size-stone-medium: 52px;
