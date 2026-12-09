@@ -96,12 +96,12 @@ function ordered<T extends { gap: number | null }>(items: readonly T[], order: R
 
 /** The beats of the reveal, in order. */
 export function revealBeats(scores: TrackedScores, felt: FeltLookup, config: RevealConfig = REVEAL): Beat[] {
-  const areas = scores.areas.map((a) => ({ area: a, ...beat("area", a.id, a.name, felt.area(a.id), a.tracked, config) }));
+  const areas = scores.areas.map((a) => ({ source: a, ...beat("area", a.id, a.name, felt.area(a.id), a.tracked, config) }));
   const beats: Beat[] = [beat("overall", null, "Overall", felt.overall, scores.overall, config)];
   const areaOrder = ordered(areas, config.areaOrder);
-  beats.push(...areaOrder.map(({ area: _, ...b }) => b));
+  beats.push(...areaOrder.map(({ source: _, ...b }) => b));
   if (config.goals) {
-    for (const { area } of areaOrder) {
+    for (const { source: area } of areaOrder) {
       const goals = area.goals.map((g) => {
         const overflow = g.actual !== null && g.actual > 100 ? Math.round(g.actual) : null;
         return beat("goal", g.id, g.name, felt.goal(g.id), g.tracked, config, { area: area.name, overflow });

@@ -23,7 +23,7 @@ export interface ReviewedTask {
  */
 export function tasksToReview(tasks: readonly Task[], reviewQuarters: readonly string[], meetingId: string): ReviewedTask[] {
   const lastReviewed = [...reviewQuarters].sort().at(-1)!;
-  return tasks.flatMap((task) => {
+  return tasks.flatMap((task): ReviewedTask[] => {
     const version = currentTask(task);
     const decided = task.versions.some((v) => v.meetingId === meetingId);
     if (decided && version.meetingId === meetingId) {
