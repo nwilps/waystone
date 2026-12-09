@@ -18,10 +18,10 @@ export function latest<V extends VersionStamp>(item: { readonly versions: readon
 }
 
 /** Everything active on `day`, each with its version there. */
-export function activeItems<I extends { readonly versions: readonly V[] }, V extends VersionStamp>(
+export function activeItems<I extends { readonly versions: readonly VersionStamp[] }>(
   items: readonly I[],
   day: Day,
-): { item: I; version: V }[] {
+): { item: I; version: I["versions"][number] }[] {
   return items.flatMap((item) => {
     const version = activeOn(item, day);
     return version ? [{ item, version }] : [];
