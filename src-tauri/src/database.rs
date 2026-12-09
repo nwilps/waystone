@@ -22,6 +22,11 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
         "onboarding_and_dashboard",
         include_str!("../migrations/0002_onboarding_and_dashboard.sql"),
     ),
+    (
+        3,
+        "meetings_and_reports",
+        include_str!("../migrations/0003_meetings_and_reports.sql"),
+    ),
 ];
 
 /// Opens (or creates) the database at `path` and brings it up to date. A

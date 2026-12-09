@@ -60,6 +60,27 @@ export function createClient(invoke: Invoke = tauriInvoke) {
 
     listBackups: () => invoke<T.Backup[]>("list_backups"),
     restoreBackup: (fileName: string) => invoke<void>("restore_backup", { fileName }),
+    /** Asks where to save, then zips everything there. Null when cancelled. */
+    backUp: (today: T.Day) => invoke<string | null>("back_up", { today }),
+    openDataFolder: () => invoke<void>("open_data_folder"),
+
+    listMeetings: () => invoke<T.Meeting[]>("list_meetings"),
+    getMeeting: (meetingId: string) => invoke<T.MeetingState>("get_meeting", { meetingId }),
+    beginMeeting: (kind: T.Meeting["kind"], periodStart: T.Day, periodEnd: T.Day) =>
+      invoke<T.MeetingState>("begin_meeting", { kind, periodStart, periodEnd }),
+    listQuestionDraws: (kind: T.Meeting["kind"]) => invoke<T.QuestionDraw[]>("list_question_draws", { kind }),
+    saveQuestionDraw: (meetingId: string, questions: readonly T.DrawnQuestion[]) =>
+      invoke<T.QuestionDraw[]>("save_question_draw", { meetingId, questions }),
+
+    getSettings: () => invoke<T.Settings>("get_settings"),
+    setReportFolder: (folder: string | null) => invoke<T.Settings>("set_report_folder", { folder }),
+    chooseReportFolder: () => invoke<T.Settings>("choose_report_folder"),
+    setEarlyMeetings: (on: boolean) => invoke<T.Settings>("set_early_meetings", { on }),
+
+    listReports: () => invoke<T.ReportCopy[]>("list_reports"),
+    saveReport: (meetingId: string, fileName: string, markdown: string) =>
+      invoke<T.ReportWrite>("save_report", { meetingId, fileName, markdown }),
+    writeReportAgain: (meetingId: string) => invoke<T.ReportWrite>("write_report_again", { meetingId }),
   };
 }
 

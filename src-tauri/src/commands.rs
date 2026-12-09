@@ -3,10 +3,11 @@
 //! side is `app/src/data/client.ts`.
 
 use crate::store::{self, Result};
-use crate::{backup, database, Database};
+use crate::{backup, database, reports, Database};
 use rusqlite::Connection;
 use serde_json::Value;
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 
 fn with<T>(db: &State<Database>, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
     let mut connection = db
@@ -267,4 +268,170 @@ pub fn restore_backup(db: State<Database>, file_name: String) -> Result<()> {
     // Reopen whatever is there now, so the app keeps working even if the copy failed.
     *connection = database::open(&db.path).map_err(|e| e.to_string())?;
     copied.map(|_| ())
+}
+
+#[tauri::command]
+pub fn list_meetings(db: State<Database>) -> Result<Vec<store::Meeting>> {
+    with(&db, |c| store::meetings(c))
+}
+
+#[tauri::command]
+pub fn get_meeting(db: State<Database>, meeting_id: String) -> Result<store::MeetingState> {
+    with(&db, |c| store::meeting(c, &meeting_id))
+}
+
+#[tauri::command]
+pub fn begin_meeting(
+    db: State<Database>,
+    kind: String,
+    period_start: String,
+    period_end: String,
+) -> Result<store::MeetingState> {
+    with(&db, |c| {
+        store::begin_meeting(c, &kind, &period_start, &period_end)
+    })
+}
+
+#[tauri::command]
+pub fn list_question_draws(db: State<Database>, kind: String) -> Result<Vec<store::QuestionDraw>> {
+    with(&db, |c| store::question_draws(c, &kind))
+}
+
+#[tauri::command]
+pub fn save_question_draw(
+    db: State<Database>,
+    meeting_id: String,
+    questions: Vec<store::DrawnQuestion>,
+) -> Result<Vec<store::QuestionDraw>> {
+    with(&db, |c| {
+        store::save_question_draw(c, &meeting_id, &questions)
+    })
+}
+
+#[tauri::command]
+pub fn get_settings(db: State<Database>) -> Result<store::Settings> {
+    with(&db, |c| store::settings(c))
+}
+
+#[tauri::command]
+pub fn set_report_folder(db: State<Database>, folder: Option<String>) -> Result<store::Settings> {
+    with(&db, |c| store::set_report_folder(c, folder.as_deref()))
+}
+
+#[tauri::command]
+pub fn set_early_meetings(db: State<Database>, on: bool) -> Result<store::Settings> {
+    with(&db, |c| store::set_early_meetings(c, on))
+}
+
+/// Asks for the report folder with the system's folder picker. Cancelling
+/// leaves the settings as they were.
+#[tauri::command]
+pub async fn choose_report_folder(
+    app: AppHandle,
+    db: State<'_, Database>,
+) -> Result<store::Settings> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Where should Waystone write your reports?")
+        .blocking_pick_folder();
+    match picked.map(|p| p.into_path()) {
+        Some(Ok(path)) => with(&db, |c| {
+            store::set_report_folder(c, Some(&path.to_string_lossy()))
+        }),
+        Some(Err(_)) => Err("That folder can't be used.".into()),
+        None => with(&db, |c| store::settings(c)),
+    }
+}
+
+#[tauri::command]
+pub fn list_reports(db: State<Database>) -> Result<Vec<store::ReportCopy>> {
+    with(&db, |c| store::report_copies(c))
+}
+
+/// Keeps a finished meeting's report and writes it to the report folder
+/// (ADR-0002). A report already kept is never replaced.
+#[tauri::command]
+pub fn save_report(
+    db: State<Database>,
+    meeting_id: String,
+    file_name: String,
+    markdown: String,
+) -> Result<reports::ReportWrite> {
+    with(&db, |c| {
+        let kept = store::keep_report(c, &meeting_id, &file_name, &markdown)?;
+        let folder = store::settings(c)?.report_folder;
+        Ok(reports::write_out(
+            folder.as_deref(),
+            &kept.file_name,
+            &kept.markdown,
+        ))
+    })
+}
+
+/// Writes a report out again from Waystone's copy, beside any file already there.
+#[tauri::command]
+pub fn write_report_again(db: State<Database>, meeting_id: String) -> Result<reports::ReportWrite> {
+    with(&db, |c| {
+        let kept = store::report_copy(c, &meeting_id)?
+            .ok_or("There is no report for that meeting yet.")?;
+        let folder = store::settings(c)?.report_folder;
+        Ok(reports::write_out(
+            folder.as_deref(),
+            &kept.file_name,
+            &kept.markdown,
+        ))
+    })
+}
+
+/// The Back up button (ADR-0001): asks where to save, then writes a zip of
+/// the database and every report. Returns where it went; none if cancelled.
+#[tauri::command]
+pub async fn back_up(
+    app: AppHandle,
+    db: State<'_, Database>,
+    today: String,
+) -> Result<Option<String>> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Save a backup of everything")
+        .set_file_name(format!("Waystone backup {today}.zip"))
+        .add_filter("Zip", &["zip"])
+        .blocking_save_file();
+    let Some(path) = picked.map(|p| p.into_path()) else {
+        return Ok(None);
+    };
+    let path = path.map_err(|_| "That place can't be used.".to_string())?;
+    with(&db, |c| {
+        let copies = store::report_copies(c)?
+            .into_iter()
+            .map(|r| (r.file_name, r.markdown))
+            .collect::<Vec<_>>();
+        backup::zip_everything(c, &copies, &path)?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+}
+
+/// Opens the folder holding the database and its backups in the system's
+/// file manager (ADR-0001).
+#[tauri::command]
+pub fn open_data_folder(db: State<Database>) -> Result<()> {
+    let folder = db.path.parent().ok_or("The data folder can't be found.")?;
+    #[cfg(target_os = "linux")]
+    let program = "xdg-open";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(target_os = "windows")]
+    let program = "explorer";
+    std::process::Command::new(program)
+        .arg(folder)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| {
+            format!(
+                "The folder couldn't be opened ({e}). It is {}",
+                folder.display()
+            )
+        })
 }

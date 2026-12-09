@@ -9,6 +9,7 @@
 pub mod backup;
 pub mod commands;
 pub mod database;
+pub mod reports;
 pub mod store;
 pub mod styles;
 
@@ -25,6 +26,7 @@ pub struct Database {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // The local folder, not the roaming one: on Windows a roaming
             // profile would copy the database between machines behind the
@@ -72,6 +74,20 @@ pub fn run() {
             commands::rate_signal,
             commands::list_backups,
             commands::restore_backup,
+            commands::list_meetings,
+            commands::get_meeting,
+            commands::begin_meeting,
+            commands::list_question_draws,
+            commands::save_question_draw,
+            commands::get_settings,
+            commands::set_report_folder,
+            commands::set_early_meetings,
+            commands::choose_report_folder,
+            commands::list_reports,
+            commands::save_report,
+            commands::write_report_again,
+            commands::back_up,
+            commands::open_data_folder,
         ])
         .run(tauri::generate_context!())
         .expect("Waystone could not start");

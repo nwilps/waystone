@@ -116,6 +116,40 @@ pub fn before_restore(connection: &Connection, folder: &Path) -> Result<PathBuf,
     Ok(path)
 }
 
+/// The Back up button (ADR-0001): a zip of everything, written to `dest`.
+/// It holds a clean copy of the database and every report as Markdown, from
+/// Waystone's own copies (ADR-0002), so the zip alone is enough to start over.
+pub fn zip_everything(
+    connection: &Connection,
+    reports: &[(String, String)],
+    dest: &Path,
+) -> Result<(), String> {
+    use std::io::Write;
+    let folder = dest.parent().ok_or("That isn't a file in a folder.")?;
+    let snapshot = folder.join(format!(".waystone-backup-{}.sqlite3", std::process::id()));
+    let _ = std::fs::remove_file(&snapshot);
+    copy_to(connection, &snapshot)?;
+    let zipped = (|| -> Result<Vec<u8>, String> {
+        let database = std::fs::read(&snapshot).map_err(|e| e.to_string())?;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        let mut add = |name: &str, bytes: &[u8]| -> zip::result::ZipResult<()> {
+            zip.start_file(name, options)?;
+            zip.write_all(bytes)?;
+            Ok(())
+        };
+        add(crate::database::FILE_NAME, &database).map_err(|e| e.to_string())?;
+        for (file_name, markdown) in reports {
+            add(&format!("reports/{file_name}"), markdown.as_bytes()).map_err(|e| e.to_string())?;
+        }
+        Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
+    })();
+    let _ = std::fs::remove_file(&snapshot);
+    let bytes = zipped.map_err(|e| format!("The backup couldn't be made ({e})."))?;
+    crate::reports::write_safely(dest, &bytes)
+}
+
 /// Every copy, newest first.
 pub fn list(folder: &Path) -> Result<Vec<Backup>, String> {
     let mut out = names(folder)?
@@ -238,5 +272,38 @@ mod tests {
             iso(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_798_761_600)),
             "2027-01-01T00:00:00Z"
         );
+    }
+
+    #[test]
+    fn zips_the_database_and_the_reports() {
+        let folder = scratch("zip");
+        let connection = database::open(&folder.join(database::FILE_NAME)).unwrap();
+        let dest = folder.join("Waystone backup.zip");
+        let reports = vec![(
+            "2027-03-24 stone.md".to_string(),
+            "# A small stone\n".to_string(),
+        )];
+        zip_everything(&connection, &reports, &dest).unwrap();
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&dest).unwrap()).unwrap();
+        let mut names = (0..archive.len())
+            .map(|i| archive.by_index(i).unwrap().name().to_string())
+            .collect::<Vec<_>>();
+        names.sort();
+        assert_eq!(names, ["reports/2027-03-24 stone.md", "waystone.sqlite3"]);
+        let mut text = String::new();
+        std::io::Read::read_to_string(
+            &mut archive.by_name("reports/2027-03-24 stone.md").unwrap(),
+            &mut text,
+        )
+        .unwrap();
+        assert_eq!(text, "# A small stone\n");
+        // No snapshot is left beside the zip.
+        let stray = std::fs::read_dir(&folder)
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| n.starts_with('.'))
+            .count();
+        assert_eq!(stray, 0);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 }

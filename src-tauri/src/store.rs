@@ -1390,6 +1390,339 @@ pub fn rate_signal(
     })
 }
 
+// ---------------------------------------------------------------- quarterly and yearly meetings
+
+/// A meeting and every step reached in it (ADR-0014).
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingState {
+    pub meeting: Meeting,
+    pub steps: Vec<StepReached>,
+}
+
+fn steps_of(connection: &Connection, meeting_id: &str) -> Result<Vec<StepReached>> {
+    let mut statement = connection
+        .prepare("SELECT step, reached_at FROM meeting_steps WHERE meeting_id = ?1 ORDER BY reached_at, id")
+        .map_err(sql)?;
+    let steps = statement
+        .query_map([meeting_id], |row| {
+            Ok(StepReached {
+                step: row.get(0)?,
+                reached_at: row.get(1)?,
+            })
+        })
+        .map_err(sql)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(sql)?;
+    Ok(steps)
+}
+
+/// Every meeting, oldest first. The first yearly one is the onboarding.
+pub fn meetings(connection: &Connection) -> Result<Vec<Meeting>> {
+    let mut statement = connection
+        .prepare(&format!(
+            "SELECT {MEETING_COLUMNS} FROM meetings ORDER BY started_at, id"
+        ))
+        .map_err(sql)?;
+    let rows = statement.query_map([], meeting_row).map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+pub fn meeting(connection: &Connection, meeting_id: &str) -> Result<MeetingState> {
+    let meeting = connection
+        .query_row(
+            &format!("SELECT {MEETING_COLUMNS} FROM meetings WHERE id = ?1"),
+            [meeting_id],
+            meeting_row,
+        )
+        .optional()
+        .map_err(sql)?
+        .ok_or("That meeting doesn't exist.")?;
+    Ok(MeetingState {
+        steps: steps_of(connection, meeting_id)?,
+        meeting,
+    })
+}
+
+/// Starts a quarterly or yearly meeting for a period, or returns the one
+/// already started for it. Only one meeting is open at a time, and a period
+/// that has had its meeting doesn't get another (ADR-0002).
+pub fn begin_meeting(
+    connection: &Connection,
+    kind: &str,
+    period_start: &str,
+    period_end: &str,
+) -> Result<MeetingState> {
+    if kind != "quarterly" && kind != "yearly" {
+        return Err("A meeting is quarterly or yearly.".into());
+    }
+    check_day(period_start)?;
+    check_day(period_end)?;
+    let all = meetings(connection)?;
+    if let Some(same) = all
+        .iter()
+        .find(|m| m.kind == kind && m.period_start == period_start)
+    {
+        if same.finished_at.is_some() {
+            return Err("That meeting has already been held.".into());
+        }
+        return meeting(connection, &same.id);
+    }
+    if all.iter().any(|m| m.finished_at.is_none()) {
+        return Err("Another meeting is still open. Finish it first.".into());
+    }
+    let id: String = connection
+        .query_row(
+            "INSERT INTO meetings (kind, period_start, period_end, started_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+            params![
+                kind,
+                period_start,
+                period_end,
+                now(connection)?,
+                device(connection)?
+            ],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    meeting(connection, &id)
+}
+
+// ---------------------------------------------------------------- the question draw
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DrawnQuestion {
+    pub bucket: String,
+    pub prompt: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct QuestionDraw {
+    pub meeting_id: String,
+    pub position: i64,
+    pub bucket: String,
+    pub prompt: String,
+    pub drawn_at: String,
+}
+
+/// Every question drawn for meetings of a kind, newest meeting first, each
+/// meeting's questions in the order asked.
+pub fn question_draws(connection: &Connection, kind: &str) -> Result<Vec<QuestionDraw>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT d.meeting_id, d.position, d.bucket, d.prompt, d.drawn_at
+             FROM question_draws d JOIN meetings m ON m.id = d.meeting_id
+             WHERE m.kind = ?1
+             ORDER BY d.drawn_at DESC, d.meeting_id, d.position",
+        )
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([kind], |row| {
+            Ok(QuestionDraw {
+                meeting_id: row.get(0)?,
+                position: row.get(1)?,
+                bucket: row.get(2)?,
+                prompt: row.get(3)?,
+                drawn_at: row.get(4)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+fn draws_for(connection: &Connection, meeting_id: &str) -> Result<Vec<QuestionDraw>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT meeting_id, position, bucket, prompt, drawn_at FROM question_draws
+             WHERE meeting_id = ?1 ORDER BY position",
+        )
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([meeting_id], |row| {
+            Ok(QuestionDraw {
+                meeting_id: row.get(0)?,
+                position: row.get(1)?,
+                bucket: row.get(2)?,
+                prompt: row.get(3)?,
+                drawn_at: row.get(4)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+/// Saves a meeting's draw, once (ADR-0016). A meeting that already has its
+/// draw keeps it, and gets it back.
+pub fn save_question_draw(
+    connection: &mut Connection,
+    meeting_id: &str,
+    questions: &[DrawnQuestion],
+) -> Result<Vec<QuestionDraw>> {
+    open_meeting(connection, meeting_id)?;
+    let existing = draws_for(connection, meeting_id)?;
+    if !existing.is_empty() {
+        return Ok(existing);
+    }
+    let transaction = connection.transaction().map_err(sql)?;
+    let at = now(&transaction)?;
+    let device = device(&transaction)?;
+    for (position, question) in questions.iter().enumerate() {
+        transaction
+            .execute(
+                "INSERT INTO question_draws (meeting_id, position, bucket, prompt, drawn_at, device_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![meeting_id, position as i64, question.bucket, question.prompt.trim(), at, device],
+            )
+            .map_err(sql)?;
+    }
+    transaction.commit().map_err(sql)?;
+    draws_for(connection, meeting_id)
+}
+
+// ---------------------------------------------------------------- report copies
+
+/// The app's own untouched copy of a report (ADR-0002).
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportCopy {
+    pub meeting_id: String,
+    pub file_name: String,
+    pub markdown: String,
+    pub written_at: String,
+}
+
+fn report_row(row: &Row) -> rusqlite::Result<ReportCopy> {
+    Ok(ReportCopy {
+        meeting_id: row.get(0)?,
+        file_name: row.get(1)?,
+        markdown: row.get(2)?,
+        written_at: row.get(3)?,
+    })
+}
+
+pub fn report_copies(connection: &Connection) -> Result<Vec<ReportCopy>> {
+    let mut statement = connection
+        .prepare("SELECT meeting_id, file_name, markdown, written_at FROM reports ORDER BY written_at, id")
+        .map_err(sql)?;
+    let rows = statement.query_map([], report_row).map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+pub fn report_copy(connection: &Connection, meeting_id: &str) -> Result<Option<ReportCopy>> {
+    connection
+        .query_row(
+            "SELECT meeting_id, file_name, markdown, written_at FROM reports WHERE meeting_id = ?1",
+            [meeting_id],
+            report_row,
+        )
+        .optional()
+        .map_err(sql)
+}
+
+/// Keeps the report of a finished meeting, once. A meeting's report is never
+/// replaced: asked again, this returns the copy already kept.
+pub fn keep_report(
+    connection: &Connection,
+    meeting_id: &str,
+    file_name: &str,
+    markdown: &str,
+) -> Result<ReportCopy> {
+    if let Some(kept) = report_copy(connection, meeting_id)? {
+        return Ok(kept);
+    }
+    let finished: Option<Option<String>> = connection
+        .query_row(
+            "SELECT finished_at FROM meetings WHERE id = ?1",
+            [meeting_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(sql)?;
+    match finished {
+        None => return Err("That meeting doesn't exist.".into()),
+        Some(None) => return Err("A report is written when its meeting is over.".into()),
+        Some(Some(_)) => {}
+    }
+    crate::reports::check_file_name(file_name)?;
+    connection
+        .execute(
+            "INSERT INTO reports (meeting_id, file_name, markdown, written_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                meeting_id,
+                file_name,
+                markdown,
+                now(connection)?,
+                device(connection)?
+            ],
+        )
+        .map_err(sql)?;
+    report_copy(connection, meeting_id)?.ok_or_else(|| "The report couldn't be kept.".into())
+}
+
+// ---------------------------------------------------------------- settings
+
+/// Local settings (ADR-0001): they stay on this device and never sync.
+#[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    /// Where reports are written; none until the user picks one.
+    pub report_folder: Option<String>,
+    /// Lets the next meeting start before its days, for trying it out.
+    pub early_meetings: bool,
+}
+
+const REPORT_FOLDER: &str = "report_folder";
+const EARLY_MEETINGS: &str = "early_meetings";
+
+fn setting(connection: &Connection, key: &str) -> Result<Option<String>> {
+    connection
+        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(sql)
+}
+
+fn set_setting(connection: &Connection, key: &str, value: Option<&str>) -> Result<()> {
+    match value {
+        Some(value) => connection.execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            params![key, value, now(connection)?],
+        ),
+        None => connection.execute("DELETE FROM settings WHERE key = ?1", [key]),
+    }
+    .map_err(sql)?;
+    Ok(())
+}
+
+pub fn settings(connection: &Connection) -> Result<Settings> {
+    Ok(Settings {
+        report_folder: setting(connection, REPORT_FOLDER)?,
+        early_meetings: setting(connection, EARLY_MEETINGS)?.as_deref() == Some("1"),
+    })
+}
+
+/// Sets the report folder: an existing folder, given as a whole path. `None` forgets it.
+pub fn set_report_folder(connection: &Connection, folder: Option<&str>) -> Result<Settings> {
+    if let Some(folder) = folder {
+        let path = std::path::Path::new(folder);
+        if !path.is_absolute() || !path.is_dir() {
+            return Err("That folder can't be found.".into());
+        }
+    }
+    set_setting(connection, REPORT_FOLDER, folder)?;
+    settings(connection)
+}
+
+pub fn set_early_meetings(connection: &Connection, on: bool) -> Result<Settings> {
+    set_setting(connection, EARLY_MEETINGS, on.then_some("1"))?;
+    settings(connection)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1780,6 +2113,105 @@ mod tests {
                 .reason
                 .as_deref(),
             Some("Too much at once")
+        );
+    }
+
+    #[test]
+    fn opens_one_meeting_per_period_and_one_at_a_time() {
+        let connection = fresh();
+        let onboarding = begin_onboarding(&connection, "2026-01-01", "2026-12-31")
+            .unwrap()
+            .meeting
+            .unwrap();
+        assert!(begin_meeting(&connection, "quarterly", "2026-12-28", "2027-04-04").is_err());
+        finish_meeting(&connection, &onboarding.id).unwrap();
+        // The onboarding was 2026's yearly meeting.
+        assert!(begin_meeting(&connection, "yearly", "2026-01-01", "2026-12-31").is_err());
+        let first = begin_meeting(&connection, "quarterly", "2026-12-28", "2027-04-04").unwrap();
+        let again = begin_meeting(&connection, "quarterly", "2026-12-28", "2027-04-04").unwrap();
+        assert_eq!(first.meeting.id, again.meeting.id);
+        assert!(begin_meeting(&connection, "weekly", "2027-04-05", "2027-07-04").is_err());
+        reach_step(&connection, &first.meeting.id, "opening").unwrap();
+        assert_eq!(
+            meeting(&connection, &first.meeting.id).unwrap().steps.len(),
+            1
+        );
+        assert_eq!(meetings(&connection).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn saves_a_draw_once_and_lists_draws_by_kind() {
+        let mut connection = fresh();
+        let onboarding = begin_onboarding(&connection, "2026-01-01", "2026-12-31")
+            .unwrap()
+            .meeting
+            .unwrap();
+        finish_meeting(&connection, &onboarding.id).unwrap();
+        let q = begin_meeting(&connection, "quarterly", "2026-12-28", "2027-04-04")
+            .unwrap()
+            .meeting;
+        let ask = |p: &str| DrawnQuestion {
+            bucket: "b".into(),
+            prompt: p.into(),
+        };
+        let saved =
+            save_question_draw(&mut connection, &q.id, &[ask("One?"), ask("Two?")]).unwrap();
+        assert_eq!(saved.iter().map(|d| d.position).collect::<Vec<_>>(), [0, 1]);
+        let kept = save_question_draw(&mut connection, &q.id, &[ask("Three?")]).unwrap();
+        assert_eq!(
+            kept.iter().map(|d| d.prompt.as_str()).collect::<Vec<_>>(),
+            ["One?", "Two?"]
+        );
+        assert_eq!(question_draws(&connection, "quarterly").unwrap().len(), 2);
+        assert!(question_draws(&connection, "yearly").unwrap().is_empty());
+        assert!(connection
+            .execute("DELETE FROM question_draws", [])
+            .is_err());
+    }
+
+    #[test]
+    fn keeps_a_report_once_for_a_finished_meeting() {
+        let connection = fresh();
+        let m = begin_onboarding(&connection, "2026-01-01", "2026-12-31")
+            .unwrap()
+            .meeting
+            .unwrap();
+        assert!(keep_report(&connection, &m.id, "stone.md", "# One").is_err());
+        finish_meeting(&connection, &m.id).unwrap();
+        assert!(keep_report(&connection, &m.id, "../stone.md", "# One").is_err());
+        keep_report(&connection, &m.id, "stone.md", "# One").unwrap();
+        let again = keep_report(&connection, &m.id, "other.md", "# Two").unwrap();
+        assert_eq!(
+            (again.file_name.as_str(), again.markdown.as_str()),
+            ("stone.md", "# One")
+        );
+        assert_eq!(report_copies(&connection).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn keeps_local_settings() {
+        let connection = fresh();
+        assert_eq!(settings(&connection).unwrap(), Settings::default());
+        assert!(set_report_folder(&connection, Some("relative/folder")).is_err());
+        let folder = std::env::temp_dir();
+        let set = set_report_folder(&connection, Some(&folder.to_string_lossy())).unwrap();
+        assert_eq!(
+            set.report_folder.as_deref(),
+            Some(&*folder.to_string_lossy())
+        );
+        assert!(
+            set_early_meetings(&connection, true)
+                .unwrap()
+                .early_meetings
+        );
+        assert!(
+            !set_early_meetings(&connection, false)
+                .unwrap()
+                .early_meetings
+        );
+        assert_eq!(
+            set_report_folder(&connection, None).unwrap().report_folder,
+            None
         );
     }
 }

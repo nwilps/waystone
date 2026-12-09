@@ -325,4 +325,29 @@ describe("onboarding and the dashboard (migration 2)", () => {
     db.exec("DELETE FROM drafts");
     expect(db.prepare("SELECT count(*) AS n FROM drafts").get()).toEqual({ n: 0 });
   });
+
+  it("keep each meeting's question draw as it was made, and one meeting per period", () => {
+    const meeting = (id: string, kind: string, start: string) =>
+      db
+        .prepare(
+          `INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id)
+           VALUES (?, ?, ?, '2027-04-04', ?, 'laptop')`,
+        )
+        .run(id, kind, start, T);
+    meeting("dq1", "quarterly", "2026-12-28");
+    expect(() => meeting("dq1b", "quarterly", "2026-12-28")).toThrow(/UNIQUE/);
+    meeting("dy1", "yearly", "2026-12-28");
+    const draw = (position: number, prompt: string) =>
+      db
+        .prepare(
+          `INSERT INTO question_draws (meeting_id, position, bucket, prompt, drawn_at, device_id)
+           VALUES ('dq1', ?, 'b', ?, ?, 'laptop')`,
+        )
+        .run(position, prompt, T);
+    draw(0, "What surprised you?");
+    expect(() => draw(1, "What surprised you?")).toThrow(/UNIQUE/);
+    expect(() => draw(0, "Another?")).toThrow(/UNIQUE/);
+    expect(() => db.exec("UPDATE question_draws SET prompt = 'x'")).toThrow(/kept as it was made/);
+    expect(() => db.exec("DELETE FROM question_draws")).toThrow(/kept as it was made/);
+  });
 });

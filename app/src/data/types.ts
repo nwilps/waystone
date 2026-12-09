@@ -239,3 +239,42 @@ export interface Backup {
   readonly kind: "daily" | "before-update" | "before-restore";
   readonly madeAt: string | null;
 }
+
+export interface MeetingState {
+  readonly meeting: Meeting;
+  readonly steps: readonly StepReached[];
+}
+
+/** A question as drawn from a pool (ADR-0004): its bucket is never shown. */
+export interface DrawnQuestion {
+  readonly bucket: string;
+  readonly prompt: string;
+}
+
+export interface QuestionDraw extends DrawnQuestion {
+  readonly meetingId: string;
+  readonly position: number;
+  readonly drawnAt: string;
+}
+
+/** Local settings: they stay on this device. */
+export interface Settings {
+  readonly reportFolder: string | null;
+  /** Lets the next meeting start before its days, for trying it out. */
+  readonly earlyMeetings: boolean;
+}
+
+/** Waystone's own copy of a report (ADR-0002). */
+export interface ReportCopy {
+  readonly meetingId: string;
+  readonly fileName: string;
+  readonly markdown: string;
+  readonly writtenAt: string;
+}
+
+/** What came of writing a report out: the file, or why not. Neither means no folder is set. */
+export interface ReportWrite {
+  readonly fileName: string;
+  readonly path: string | null;
+  readonly problem: string | null;
+}
