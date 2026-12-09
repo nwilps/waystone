@@ -30,7 +30,7 @@ describe("content files (ADR-0004)", () => {
   });
 
   it.each(["quarterly", "yearly"] as const)("for the %s meeting are drafts, with a section for every step and questions in each file", (kind) => {
-    const files = [`content/meetings/${kind}-script.txt`, `content/meetings/${kind}-questions.txt`, `content/pool/${kind}.txt`].map((f) => readFileSync(f, "utf8"));
+    const files = ["script", "questionnaire", "pool"].map((f) => readFileSync(`content/meetings/${kind}-${f}.txt`, "utf8"));
     for (const text of files) expect(text).toMatch(/^# DRAFT/);
     expect(parsePrompts(files[1]!).length).toBeGreaterThan(0);
     expect(parsePrompts(files[2]!).length).toBeGreaterThan(5);
@@ -38,5 +38,8 @@ describe("content files (ADR-0004)", () => {
     for (const step of meetingSteps(kind, 1)) {
       if (questionIndex(step) === null) expect(sections.has(step), step).toBe(true);
     }
+    // A question is either always asked or drawn at random, never both.
+    const always = new Set(parsePrompts(files[1]!).map((p) => p.text));
+    expect(parsePrompts(files[2]!).filter((p) => always.has(p.text))).toEqual([]);
   });
 });

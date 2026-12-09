@@ -5,12 +5,12 @@
  */
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
-import type { Meeting, ReportWrite } from "../data/types.ts";
+import type { Category, Goal, Meeting, ReportWrite, Task } from "../data/types.ts";
 import { ageOn } from "../logic/ages.ts";
 import { currentTask } from "../logic/check-in.ts";
 import { meetingMinutes, quarterLabel, scoredUpTo, slotOf } from "../logic/meetings.ts";
 import { onboardingYears } from "../logic/onboarding.ts";
-import { trackedScores } from "../logic/period-scores.ts";
+import { trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
 import { buildReport, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
 import { describeConfig } from "../logic/styles.ts";
 import { localDay } from "../logic/today.ts";
@@ -39,6 +39,24 @@ function frameOf(meeting: Meeting, all: readonly Meeting[]): Frame {
     planStart: slot.planStart,
     planQuarter: slot.planQuarter,
   };
+}
+
+/**
+ * A later meeting's tracked scores, as of `day` (ADR-0010): its period up to
+ * the meeting, with the focus the period had.
+ */
+export async function trackedAt(
+  client: Client,
+  meeting: Meeting,
+  day: Day,
+  data: { readonly categories: readonly Category[]; readonly goals: readonly Goal[]; readonly tasks: readonly Task[] },
+): Promise<TrackedScores> {
+  const slot = slotOf(meeting)!;
+  const span = scoredUpTo(slot, day);
+  if (!span) return untracked(data.categories, data.goals, slot.scored);
+  const checkIns = await client.listCheckIns(span.start, span.end);
+  const reviewFocus = slot.kind === "quarterly" ? await client.getFocus(slot.reviewQuarters[0]!) : null;
+  return trackedScores({ span, ...data, checkIns, quarters: slot.reviewQuarters, focusCategoryId: reviewFocus?.categoryId ?? null });
 }
 
 export async function reportFor(client: Client, meeting: Meeting): Promise<{ fileName: string; markdown: string }> {
@@ -71,11 +89,7 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
       areas: rated.map((c) => ({ name: latest(c)!.name, felt: feltOf("category", c.id)?.score ?? null, tracked: null, note: feltOf("category", c.id)?.note ?? null, goals: [] })),
     };
   } else {
-    const slot = slotOf(meeting)!;
-    const span = scoredUpTo(slot, date);
-    const checkIns = await client.listCheckIns(span.start, span.end);
-    const reviewFocus = slot.kind === "quarterly" ? await client.getFocus(slot.reviewQuarters[0]!) : null;
-    const tracked = trackedScores({ span, categories, goals, tasks, checkIns, quarters: slot.reviewQuarters, focusCategoryId: reviewFocus?.categoryId ?? null });
+    const tracked = await trackedAt(client, meeting, date, { categories, goals, tasks });
     scores = {
       overall: { felt: feltOf("overall", null)?.score ?? null, tracked: tracked.overall },
       areas: tracked.areas.map((a) => ({

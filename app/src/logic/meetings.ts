@@ -6,7 +6,7 @@
  */
 import { addDays, daysBetween, quarterSpan, yearSpan, type Day, type Span } from "../../../src/scoring/days.ts";
 import type { Meeting, StepReached } from "../data/types.ts";
-import { MEETING_DATES } from "./countdown.ts";
+import { MEETING_DATES, describeCountdown } from "./countdown.ts";
 
 export type MeetingKind = Meeting["kind"];
 
@@ -143,8 +143,12 @@ export function slotOf(meeting: Pick<Meeting, "kind" | "periodStart">): MeetingS
   return meetingSlots(year - 1, year + 1).find((s) => s.kind === meeting.kind && s.periodStart === meeting.periodStart);
 }
 
-/** The days scored at a meeting held on `today`: the period, up to the meeting. */
-export function scoredUpTo(slot: MeetingSlot, today: Day): Span {
+/**
+ * The days scored at a meeting held on `today`: the period, up to the
+ * meeting. None when it is held early, before its period has begun.
+ */
+export function scoredUpTo(slot: MeetingSlot, today: Day): Span | null {
+  if (today < slot.scored.start) return null;
   return { start: slot.scored.start, end: today < slot.scored.end ? today : slot.scored.end };
 }
 
@@ -215,3 +219,13 @@ export function meetingMinutes(
 
 /** Days until a slot's date, for "in 12 days". */
 export const daysUntil = (today: Day, slot: MeetingSlot) => Math.max(0, daysBetween(today, slot.date));
+
+/** The countdown, or the meeting that is open now (ADR-0015). */
+export function meetingWords(status: MeetingStatus, today: Day): string {
+  if (status.state === "resume") return "Your meeting is waiting where you left it.";
+  const { slot } = status;
+  if (status.state === "due") return `Your ${slot.label} meeting is ready.`;
+  const end = slot.kind === "yearly" ? addDays(slot.date, 1) : slot.date;
+  return describeCountdown({ kind: slot.kind, start: slot.date, end, daysUntil: daysUntil(today, slot) });
+}
+

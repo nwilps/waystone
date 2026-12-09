@@ -59,6 +59,8 @@ describe("meeting availability", () => {
     expect(slot.label).toBe("Q2 2027");
     expect(scoredUpTo(slot, "2027-06-23")).toEqual({ start: "2027-03-29", end: "2027-06-23" });
     expect(scoredUpTo(slot, "2027-07-20")).toEqual({ start: "2027-03-29", end: slot.scored.end });
+    // Started early, before its quarter began: nothing to score yet.
+    expect(scoredUpTo(slot, "2027-03-20")).toBeNull();
   });
 });
 

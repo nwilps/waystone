@@ -677,3 +677,89 @@ button.day-future {
     opacity: 1;
   }
 }
+
+/* Meetings (ADR-0010). */
+
+.corner {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.meeting-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-gap);
+}
+
+.report-status {
+  color: var(--colour-muted);
+}
+
+/* The reveal: one beat at a time, felt beside tracked. */
+
+.reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.reveal li {
+  animation: rise var(--duration-reveal) ease-out both;
+}
+
+.reveal-row {
+  display: grid;
+  grid-template-columns: minmax(var(--width-label), 1fr) var(--width-number) var(--width-number);
+  gap: var(--space-tight) var(--space-gap);
+  align-items: baseline;
+}
+
+.reveal-overall {
+  font-size: var(--size-heading);
+  font-weight: var(--weight-bold);
+}
+
+.reveal-area {
+  padding-top: var(--space-small);
+  border-top: var(--border-width) solid var(--colour-border);
+}
+
+.reveal-tracked {
+  color: var(--colour-accent);
+}
+
+.reveal-felt .chips-label,
+.reveal-tracked .chips-label {
+  font-size: var(--size-small);
+}
+
+.reveal-words,
+.reveal-overflow {
+  grid-column: 1 / -1;
+  color: var(--colour-muted);
+  font-size: var(--size-small);
+}
+
+.reveal-overflow {
+  color: var(--colour-accent);
+}
+
+.reveal-summary {
+  padding-top: var(--space-gap);
+  color: var(--colour-accent);
+}
+
+/* Tasks carried forward or dropped. */
+
+.task-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-large);
+}
+
+.task-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}

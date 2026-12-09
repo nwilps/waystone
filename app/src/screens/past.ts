@@ -1,19 +1,59 @@
 /**
- * The Past view (ADR-0015): earlier quarters and years, their scores and
- * reports. A stub until the quarterly meeting exists: the current quarter
- * stays hidden until its meeting (ADR-0010), so there is nothing to show yet.
+ * The Past view (ADR-0015): the stones laid so far, newest first, each with
+ * its report. Waystone keeps an untouched copy of every report (ADR-0002), so
+ * one deleted or changed beyond recognition can be written out again.
+ *
+ * Charts of past quarters and the cairn-shaped history come later
+ * (ADR-0016); for now the reports carry the scores.
  */
+import { FileText } from "lucide";
 import type { Client } from "../data/client.ts";
+import type { Meeting, ReportCopy } from "../data/types.ts";
+import { slotOf } from "../logic/meetings.ts";
 import { openDialog } from "../ui/dialog.ts";
-import { fill, h } from "../ui/dom.ts";
+import { button, fill, h, longDay, note } from "../ui/dom.ts";
+import { reportWords } from "./stone-laid.ts";
+
+/** "The first meeting", "Q1 2027 meeting", "2027 yearly meeting". */
+export function stoneName(meeting: Meeting, first: boolean): string {
+  if (first) return "The first meeting";
+  const label = slotOf(meeting)?.label ?? meeting.periodStart.slice(0, 4);
+  return meeting.kind === "yearly" ? `${label} yearly meeting` : `${label} meeting`;
+}
 
 export async function pastDialog(client: Client): Promise<void> {
   const dialog = openDialog("Past");
-  const onboarding = await client.getOnboarding();
-  const finished = onboarding.meeting?.finishedAt;
+  const [meetings, reports] = await Promise.all([client.listMeetings(), client.listReports()]);
+  const first = meetings.find((m) => m.kind === "yearly")?.id;
+  const held = meetings.filter((m) => m.finishedAt !== null).sort((a, b) => (a.finishedAt! < b.finishedAt! ? 1 : -1));
+  const row = (meeting: Meeting, report: ReportCopy | undefined) => {
+    const status = note();
+    return h(
+      "li",
+      { class: "plan-item past-stone" },
+      h(
+        "span",
+        {},
+        stoneName(meeting, meeting.id === first),
+        h("span", { class: "entry-detail" }, ` ${longDay(meeting.finishedAt!.slice(0, 10))}${report ? `, ${report.fileName}` : ""}`),
+      ),
+      report
+        ? button("Write it again", async () => {
+            try {
+              status.say(reportWords(await client.writeReportAgain(meeting.id)));
+            } catch (error) {
+              status.say(String(error));
+            }
+          }, { icon: FileText, className: "button quiet" })
+        : null,
+      status.element,
+    );
+  };
   fill(
     dialog.body,
-    h("p", {}, "Earlier quarters, their scores and their reports will be here after your first quarterly meeting."),
-    finished ? h("p", { class: "quiet" }, `Your first stone was set on ${finished.slice(0, 10)}.`) : null,
+    held.length === 0
+      ? h("p", {}, "Nothing here yet.")
+      : h("ul", { class: "plan-list" }, held.map((m) => row(m, reports.find((r) => r.meetingId === m.id)))),
+    held.some((m) => m.kind === "quarterly") ? null : h("p", { class: "quiet" }, "Each meeting lays a stone here, starting with your first quarterly meeting."),
   );
 }

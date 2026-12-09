@@ -94,3 +94,11 @@ export function trackedScores(input: {
   });
   return { overall: result.overall, areas };
 }
+
+/** A period with nothing scored yet (a meeting held before its period began): the areas and goals, no scores. */
+export function untracked(categories: readonly Category[], goals: readonly Goal[], span: Span): TrackedScores {
+  return {
+    overall: null,
+    areas: reviewedAreas(categories, goals, span).map((a) => ({ ...a, tracked: null, tasks: null, goals: a.goals.map((g) => ({ ...g, tracked: null, actual: null })) })),
+  };
+}
