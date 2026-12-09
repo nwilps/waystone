@@ -1,0 +1,10 @@
+# DRAFT: placeholder questions for Noah to replace. Nothing here is final.
+#
+# The yearly questionnaire (ADR-0016): asked at every yearly meeting, before
+# the random questions drawn from the pool. One question per line, grouped
+# under a [bucket] line; bucket names are never shown.
+
+[looking-back]
+What happened this year? Write whatever comes to mind first.
+What are you proudest of?
+What would you do differently?

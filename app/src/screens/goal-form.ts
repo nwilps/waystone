@@ -23,6 +23,8 @@ export interface GoalFormResult {
   readonly priority: Priority;
   /** For goal styles. */
   readonly config?: StyleConfig;
+  /** Counts directly in the overall score too (ADR-0006). Goal styles only. */
+  readonly elevated?: boolean;
   /** For tasks. */
   readonly dueOn?: string | null;
   /** When the change takes effect, and why (Settings only). */
@@ -136,6 +138,8 @@ export function goalForm(options: {
   choices?: readonly StyleChoice[];
   /** Settings asks when the change takes effect and why (ADR-0005). */
   dated?: { today: string };
+  /** At a meeting every change, an addition too, needs a reason (ADR-0005). */
+  whyRequired?: boolean;
   submitText: string;
   onSubmit: (result: GoalFormResult) => Promise<void>;
   onCancel?: () => void;
@@ -172,6 +176,7 @@ export function goalForm(options: {
     }
     categoryRow.hidden = choice === "signal";
     priorityRow.hidden = choice === "signal";
+    elevatedRow.hidden = choice === "signal" || choice === "task";
   };
 
   const styles = h(
@@ -186,6 +191,8 @@ export function goalForm(options: {
 
   const categoryRow = h("label", { class: "field" }, "Area ", category);
   const priorityRow = h("div", { class: "field" }, "Priority ", segmented("Priority", PRIORITIES, priority, (p) => (priority = p)));
+  const elevated = h("input", { type: "checkbox", "aria-label": "Elevated", checked: editing?.elevated ?? false });
+  const elevatedRow = h("label", { class: "field check" }, elevated, " Elevated: also counts on its own in the overall score");
   const effective = h("input", { type: "date", "aria-label": "From", value: options.dated?.today ?? "" });
   const reason = h("input", { type: "text", class: "wide", "aria-label": "Why", placeholder: "Why? (it goes in the next report)" });
 
@@ -197,8 +204,9 @@ export function goalForm(options: {
     settings,
     categoryRow,
     priorityRow,
+    elevatedRow,
     options.dated ? h("label", { class: "field" }, "From ", effective) : null,
-    options.dated && editing ? h("label", { class: "field" }, "Why ", reason) : null,
+    (options.dated && editing) || options.whyRequired ? h("label", { class: "field" }, "Why ", reason) : null,
     h(
       "div",
       { class: "actions" },
@@ -211,6 +219,7 @@ export function goalForm(options: {
     event.preventDefault();
     if (!name.value.trim()) return problem.say("Give it a name.");
     if (options.dated && !effective.value) return problem.say("Pick the day it starts.");
+    if (options.whyRequired && !reason.value.trim()) return problem.say("Say why, so the record shows it.");
     try {
       await options.onSubmit({
         choice,
@@ -218,6 +227,7 @@ export function goalForm(options: {
         categoryId: category.value,
         priority,
         config: fields?.current(),
+        elevated: choice === "task" || choice === "signal" ? undefined : elevated.checked,
         dueOn: choice === "task" ? due.value || null : undefined,
         effectiveOn: options.dated ? effective.value : undefined,
         reason: reason.value.trim() || undefined,
