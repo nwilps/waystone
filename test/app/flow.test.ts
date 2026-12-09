@@ -2,8 +2,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 /*
- * The whole interface, end to end, in a simulated page: both days of the
- * onboarding, then the dashboard on a day in January. The Tauri commands are
+ * The whole interface, end to end, in a simulated page: a fresh install's
+ * dashboard, both days of the onboarding started from it, then the dashboard
+ * on a day in January. The Tauri commands are
  * answered by a small in-memory stand-in for the shell (`handlers`), which
  * keeps the newest entry per day the way the database's views do. The real
  * rules (triggers, checks) are tested in `test/db/` and by `cargo test`.
@@ -105,7 +106,7 @@ const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
 const submit = async (form: HTMLFormElement) => { form.requestSubmit(); await tick(); };
 
 describe("the interface, end to end", () => {
-  it("walks the onboarding and lands on the dashboard", async () => {
+  it("opens a fresh install on the dashboard, empty until the first meeting", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 10) });
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
     HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); };
@@ -113,7 +114,39 @@ describe("the interface, end to end", () => {
     document.body.innerHTML = '<div id="app"></div>';
     await import("../../app/src/main.ts");
     await tick();
+    expect($(".dashboard")).not.toBeNull();
+    expect($(".welcome").textContent).toBe("Welcome!");
+    // The countdown's place holds the first meeting, and nothing has begun.
+    expect($(".countdown")).toBeNull();
+    expect($(".meeting-call button").textContent).toBe("Start your first meeting");
+    expect(calls).not.toContain("begin_onboarding");
+    // Nothing to log: no entries, no counts, Signals empty, no Add task.
+    expect($(".today-panel").textContent).toContain("Nothing to log yet.");
+    expect($(".today-panel").textContent).toContain("SignalsNo Signals yet.");
+    expect($$(".today-panel .entry, .today-panel .entry-count")).toHaveLength(0);
+    expect($$("button").some((b) => b.textContent === "Add task")).toBe(false);
+    // The calendar shows every day empty, and none opens a check-in.
+    const days = $$(".calendar .day:not(.blank)") as HTMLButtonElement[];
+    expect(days.length).toBeGreaterThan(27);
+    expect(days.every((d) => (d as HTMLButtonElement).disabled)).toBe(true);
+    expect(days.some((d) => /day-(full|partial|empty)\b/.test(d.className))).toBe(false);
+    expect(calls).not.toContain("list_check_ins");
+    // Settings and Past still open, with plain empty states.
+    await clickText("Settings");
+    expect($("dialog[open]").textContent).toContain("None yet. You set them up at your first meeting.");
+    expect($("dialog[open] input[aria-label='Name']")).not.toBeNull();
+    expect($$("dialog[open] button").some((b) => b.textContent?.startsWith("Add"))).toBe(false);
+    await clickText("Close");
+    await clickText("Past");
+    expect($("dialog[open]").textContent).toContain("Nothing here yet.");
+    expect($("dialog[open]").textContent).toContain("starting with your first meeting.");
+    await clickText("Close");
+    expect(db.meeting).toBeNull();
+  });
+
+  it("walks the onboarding from the dashboard and lands back on it", async () => {
     const step = () => db.steps.at(-1)?.step;
+    await clickText("Start your first meeting");
     expect(step()).toBe("profile");
     await clickText("Continue");
     expect($(".note").textContent).toMatch(/name/);
@@ -125,6 +158,16 @@ describe("the interface, end to end", () => {
     await clickText("Begin");
     for (let i = 0; i < 6; i++) {
       expect(step()).toBe(`reflect:${i}`);
+      if (i === 2) {
+        // Left unfinished: the dashboard carries on at the very step.
+        await clickText("Leave for now");
+        expect($(".welcome").textContent).toBe("Welcome!");
+        expect($(".today-panel").textContent).toContain("Nothing to log yet.");
+        await clickText("Carry on with your first meeting");
+        expect(step()).toBe("reflect:2");
+        expect($(".dashboard")).toBeNull();
+        expect($(".step-reflect").textContent).toContain("3 of 6");
+      }
       type($("textarea") as HTMLTextAreaElement, i === 0 ? "Work was busy, a new project. Writing kept me sane. The gym fell away." : "Some words");
       await clickText("Continue");
     }

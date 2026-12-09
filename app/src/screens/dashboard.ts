@@ -2,10 +2,16 @@
  * The home screen (ADR-0015): a greeting, today's check-in with this week's
  * plain counts (ADR-0010), the countdown to the next meeting, and the
  * check-in calendar. Settings, the Past view and Add task open as dialogs.
+ *
+ * A fresh install opens here too (ADR-0017). Until the first meeting (the
+ * onboarding, ADR-0012) is finished, the greeting has no name, the check-in
+ * and the calendar are empty, Add task is hidden, and the countdown's place
+ * holds the button that starts the first meeting, or carries on with it at
+ * the step it was left on.
  */
 import { ArrowRight, CalendarDays, History, ListTodo, Settings } from "lucide";
 import type { Client } from "../data/client.ts";
-import type { Meeting } from "../data/types.ts";
+import type { Meeting, Onboarding } from "../data/types.ts";
 import { meetingStatus, meetingWords, type MeetingStatus } from "../logic/meetings.ts";
 import { localDay } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
@@ -15,6 +21,7 @@ import { addTaskDialog } from "./add-task.ts";
 import { checkInCalendar } from "./calendar.ts";
 import { checkInPanel } from "./check-in.ts";
 import { renderMeeting, startMeeting } from "./meeting.ts";
+import { renderOnboarding } from "./onboarding.ts";
 import { pastDialog } from "./past.ts";
 import { settingsDialog } from "./settings.ts";
 
@@ -25,29 +32,38 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
   // The day ends at local midnight (ADR-0016): coming back to the window on a
   // new day shows the new day.
   if (shownDay === undefined) {
+    // Only the dashboard itself: a meeting on screen stays where it is.
     window.addEventListener("focus", () => {
-      if (shownDay !== localDay() && !document.querySelector("dialog[open]")) void renderDashboard(root, client);
+      if (shownDay !== localDay() && root.querySelector(".dashboard") && !document.querySelector("dialog[open]")) void renderDashboard(root, client);
     });
   }
   shownDay = today;
-  const [profile, meetings, settings] = await Promise.all([client.getProfile(), client.listMeetings(), client.getSettings()]);
-  const status = meetingStatus(today, meetings, settings.earlyMeetings);
+  const [profile, meetings, settings, onboarding] = await Promise.all([client.getProfile(), client.listMeetings(), client.getSettings(), client.getOnboarding()]);
+  const onboarded = !!onboarding.meeting?.finishedAt;
   const problem = note();
   const back = () => void renderDashboard(root, client);
-  const open = (meeting: Meeting) => renderMeeting(root, client, meeting, back).catch((e) => problem.say(String(e)));
-  const start = async () => {
-    if (status.state === "resume") return open(status.meeting);
-    try {
-      await open((await startMeeting(client, status.slot)).meeting);
-    } catch (error) {
-      problem.say(String(error));
-    }
-  };
+  let call: (Node | null)[];
+  if (onboarded) {
+    const status = meetingStatus(today, meetings, settings.earlyMeetings);
+    const open = (meeting: Meeting) => renderMeeting(root, client, meeting, back).catch((e) => problem.say(String(e)));
+    const start = async () => {
+      if (status.state === "resume") return open(status.meeting);
+      try {
+        await open((await startMeeting(client, status.slot)).meeting);
+      } catch (error) {
+        problem.say(String(error));
+      }
+    };
+    call = [h("p", { class: "countdown" }, meetingWords(status, today)), meetingButton(status, () => void start())];
+  } else {
+    call = [firstMeetingButton(onboarding, () => void renderOnboarding(root, client, back).catch((e) => problem.say(String(e))))];
+  }
 
-  const todayPanel = checkInPanel({ client, day: today, showCounts: true, onChange: () => void calendar.refresh() });
+  const todayPanel = checkInPanel({ client, day: today, showCounts: true, onboarded, onChange: () => void calendar.refresh() });
   const calendar = checkInCalendar({
     client,
     today,
+    onboarded,
     onPick: (day) => {
       const dialog = openDialog(longDay(day), () => {
         void calendar.refresh();
@@ -72,19 +88,14 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         h(
           "nav",
           { class: "tools" },
-          button("Add task", () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "button quiet" }),
+          // Tasks belong to areas, which the first meeting sets up.
+          onboarded ? button("Add task", () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "button quiet" }) : null,
           button("Past", () => pastDialog(client), { icon: History, className: "button quiet" }),
-          button("Settings", () => settingsDialog(client, today, () => void renderDashboard(root, client)), { icon: Settings, className: "button quiet" }),
+          button("Settings", () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "button quiet" }),
         ),
       ),
-      h("h1", { class: "welcome" }, `Welcome, ${profile.name ?? "friend"}!`),
-      h(
-        "div",
-        { class: "meeting-call" },
-        h("p", { class: "countdown" }, meetingWords(status, today)),
-        meetingButton(status, () => void start()),
-        problem.element,
-      ),
+      h("h1", { class: "welcome" }, onboarded ? `Welcome, ${profile.name ?? "friend"}!` : "Welcome!"),
+      h("div", { class: "meeting-call" }, call, problem.element),
       h(
         "div",
         { class: "columns" },
@@ -93,6 +104,12 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
       ),
     ),
   );
+}
+
+/** The first meeting is the onboarding: started from here, and carried on where it was left. */
+function firstMeetingButton(onboarding: Onboarding, onClick: () => void): HTMLElement {
+  const started = onboarding.meeting !== null && onboarding.steps.length > 0;
+  return button(started ? "Carry on with your first meeting" : "Start your first meeting", onClick, { icon: ArrowRight });
 }
 
 function meetingButton(status: MeetingStatus, onClick: () => void): HTMLElement | null {

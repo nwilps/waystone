@@ -2,6 +2,8 @@
 
 *Decided 2026-12-08 with Noah. Sets the felt-score scale ADR-0010 left open: 0 to 100.*
 
+*Added to by ADR-0017: it is started from the dashboard, which a fresh install opens on.*
+
 The first meeting is the onboarding, split over two days at the turn of the year.
 
 **Day one (Dec 30): looking back.** There is no tracked data yet, so it is pure reflection. Name and

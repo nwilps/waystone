@@ -54,6 +54,10 @@ export async function pastDialog(client: Client): Promise<void> {
     held.length === 0
       ? h("p", {}, "Nothing here yet.")
       : h("ul", { class: "plan-list" }, held.map((m) => row(m, reports.find((r) => r.meetingId === m.id)))),
-    held.some((m) => m.kind === "quarterly") ? null : h("p", { class: "quiet" }, "Each meeting lays a stone here, starting with your first quarterly meeting."),
+    held.length === 0
+      ? h("p", { class: "quiet" }, "Each meeting lays a stone here, starting with your first meeting.")
+      : held.some((m) => m.kind === "quarterly")
+        ? null
+        : h("p", { class: "quiet" }, "Each meeting lays a stone here, starting with your first quarterly meeting."),
   );
 }

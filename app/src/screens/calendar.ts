@@ -1,6 +1,8 @@
 /**
  * The check-in calendar (ADR-0015): each day fully logged, partly logged or
  * empty, never a score. Clicking a past day or today opens its check-in.
+ * Before the first meeting is finished there is nothing to log: every day
+ * shows empty and none opens.
  */
 import { ChevronLeft, ChevronRight } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
@@ -16,7 +18,7 @@ const STATE_WORDS: Readonly<Record<DayState, string>> = {
   future: "still to come",
 };
 
-export function checkInCalendar(options: { client: Client; today: Day; onPick: (day: Day) => void }) {
+export function checkInCalendar(options: { client: Client; today: Day; onboarded: boolean; onPick: (day: Day) => void }) {
   const { client, today } = options;
   let year = Number(today.slice(0, 4));
   let month = Number(today.slice(5, 7));
@@ -24,12 +26,9 @@ export function checkInCalendar(options: { client: Client; today: Day; onPick: (
 
   const refresh = async () => {
     const span = gridSpan(year, month);
-    const [goals, signals, checkIns, ratings] = await Promise.all([
-      client.listGoals(),
-      client.listSignals(),
-      client.listCheckIns(span.start, span.end),
-      client.listSignalRatings(span.start, span.end),
-    ]);
+    const [goals, signals, checkIns, ratings] = options.onboarded
+      ? await Promise.all([client.listGoals(), client.listSignals(), client.listCheckIns(span.start, span.end), client.listSignalRatings(span.start, span.end)])
+      : [[], [], [], []];
     const log = logged(checkIns, ratings);
     const move = (by: number) => {
       [year, month] = shiftMonth(year, month, by);
@@ -46,7 +45,7 @@ export function checkInCalendar(options: { client: Client; today: Day; onPick: (
           class: `day day-${state}${day === today ? " is-today" : ""}`,
           title: label,
           "aria-label": label,
-          disabled: state === "future",
+          disabled: state === "future" || !options.onboarded,
           onclick: () => options.onPick(day),
         },
         String(Number(day.slice(8))),

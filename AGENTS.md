@@ -14,7 +14,7 @@ Don't build ahead of the design.
 ## The decisions
 
 **`docs/adr/` is the source of truth.** ADR-0001 to ADR-0016 restate the decisions made with Noah on
-2026-12-08. Read the ADRs your work touches, not all of them:
+2026-12-08; later ones are dated in their own text. Read the ADRs your work touches, not all of them:
 
 - Data and storage: 0001 (where data lives), 0002 (reports), 0003 (SQLite, check-ins as entries),
   0005 (dated history), 0014 (saving, crashes and backups).
@@ -23,7 +23,7 @@ Don't build ahead of the design.
   missing days), 0008 (qualitative), 0009 (1–10 goals and Signals), 0011 (tasks).
 - What the user sees, and when: 0010 (the blind felt score), 0012 (onboarding), 0013 (what a
   report contains), 0015 (app layout), 0016 (smaller decisions: backfill, trajectory, day end,
-  name and birthday, and more).
+  name and birthday, and more), 0017 (a fresh install opens on the dashboard).
 
 A new decision gets a new ADR, numbered next, saying who decided it and when. An ADR that changes an
 earlier one says so at its top, and the earlier one gets a line pointing at it.
@@ -48,8 +48,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 
 ## Where things live
 
-- `app/` — the webview, plain TypeScript and DOM with no framework: `src/main.ts` opens the
-  onboarding until it is finished, then the dashboard.
+- `app/` — the webview, plain TypeScript and DOM with no framework: `src/main.ts` always opens the
+  dashboard, which starts the onboarding until it is finished (ADR-0017).
   - `src/data/` — the typed client for the Tauri commands. The only way to the data.
   - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
     states, countdown, ages, suggestions; for meetings: availability windows, the question draw,

@@ -11,7 +11,7 @@
  * the onboarding reopens at the exact step it was left on (ADR-0014). The
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
-import { Plus, X } from "lucide";
+import { Pause, Plus, X } from "lucide";
 import promptsText from "../../../content/onboarding/day-one-prompts.txt?raw";
 import scriptText from "../../../content/onboarding/script.txt?raw";
 import type { Client } from "../data/client.ts";
@@ -95,6 +95,8 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
       reached: context.reached,
       pageFor: (step) => pageFor(step, context),
       label: (step) => (dayOf(step) === 1 ? "Day one: looking back" : "Day two: looking forward"),
+      // Everything is saved already: leaving only closes the screen.
+      corner: () => h("div", { class: "corner" }, button("Leave for now", () => onDone(), { icon: Pause, className: "button quiet" })),
     },
     context.reached.length === 0 ? STEPS[0]! : resumeStep(STEPS, context.reached),
   );

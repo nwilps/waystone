@@ -13,12 +13,16 @@ import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
 import { planEditor } from "./plan-editor.ts";
 
-export function settingsDialog(client: Client, today: Day, onChanged: () => void): void {
+export function settingsDialog(client: Client, today: Day, onboarded: boolean, onChanged: () => void): void {
   const dialog = openDialog("Settings", onChanged);
   const you = h("section", { class: "settings-section" });
   const reports = h("section", { class: "settings-section" });
   const backups = h("section", { class: "settings-section" });
-  dialog.body.append(you, planEditor({ client, today }), reports, backups);
+  // Areas, goals and Signals are first set up at the first meeting.
+  const plan = onboarded
+    ? planEditor({ client, today })
+    : h("section", { class: "settings-section" }, h("h3", {}, "Areas, goals and Signals"), h("p", { class: "quiet" }, "None yet. You set them up at your first meeting."));
+  dialog.body.append(you, plan, reports, backups);
   void drawYou(client, you);
   void drawReports(client, reports);
   void drawBackups(client, backups, today);

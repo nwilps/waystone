@@ -1,10 +1,9 @@
 /**
- * Waystone's window: the onboarding until the first meeting is finished
- * (ADR-0012), then the dashboard (ADR-0015).
+ * Waystone's window: always the dashboard (ADR-0015). Before the first
+ * meeting is finished, the dashboard is where it starts (ADR-0012).
  */
 import { createClient } from "./data/client.ts";
 import { renderDashboard } from "./screens/dashboard.ts";
-import { renderOnboarding } from "./screens/onboarding.ts";
 import { h } from "./ui/dom.ts";
 import "./style/tokens.css";
 import "./style/app.css";
@@ -12,10 +11,7 @@ import "./style/app.css";
 const root = document.querySelector<HTMLDivElement>("#app");
 
 async function start(root: HTMLElement): Promise<void> {
-  const client = createClient();
-  const onboarding = await client.getOnboarding();
-  if (onboarding.meeting?.finishedAt) await renderDashboard(root, client);
-  else await renderOnboarding(root, client, () => void renderDashboard(root, client));
+  await renderDashboard(root, createClient());
 }
 
 if (root) {

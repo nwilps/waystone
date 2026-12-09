@@ -6,6 +6,8 @@
  *
  * Used for today on the dashboard (with this week's plain counts, ADR-0010)
  * and for any past day in the calendar's dialog (without them, ADR-0016).
+ * Before the first meeting is finished there is nothing to log yet, so it
+ * shows only that, and an empty Signals section.
  */
 import { daysOf, weekSpanOf, type Day } from "../../../src/scoring/days.ts";
 import type { CheckInValue } from "../../../src/scoring/types.ts";
@@ -30,12 +32,20 @@ function weeklyAnchor(goal: Goal, day: Day): Day {
   return daysOf(week).find((d) => activeOn(goal, d)) ?? day;
 }
 
-export function checkInPanel(options: { client: Client; day: Day; showCounts: boolean; onChange?: () => void }): CheckInPanel {
+export function checkInPanel(options: { client: Client; day: Day; showCounts: boolean; onboarded?: boolean; onChange?: () => void }): CheckInPanel {
   const { client, day } = options;
   const element = h("div", { class: "check-in" });
   const problem = note();
 
   const refresh = async () => {
+    if (options.onboarded === false) {
+      fill(
+        element,
+        h("p", { class: "quiet" }, "Nothing to log yet. Your goals are set at your first meeting."),
+        h("section", { class: "area" }, h("h3", {}, "Signals"), h("p", { class: "quiet" }, "No Signals yet.")),
+      );
+      return;
+    }
     const week = weekSpanOf(day);
     const [categories, goals, signals, tasks, checkIns, ratings] = await Promise.all([
       client.listCategories(),
