@@ -1,0 +1,143 @@
+//! The database: one SQLite file in the app-data folder (ADR-0001, ADR-0003).
+//!
+//! The schema is a numbered list of migrations, plain SQL in `migrations/`.
+//! Each is applied once, in its own transaction, and recorded in
+//! `schema_migrations`; `PRAGMA user_version` carries the same number so that
+//! any SQLite tool can tell which schema a file has. The same SQL files are
+//! tested from TypeScript (`test/db/migrations.test.ts`).
+
+use rusqlite::{params, Connection};
+use std::path::Path;
+
+/// The database's file name inside the app-data folder.
+pub const FILE_NAME: &str = "waystone.sqlite3";
+
+/// Every migration, in order. A migration is never edited once it has shipped:
+/// a change to the schema is a new migration.
+pub const MIGRATIONS: &[(i64, &str, &str)] = &[(
+    1,
+    "initial",
+    include_str!("../migrations/0001_initial.sql"),
+)];
+
+/// Opens (or creates) the database at `path` and brings it up to date.
+pub fn open(path: &Path) -> Result<Connection, Box<dyn std::error::Error>> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let mut connection = Connection::open(path)?;
+    // WAL keeps a reader from blocking the writer and survives a crash
+    // mid-write; foreign keys are off in SQLite unless asked for, per connection.
+    connection.pragma_update(None, "journal_mode", "WAL")?;
+    configure(&connection)?;
+    migrate(&mut connection)?;
+    Ok(connection)
+}
+
+/// Settings every connection needs.
+pub fn configure(connection: &Connection) -> rusqlite::Result<()> {
+    connection.pragma_update(None, "foreign_keys", "ON")?;
+    connection.pragma_update(None, "synchronous", "NORMAL")?;
+    Ok(())
+}
+
+/// Applies every migration newer than the database. Returns the schema version.
+pub fn migrate(connection: &mut Connection) -> rusqlite::Result<i64> {
+    connection.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+           version INTEGER PRIMARY KEY,
+           name TEXT NOT NULL,
+           applied_at TEXT NOT NULL
+         ) STRICT;",
+    )?;
+    let mut current = schema_version(connection)?;
+    for &(version, name, sql) in MIGRATIONS {
+        if version <= current {
+            continue;
+        }
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(sql)?;
+        transaction.execute(
+            "INSERT INTO schema_migrations (version, name, applied_at)
+             VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+            params![version, name],
+        )?;
+        transaction.pragma_update(None, "user_version", version)?;
+        transaction.commit()?;
+        current = version;
+    }
+    Ok(current)
+}
+
+/// The newest migration applied, or 0 for an empty database.
+pub fn schema_version(connection: &Connection) -> rusqlite::Result<i64> {
+    connection.query_row(
+        "SELECT coalesce(max(version), 0) FROM schema_migrations",
+        [],
+        |row| row.get(0),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fresh() -> Connection {
+        let mut connection = Connection::open_in_memory().unwrap();
+        configure(&connection).unwrap();
+        migrate(&mut connection).unwrap();
+        connection
+    }
+
+    #[test]
+    fn migrates_to_the_newest_version_once() {
+        let mut connection = fresh();
+        let newest = MIGRATIONS.last().unwrap().0;
+        assert_eq!(schema_version(&connection).unwrap(), newest);
+        assert_eq!(migrate(&mut connection).unwrap(), newest);
+        let user_version: i64 = connection
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(user_version, newest);
+    }
+
+    #[test]
+    fn gives_the_database_a_device_id() {
+        let connection = fresh();
+        let id: String = connection
+            .query_row("SELECT id FROM this_device", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(id.len(), 32);
+    }
+
+    #[test]
+    fn refuses_to_edit_a_check_in() {
+        let connection = fresh();
+        connection
+            .execute_batch(
+                "INSERT INTO categories (id, created_at, device_id) VALUES ('c', 't', 'd');
+                 INSERT INTO goals (id, created_at, device_id) VALUES ('g', 't', 'd');
+                 INSERT INTO check_ins (id, goal_id, day, value, logged_at, device_id)
+                 VALUES ('x', 'g', '2027-01-04', '{\"count\":1}', 't', 'd');",
+            )
+            .unwrap();
+        let edit = connection.execute("UPDATE check_ins SET value = '{\"count\":2}'", []);
+        assert!(edit.is_err());
+    }
+
+    #[test]
+    fn opens_a_file_and_reopens_it() {
+        let folder = std::env::temp_dir().join(format!("waystone-test-{}", std::process::id()));
+        let path = folder.join(FILE_NAME);
+        let first: String = open(&path)
+            .unwrap()
+            .query_row("SELECT id FROM this_device", [], |row| row.get(0))
+            .unwrap();
+        let second: String = open(&path)
+            .unwrap()
+            .query_row("SELECT id FROM this_device", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(first, second);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}

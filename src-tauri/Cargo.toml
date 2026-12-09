@@ -1,0 +1,33 @@
+[package]
+name = "waystone"
+version = "0.1.0"
+description = "A local-first life review application."
+edition = "2021"
+rust-version = "1.77.2"
+publish = false
+
+[lib]
+# Tauri builds the application as a library with a thin binary in front of it,
+# so the same code can later be built for a phone as well (ADR-0003).
+name = "waystone_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# The shell: a window onto the system webview.
+tauri = { version = "2", features = [] }
+# The database (ADR-0003). `bundled` compiles SQLite into the app, so every
+# platform has the same, recent SQLite (STRICT tables need 3.37 or later)
+# rather than whatever the system ships.
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
