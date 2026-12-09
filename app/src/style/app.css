@@ -1,0 +1,58 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--colour-base);
+  color: var(--colour-text);
+  font-family: var(--face-interface);
+  font-size: var(--size-body);
+  font-weight: var(--weight-regular);
+}
+
+#app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-gap);
+}
+
+.cairn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--colour-muted);
+}
+
+.stone {
+  stroke-width: var(--stroke-stone);
+}
+
+.stone + .stone {
+  margin-top: var(--space-stone-overlap);
+}
+
+.stone-small {
+  width: var(--size-stone-small);
+  height: var(--size-stone-small);
+  color: var(--colour-accent);
+}
+
+.stone-medium {
+  width: var(--size-stone-medium);
+  height: var(--size-stone-medium);
+}
+
+.stone-large {
+  width: var(--size-stone-large);
+  height: var(--size-stone-large);
+  color: var(--colour-faint);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--size-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-label);
+}

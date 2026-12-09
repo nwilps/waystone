@@ -1,0 +1,37 @@
+/*
+ * Every styling value in the application, in one place, as in Write-ist.
+ *
+ * **No component holds a literal**: not a hex colour, not a pixel size, not a
+ * font name. A theme is then a set of values rather than a code path.
+ * `test/app/no-styling-literals.test.ts` keeps that true.
+ *
+ * The first values are Write-ist's dark palette (gruvbox dark), so the two
+ * apps feel related. Waystone's own look is still to be designed.
+ */
+
+:root {
+  --colour-base: #1d2021;
+  --colour-raised: #282828;
+  --colour-text: #ebdbb2;
+  --colour-muted: #bdae93;
+  --colour-faint: #928374;
+  --colour-border: #3c3836;
+  --colour-accent: #fabd2f;
+
+  /* No font is bundled yet; the system's own monospace face stands in. */
+  --face-interface: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+
+  --size-body: 15px;
+  --size-title: 27px;
+  --weight-regular: 400;
+  --weight-bold: 700;
+  --tracking-label: 0.08em;
+
+  --space-gap: 12px;
+  --space-stone-overlap: -10px;
+
+  --size-stone-small: 36px;
+  --size-stone-medium: 52px;
+  --size-stone-large: 72px;
+  --stroke-stone: 1.5;
+}
