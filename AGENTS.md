@@ -3,11 +3,13 @@
 A local-first life review application: yearly and quarterly meetings, a quick daily check-in, and a
 Markdown report written at the end of each meeting. See [`README.md`](README.md).
 
-**Status: foundations, onboarding and dashboard.** Built: the Tauri shell, the SQLite database with
-its migrations, typed data commands and automatic backups (`src-tauri/`), the scoring engine
-(`src/scoring/`), the two-day onboarding (ADR-0012) and the dashboard (ADR-0015). Not started: the
-quarterly and yearly meeting screens, the felt-vs-tracked reveal and the Markdown reports. The Past
-view is a stub. Don't build ahead of the design.
+**Status: foundations, onboarding, dashboard, meetings and reports.** Built: the Tauri shell, the
+SQLite database with its migrations, typed data commands, automatic backups and the zip Back up
+(`src-tauri/`), the scoring engine (`src/scoring/`), the two-day onboarding (ADR-0012), the
+dashboard (ADR-0015), the quarterly and two-day yearly meetings with the felt-vs-tracked reveal
+(ADR-0010), and the Markdown reports (ADR-0002, ADR-0013). The Past view lists the stones and can
+write a report again; charts, the cairn history, Signals notes and time capsules are not started.
+Don't build ahead of the design.
 
 ## The decisions
 
@@ -50,17 +52,23 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   onboarding until it is finished, then the dashboard.
   - `src/data/` — the typed client for the Tauri commands. The only way to the data.
   - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
-    states, countdown, ages, suggestions). No DOM; unit-tested in `test/app/logic/`.
-  - `src/screens/` and `src/ui/` — the screens, and the small pieces they share.
+    states, countdown, ages, suggestions; for meetings: availability windows, the question draw,
+    the reveal's staging in `reveal.ts`, task review, period scores and the report's Markdown in
+    `report.ts`). No DOM; unit-tested in `test/app/logic/`.
+  - `src/screens/` and `src/ui/` — the screens, and the small pieces they share. Every meeting,
+    the onboarding included, runs in `stepper.ts`; steps both use are in `shared-steps.ts`.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
     enforced by `test/app/no-styling-literals.test.ts`.
 - `content/` — text that ships with the app (ADR-0004): prompts and meeting scripts, one entry per
-  line under `[section]` lines. The onboarding's files are drafts for Noah to replace.
+  line under `[section]` lines. `meetings/` holds, per meeting type, its script, its questionnaire
+  (always asked) and its pool (drawn at random). All of it is drafts, marked `# DRAFT`, for Noah to
+  replace.
 - `src/scoring/` — the scoring engine. Pure TypeScript: no DOM, no database, no Tauri. Every
   tunable number is a named constant in `constants.ts`. One file per tracking style in `styles/`.
 - `src-tauri/` — the Rust shell. `src/database.rs` opens the database and applies migrations;
   `src/store.rs` is every read and write, `src/commands.rs` wraps each as a typed Tauri command,
-  `src/styles.rs` checks tracking-style settings, `src/backup.rs` makes and restores backups.
+  `src/styles.rs` checks tracking-style settings, `src/backup.rs` makes and restores backups and
+  the zip, `src/reports.rs` writes reports out safely (temp file and rename, never over a file).
 - `src-tauri/migrations/` — the schema, as numbered SQL files. Applied by Rust; the same files are
   tested from Node's built-in SQLite in `test/db/`.
 - `test/` — mirrors `src/` and `app/`.

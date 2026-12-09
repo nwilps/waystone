@@ -23,5 +23,8 @@ HTML spans or symbols in Obsidian.
 
 ## In the code
 
-Reports aren't built yet. What they will read is being recorded now: meeting answers, Memories,
-felt scores with their notes, dated changes with reasons, and the trajectory.
+`app/src/logic/report.ts` builds the Markdown from plain data (`buildReport`) and lists the changes
+since the last meeting in words (`describeChanges`); `app/src/screens/report-writer.ts` gathers the
+data. The header shows the age from `ageOn`, never the birthday. The shell keeps the copy in
+`reports` and writes the file through `src-tauri/src/reports.rs`: a temporary file renamed into
+place, beside (never over) a file of the same name.

@@ -15,3 +15,10 @@ They live only in the database, never in the repository.
 
 **Rejected.** Fetching the pool from a private server (breaks local-first, needs internet).
 Encrypting it in the repository (false security: the app must be able to unlock it).
+
+## In the code
+
+`content/meetings/` holds, for each meeting type, `-script.txt` (what Waystone says), `-questionnaire.txt`
+(asked every time, ADR-0016) and `-pool.txt` (drawn at random). `app/src/logic/draw.ts` draws from
+the pool, leaving out questions asked at the last few meetings of the same type; the draw is saved in
+`question_draws` when the meeting starts.

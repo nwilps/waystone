@@ -25,4 +25,6 @@ it and invite obsessing over numbers instead of doing the work. Get less impress
 ## In the code
 
 `felt_scores` rows are refused any UPDATE or DELETE by triggers, and one score per meeting per
-thing is enforced by a unique index.
+thing is enforced by a unique index. The reveal's order, pauses and wording are the one `REVEAL`
+object in `app/src/logic/reveal.ts`, tentative until seen in use: overall, then areas, then goals,
+each with its gap in words, ending on the biggest gap.

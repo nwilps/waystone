@@ -423,8 +423,85 @@ describe("the interface, end to end", () => {
     expect(report.markdown).toContain("Work changed 29 Mar: renamed to Career: It is more than the job");
     expect(report.markdown).toContain("Carried the task File the taxes forward to Q2 2027: Waiting on a form");
     expect(report.markdown).toContain("The focus: **Body**.");
+    expect(report.markdown).not.toContain("Elevated");
     expect(report.markdown).not.toMatch(/1990|04-12|12 April/);
     await clickText("Back to the dashboard");
     expect($(".countdown").textContent).toBe("Quarterly meeting in 91 days, on 23 June.");
+  });
+
+  it("holds the yearly meeting over two days, sharpening the trajectory with reasons", async () => {
+    const { renderDashboard } = await import("../../app/src/screens/dashboard.ts");
+    const { createClient } = await import("../../app/src/data/client.ts");
+    const step = () => db.steps.at(-1)?.step;
+    const lockAll = async (score: string) => {
+      for (const box of $$(".felt")) {
+        type(box.querySelector(".felt-score") as HTMLInputElement, score);
+        (box.querySelector("button") as HTMLElement).click();
+        await tick();
+      }
+    };
+    vi.setSystemTime(new Date(2027, 11, 30, 10));
+    await renderDashboard($("#app"), createClient());
+    await tick();
+    expect($(".countdown").textContent).toBe("Your 2027 meeting is ready.");
+    await clickText("Start the meeting");
+    const meeting = db.meetings.at(-1);
+    expect(meeting).toMatchObject({ kind: "yearly", periodStart: "2027-01-01" });
+    expect($(".step-day").textContent).toBe("2027, day one: looking back");
+    await clickText("Begin");
+    while (step()?.startsWith("question:")) {
+      type($("textarea") as HTMLTextAreaElement, "Words");
+      await clickText("Continue");
+    }
+    for (const felt of ["felt-overall", "felt-categories", "felt-goals"]) {
+      expect(step()).toBe(felt);
+      await lockAll("65");
+      await clickText("Continue");
+    }
+    expect(step()).toBe("reveal");
+    await clickText("Show the rest");
+    await clickText("Continue");
+    await clickText("Continue");
+    expect(step()).toBe("send-off");
+    expect($(".duration").textContent).toMatch(/^Today took/);
+    await clickText("Start day two");
+    expect($(".step-day").textContent).toBe("2027, day two: looking forward");
+    await clickText("Begin");
+    expect(step()).toBe("tasks");
+    type($("input[aria-label='Why, for File the taxes']") as HTMLInputElement, "Done another way");
+    await clickText("Drop");
+    expect(db.tasks[1].versions.at(-1)).toMatchObject({ status: "dropped", reason: "Done another way" });
+    await clickText("Continue");
+    expect(step()).toBe("changes");
+    await clickText("Continue");
+    expect(step()).toBe("vision");
+    expect(($("textarea") as HTMLTextAreaElement).value).toBe("A quiet house by the sea");
+    type($("textarea") as HTMLTextAreaElement, "A quiet house by the sea, with a boat");
+    await clickText("Continue");
+    expect($(".step > .note").textContent).toMatch(/why/);
+    type($("input[aria-label='Why it changed']") as HTMLInputElement, "Sailing stuck");
+    await clickText("Continue");
+    expect(step()).toBe("ten-year");
+    const vision = db.trajectory.find((t: any) => t.kind === "vision");
+    expect(vision.versions.at(-1)).toMatchObject({ text: "A quiet house by the sea, with a boat", reason: "Sailing stuck", effectiveOn: "2028-01-01", meetingId: meeting.id });
+    await clickText("Continue");
+    await clickText("Continue");
+    expect(step()).toBe("stepping-stones");
+    await clickText("Continue");
+    expect(step()).toBe("focus");
+    $$(".segment").find((b) => b.textContent === "No single focus")!.click();
+    await clickText("Continue");
+    expect(db.focus.at(-1)).toMatchObject({ quarter: "2028-Q1", categoryId: null });
+    expect(step()).toBe("close");
+    await clickText("Lay this year's stone");
+    expect($("h1").textContent).toBe("This year's stone is laid.");
+    const report = db.reports.find((r: any) => r.meetingId === meeting.id);
+    expect(report.fileName).toBe("2027-12-30 Waystone, this year's stone (2027).md");
+    expect(report.markdown).toContain("# This year's stone: 2027");
+    expect(report.markdown).toContain("*Yearly meeting · Thursday 30 December 2027 · age 37");
+    expect(report.markdown).toContain("Dropped the task File the taxes: Done another way");
+    expect(report.markdown).toContain('Your 30-year vision changed: "A quiet house by the sea, with a boat": Sailing stuck');
+    expect(report.markdown).toContain("### 2028");
+    expect(report.markdown).not.toMatch(/1990|04-12|12 April/);
   });
 });

@@ -25,5 +25,6 @@ data.
 
 ## In the code
 
-`src/scoring/rollup.ts`; the weights are named in `src/scoring/constants.ts`. The engine already
-supports a focus category; no screen sets one yet.
+`src/scoring/rollup.ts`; the weights are named in `src/scoring/constants.ts`. The onboarding and
+each meeting set the next quarter's focus; Settings and meetings mark goals Elevated and set levels
+and a category's tasks-line priority (`app/src/screens/plan-editor.ts`).
