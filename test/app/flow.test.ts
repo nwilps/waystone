@@ -10,9 +10,9 @@ import { describe, expect, it, vi } from "vitest";
  * Invented example data only.
  */
 
-const db: Record<string, any> = { profile: { name: null, birthday: null }, meeting: null, steps: [], answers: [], memories: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [] };
+const db: Record<string, any> = { profile: { name: null, birthday: null }, meeting: null, meetings: [], steps: [], answers: [], memories: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false } };
 let n = 0;
-const now = () => new Date(Date.UTC(2026, 11, 30, 9, 0, n++)).toISOString();
+const now = () => new Date(Date.now() + n++).toISOString();
 const id = () => `id${n++}`;
 function versioned(list: any[], key: string, input: any, extra: (i: any) => any) {
   let item = input[key] ? list.find((x) => x.id === input[key]) : null;
@@ -24,17 +24,34 @@ function versioned(list: any[], key: string, input: any, extra: (i: any) => any)
 const handlers: Record<string, (a: any) => any> = {
   get_profile: () => db.profile,
   set_profile: (a) => (db.profile = { name: a.name.trim(), birthday: a.birthday }),
-  get_onboarding: () => ({ meeting: db.meeting, steps: db.steps }),
-  begin_onboarding: (a) => { db.meeting ??= { id: "m", kind: "yearly", periodStart: a.periodStart, periodEnd: a.periodEnd, startedAt: "2026-12-30T09:00:00.000Z", finishedAt: null }; return handlers.get_onboarding!(a); },
-  reach_step: (a) => { const r = { step: a.step, reachedAt: now() }; db.steps.push(r); return r; },
-  finish_meeting: () => (db.meeting.finishedAt = now(), db.meeting),
-  list_answers: () => db.answers,
-  save_answer: (a) => { const e = db.answers.find((x: any) => x.prompt === a.prompt); if (e) e.answer = a.answer; else db.answers.push({ ...a, updatedAt: now() }); },
-  list_memories: () => db.memories,
-  add_memory: (a) => { const m = { id: id(), text: a.text, createdAt: now() }; db.memories.push(m); return m; },
+  get_onboarding: () => ({ meeting: db.meeting, steps: db.meeting ? stepsOf(db.meeting.id) : [] }),
+  begin_onboarding: (a) => { if (!db.meeting) db.meetings.push(db.meeting = { id: "m", kind: "yearly", periodStart: a.periodStart, periodEnd: a.periodEnd, startedAt: "2026-12-30T09:00:00.000Z", finishedAt: null }); return handlers.get_onboarding!(a); },
+  reach_step: (a) => { const r = { step: a.step, reachedAt: now() }; db.steps.push({ ...r, meetingId: a.meetingId }); return r; },
+  finish_meeting: (a) => { const m = db.meetings.find((x: any) => x.id === a.meetingId); m.finishedAt = now(); return m; },
+  list_meetings: () => db.meetings,
+  get_meeting: (a) => ({ meeting: db.meetings.find((x: any) => x.id === a.meetingId), steps: stepsOf(a.meetingId) }),
+  begin_meeting: (a) => {
+    let m = db.meetings.find((x: any) => x.kind === a.kind && x.periodStart === a.periodStart);
+    if (!m) db.meetings.push(m = { id: id(), kind: a.kind, periodStart: a.periodStart, periodEnd: a.periodEnd, startedAt: now(), finishedAt: null });
+    return handlers.get_meeting!({ meetingId: m.id });
+  },
+  list_question_draws: (a) => db.draws.filter((d: any) => db.meetings.find((m: any) => m.id === d.meetingId).kind === a.kind),
+  save_question_draw: (a) => {
+    if (!db.draws.some((d: any) => d.meetingId === a.meetingId)) a.questions.forEach((q: any, position: number) => db.draws.push({ ...q, meetingId: a.meetingId, position, drawnAt: now() }));
+    return db.draws.filter((d: any) => d.meetingId === a.meetingId);
+  },
+  get_settings: () => db.settings,
+  set_early_meetings: (a) => (db.settings.earlyMeetings = a.on, db.settings),
+  list_reports: () => db.reports,
+  save_report: (a) => { if (!db.reports.some((r: any) => r.meetingId === a.meetingId)) db.reports.push({ ...a, writtenAt: now() }); return { fileName: a.fileName, path: null, problem: null }; },
+  write_report_again: (a) => ({ fileName: db.reports.find((r: any) => r.meetingId === a.meetingId).fileName, path: null, problem: "No folder is chosen for reports yet." }),
+  list_answers: (a) => db.answers.filter((x: any) => x.meetingId === a.meetingId),
+  save_answer: (a) => { const e = db.answers.find((x: any) => x.prompt === a.prompt && x.meetingId === a.meetingId); if (e) e.answer = a.answer; else db.answers.push({ ...a, updatedAt: now() }); },
+  list_memories: (a) => db.memories.filter((x: any) => x.meetingId === a.meetingId),
+  add_memory: (a) => { const m = { id: id(), text: a.text, createdAt: now(), meetingId: a.meetingId }; db.memories.push(m); return m; },
   edit_memory: (a) => (db.memories.find((m: any) => m.id === a.id).text = a.text, undefined),
   remove_memory: (a) => void (db.memories = db.memories.filter((m: any) => m.id !== a.id)),
-  list_felt_scores: () => db.felt,
+  list_felt_scores: (a) => db.felt.filter((x: any) => x.meetingId === a.meetingId),
   enter_felt_score: ({ input }) => { const f = { categoryId: null, goalId: null, note: null, ...input, enteredAt: now() }; db.felt.push(f); return f; },
   get_draft: (a) => db.drafts[a.key] ?? null,
   save_draft: (a) => void (a.text === null ? delete db.drafts[a.key] : (db.drafts[a.key] = a.text)),
@@ -60,6 +77,7 @@ const handlers: Record<string, (a: any) => any> = {
   list_backups: () => [],
   restore_backup: () => undefined,
 };
+const stepsOf = (meetingId: string) => db.steps.filter((s: any) => s.meetingId === meetingId).map(({ meetingId: _, ...s }: any) => s);
 const calls: string[] = [];
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (cmd: string, args: any) => {
@@ -207,9 +225,17 @@ describe("the interface, end to end", () => {
     expect($(".path").textContent).toContain("2 goals across 2 areas, leading with Work.");
     await clickText("Set the first stone");
     expect(db.meeting.finishedAt).not.toBeNull();
+    // The first stone is laid, and its report kept (ADR-0002), felt scores only.
+    expect($("h1").textContent).toBe("Your first stone is laid.");
+    expect(db.reports).toHaveLength(1);
+    expect(db.reports[0].markdown).toContain("# This year's stone: 2026");
+    expect(db.reports[0].markdown).toContain("Felt scores only");
+    expect(db.reports[0].markdown).not.toContain("1990");
+    await clickText("Back to the dashboard");
     expect($(".welcome").textContent).toBe("Welcome, Sam!");
     expect(document.body.textContent).toContain("Your goals start on Friday 1 January 2027.");
-    expect($(".countdown").textContent).toBe("Yearly meeting today.");
+    // The onboarding was this year's yearly meeting: next is the first quarterly.
+    expect($(".countdown").textContent).toBe("Quarterly meeting in 84 days, on 24 March.");
 
     // A day in January, by rendering the dashboard again.
     vi.setSystemTime(new Date(2027, 0, 5, 10));
@@ -253,7 +279,7 @@ describe("the interface, end to end", () => {
     // Dialogs open.
     await clickText("Settings");
     expect($("dialog[open]").textContent).toContain("Deep work");
-    await clickText("Change");
+    await clickText("Change Deep work");
     type($("dialog[open] input[aria-label='Why']") as HTMLInputElement, "More realistic");
     await submit($("dialog[open] .goal-form") as HTMLFormElement);
     expect(db.goals[0].versions.at(-1)).toMatchObject({ reason: "More realistic", effectiveOn: "2027-01-05" });
@@ -265,6 +291,140 @@ describe("the interface, end to end", () => {
     expect(db.tasks[1].plannedAt).toBeNull();
     await clickText("Past");
     expect($("dialog[open]").textContent).toContain("first quarterly meeting");
+    expect($("dialog[open] .past-stone").textContent).toContain("The first meeting");
+    await clickText("Write it again");
+    expect($("dialog[open] .past-stone .note").textContent).toMatch(/No folder is chosen/);
+    await clickText("Close");
     expect($(".title-art").textContent).toBe("WAYSTONE");
+  });
+
+  it("holds the first quarterly meeting, resumes it where it was left, and lays a small stone", async () => {
+    const { renderDashboard } = await import("../../app/src/screens/dashboard.ts");
+    const { createClient } = await import("../../app/src/data/client.ts");
+    const { DRAW } = await import("../../app/src/logic/draw.ts");
+    const step = () => db.steps.at(-1)?.step;
+    // Not open yet in mid-March, unless Settings lets it start early.
+    vi.setSystemTime(new Date(2027, 2, 15, 10));
+    await renderDashboard($("#app"), createClient());
+    await tick();
+    expect($(".countdown").textContent).toBe("Quarterly meeting in 9 days, on 24 March.");
+    expect($$("button").some((b) => b.textContent?.includes("early"))).toBe(false);
+    db.settings.earlyMeetings = true;
+    await renderDashboard($("#app"), createClient());
+    await tick();
+    expect($$("button").some((b) => b.textContent === "Start the Q1 2027 meeting early")).toBe(true);
+    db.settings.earlyMeetings = false;
+
+    vi.setSystemTime(new Date(2027, 2, 24, 10));
+    await renderDashboard($("#app"), createClient());
+    await tick();
+    expect($(".countdown").textContent).toBe("Your Q1 2027 meeting is ready.");
+    await clickText("Start the meeting");
+    const meeting = db.meetings.at(-1);
+    expect(meeting).toMatchObject({ kind: "quarterly", periodStart: "2027-01-04" });
+    // The draw is saved when the meeting starts (ADR-0016).
+    expect(db.draws).toHaveLength(DRAW.count.quarterly);
+    expect(step()).toBe("opening");
+    expect(document.body.textContent).toContain("Welcome back, Sam.");
+    await clickText("Begin");
+    // The questionnaire first, then the drawn questions.
+    const asked: string[] = [];
+    while (step()?.startsWith("question:")) {
+      asked.push($("h1").textContent!);
+      type($("textarea") as HTMLTextAreaElement, `Answer ${asked.length}`);
+      await clickText("Continue");
+    }
+    expect(asked.slice(-DRAW.count.quarterly)).toEqual(db.draws.map((d: any) => d.prompt));
+    expect(step()).toBe("felt-overall");
+    type($(".felt-score") as HTMLInputElement, "70");
+    await clickText("Lock in 70");
+    await clickText("Continue");
+    expect(step()).toBe("felt-categories");
+    expect($$(".felt-name").map((n) => n.textContent)).toEqual(["Work", "Body"]);
+
+    // Leave, and come back to the very same step.
+    await clickText("Leave for now");
+    expect($(".countdown").textContent).toBe("Your meeting is waiting where you left it.");
+    await clickText("Carry on with the meeting");
+    expect(step()).toBe("felt-categories");
+    expect($(".felt-locked")).toBeNull();
+    for (const box of $$(".felt")) {
+      type(box.querySelector(".felt-score") as HTMLInputElement, "60");
+      (box.querySelector("button") as HTMLElement).click();
+      await tick();
+    }
+    await clickText("Continue");
+    expect(step()).toBe("felt-goals");
+    for (const box of $$(".felt")) {
+      type(box.querySelector(".felt-score") as HTMLInputElement, "50");
+      (box.querySelector("button") as HTMLElement).click();
+      await tick();
+    }
+    expect(db.felt.filter((f: any) => f.meetingId === meeting.id).map((f: any) => f.scope)).toEqual(["overall", "category", "category", "goal", "goal"]);
+    await clickText("Continue");
+
+    // The reveal: overall first, then the areas, then the goals.
+    expect(step()).toBe("reveal");
+    expect($$(".reveal li")).toHaveLength(0);
+    await clickText("Show the rest");
+    const kinds = $$(".reveal li").map((l) => l.className.replace("reveal-row ", ""));
+    expect(kinds.slice(0, 5)).toEqual(["reveal-overall", "reveal-area", "reveal-area", "reveal-goal", "reveal-goal"]);
+    expect($(".reveal-overall").textContent).toContain("felt70");
+    await clickText("Continue");
+
+    expect(step()).toBe("memories");
+    type($("input[aria-label='A new memory']") as HTMLInputElement, "A long walk on the first warm day");
+    await clickText("Continue");
+
+    // The task still open is carried forward or dropped, with why.
+    expect(step()).toBe("tasks");
+    expect($(".task-review").textContent).toContain("File the taxes");
+    expect($(".task-review").textContent).not.toContain("Book the dentist");
+    await clickText("Continue");
+    expect(step()).toBe("tasks");
+    await clickText("Carry forward");
+    expect($(".task-decision .note").textContent).toMatch(/why/);
+    type($("input[aria-label='Why, for File the taxes']") as HTMLInputElement, "Waiting on a form");
+    await clickText("Carry forward");
+    expect(db.tasks[1].versions.at(-1)).toMatchObject({ quarter: "2027-Q2", status: "open", reason: "Waiting on a form", meetingId: meeting.id });
+    await clickText("Continue");
+
+    // A change at the meeting needs a reason, and takes effect next quarter.
+    expect(step()).toBe("changes");
+    await clickText("Change Work");
+    type($("input[aria-label='Area name']") as HTMLInputElement, "Career");
+    await submit($(".goal-form") as HTMLFormElement);
+    expect($(".goal-form .note").textContent).toMatch(/why/);
+    type($(".goal-form input[aria-label='Why']") as HTMLInputElement, "It is more than the job");
+    await submit($(".goal-form") as HTMLFormElement);
+    expect(db.categories[0].versions.at(-1)).toMatchObject({ name: "Career", effectiveOn: "2027-03-29", meetingId: meeting.id, reason: "It is more than the job" });
+    await clickText("Continue");
+
+    expect(step()).toBe("focus");
+    await clickText("Continue");
+    expect($(".step > .note").textContent).toMatch(/Pick/);
+    $$(".segment").find((b) => b.textContent === "Body")!.click();
+    await clickText("Continue");
+    expect($(".step > .note").textContent).toMatch(/why/);
+    type($("input[aria-label='Why this focus']") as HTMLInputElement, "The gym fell away");
+    await clickText("Continue");
+    expect(db.focus.at(-1)).toMatchObject({ quarter: "2027-Q2", reason: "The gym fell away", meetingId: meeting.id });
+
+    expect(step()).toBe("close");
+    await clickText("Lay the stone");
+    expect(meeting.finishedAt).not.toBeNull();
+    expect($("h1").textContent).toBe("A small stone is laid.");
+    const report = db.reports.find((r: any) => r.meetingId === meeting.id);
+    expect(report.fileName).toBe("2027-03-24 Waystone, a small stone (Q1 2027).md");
+    expect(report.markdown).toContain("# A small stone: Q1 2027");
+    expect(report.markdown).toContain("| **Overall** | 70 |");
+    expect(report.markdown).toContain("Answer 1");
+    expect(report.markdown).toContain("- A long walk on the first warm day");
+    expect(report.markdown).toContain("Work changed 29 Mar: renamed to Career: It is more than the job");
+    expect(report.markdown).toContain("Carried the task File the taxes forward to Q2 2027: Waiting on a form");
+    expect(report.markdown).toContain("The focus: **Body**.");
+    expect(report.markdown).not.toMatch(/1990|04-12|12 April/);
+    await clickText("Back to the dashboard");
+    expect($(".countdown").textContent).toBe("Quarterly meeting in 91 days, on 23 June.");
   });
 });

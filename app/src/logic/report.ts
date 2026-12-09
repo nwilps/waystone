@@ -235,7 +235,7 @@ export function describeChanges(sources: ChangeSources, since: string, until: st
       const now = describeConfig(v.config);
       if (was !== now) parts.push(`from ${was} to ${now}`);
       if (v.priority !== before.priority) parts.push(`from ${before.priority.toLowerCase()} to ${v.priority.toLowerCase()} priority`);
-      if (v.elevated !== before.elevated) parts.push(v.elevated ? "marked Elevated" : "no longer Elevated");
+      if (!!v.elevated !== !!before.elevated) parts.push(v.elevated ? "marked Elevated" : "no longer Elevated");
       if (v.categoryId !== before.categoryId) parts.push(`moved to ${areaName(v.categoryId)}`);
       if (parts.length > 0) say(v.recordedAt, `${before.name} changed ${on}: ${parts.join("; ")}`, v.reason);
     });

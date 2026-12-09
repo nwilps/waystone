@@ -4,6 +4,7 @@ import {
   meetingMinutes,
   meetingSlots,
   meetingStatus,
+  meetingWords,
   meetingSteps,
   nextQuarter,
   resumeMeeting,
@@ -61,6 +62,15 @@ describe("meeting availability", () => {
     expect(scoredUpTo(slot, "2027-07-20")).toEqual({ start: "2027-03-29", end: slot.scored.end });
     // Started early, before its quarter began: nothing to score yet.
     expect(scoredUpTo(slot, "2027-03-20")).toBeNull();
+  });
+});
+
+describe("the dashboard's meeting line", () => {
+  it("counts down to the next meeting, or says one is ready or waiting", () => {
+    expect(meetingWords(meetingStatus("2026-12-31", [onboarding], false), "2026-12-31")).toBe("Quarterly meeting in 83 days, on 24 March.");
+    expect(meetingWords(meetingStatus("2027-12-29", [onboarding], false), "2027-12-29")).toBe("Your 2027 meeting is ready.");
+    expect(meetingWords(meetingStatus("2027-12-26", [onboarding, held(meetingSlots(2027, 2027)[3]!)], false), "2027-12-26")).toBe("Yearly meeting in 4 days, on 30–31 December.");
+    expect(meetingWords(meetingStatus("2027-03-25", [onboarding, held(meetingSlots(2027, 2027)[0]!, null)], false), "2027-03-25")).toBe("Your meeting is waiting where you left it.");
   });
 });
 
