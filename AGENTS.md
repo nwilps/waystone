@@ -3,22 +3,25 @@
 A local-first life review application: yearly and quarterly meetings, a quick daily check-in, and a
 Markdown report written at the end of each meeting. See [`README.md`](README.md).
 
-**Status: foundations.** Built: the Tauri shell with a placeholder window, the SQLite database and
-its migrations (`src-tauri/`), and the scoring engine (`src/scoring/`). Not started: every real
-screen. The dashboard, onboarding, meeting flow and reports are still being designed; don't build
-them ahead of their design.
+**Status: foundations, onboarding and dashboard.** Built: the Tauri shell, the SQLite database with
+its migrations, typed data commands and automatic backups (`src-tauri/`), the scoring engine
+(`src/scoring/`), the two-day onboarding (ADR-0012) and the dashboard (ADR-0015). Not started: the
+quarterly and yearly meeting screens, the felt-vs-tracked reveal and the Markdown reports. The Past
+view is a stub. Don't build ahead of the design.
 
 ## The decisions
 
-**`docs/adr/` is the source of truth.** ADR-0001 to ADR-0011 restate the decisions made with Noah on
+**`docs/adr/` is the source of truth.** ADR-0001 to ADR-0016 restate the decisions made with Noah on
 2026-12-08. Read the ADRs your work touches, not all of them:
 
 - Data and storage: 0001 (where data lives), 0002 (reports), 0003 (SQLite, check-ins as entries),
-  0005 (dated history).
+  0005 (dated history), 0014 (saving, crashes and backups).
 - Content: 0004 (meeting scripts and the question pool).
 - Scoring: 0005, 0006 (the rollup tree), 0007 (frequency, negative frequency, calendar weeks,
   missing days), 0008 (qualitative), 0009 (1–10 goals and Signals), 0011 (tasks).
-- What the user sees, and when: 0010 (the blind felt score).
+- What the user sees, and when: 0010 (the blind felt score), 0012 (onboarding), 0013 (what a
+  report contains), 0015 (app layout), 0016 (smaller decisions: backfill, trajectory, day end,
+  name and birthday, and more).
 
 A new decision gets a new ADR, numbered next, saying who decided it and when. An ADR that changes an
 earlier one says so at its top, and the earlier one gets a line pointing at it.
@@ -39,25 +42,39 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 - `npm run app` — the app, through `tauri dev`.
 - `npm test` — every TypeScript test (`vitest run`).
 - `npm run typecheck` — `tsc --noEmit`.
-- `cd src-tauri && cargo test` — the shell and the migration runner.
+- `cd src-tauri && cargo test` — the shell: migrations, the data commands' logic, backups.
 
 ## Where things live
 
-- `app/` — the webview: `index.html`, `src/main.ts`, and `src/style/` (all styling values in
-  `tokens.css`; no component holds a literal, enforced by `test/app/no-styling-literals.test.ts`).
+- `app/` — the webview, plain TypeScript and DOM with no framework: `src/main.ts` opens the
+  onboarding until it is finished, then the dashboard.
+  - `src/data/` — the typed client for the Tauri commands. The only way to the data.
+  - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
+    states, countdown, ages, suggestions). No DOM; unit-tested in `test/app/logic/`.
+  - `src/screens/` and `src/ui/` — the screens, and the small pieces they share.
+  - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
+    enforced by `test/app/no-styling-literals.test.ts`.
+- `content/` — text that ships with the app (ADR-0004): prompts and meeting scripts, one entry per
+  line under `[section]` lines. The onboarding's files are drafts for Noah to replace.
 - `src/scoring/` — the scoring engine. Pure TypeScript: no DOM, no database, no Tauri. Every
   tunable number is a named constant in `constants.ts`. One file per tracking style in `styles/`.
-- `src-tauri/` — the Rust shell. `src/database.rs` opens the database and applies migrations.
+- `src-tauri/` — the Rust shell. `src/database.rs` opens the database and applies migrations;
+  `src/store.rs` is every read and write, `src/commands.rs` wraps each as a typed Tauri command,
+  `src/styles.rs` checks tracking-style settings, `src/backup.rs` makes and restores backups.
 - `src-tauri/migrations/` — the schema, as numbered SQL files. Applied by Rust; the same files are
   tested from Node's built-in SQLite in `test/db/`.
 - `test/` — mirrors `src/` and `app/`.
 
 ## Rules
 
+- **The page never sends SQL.** It calls typed commands; a new need is a new command in
+  `store.rs` and `commands.rs`, registered in `lib.rs` and added to `app/src/data/client.ts` (a
+  test keeps the two lists equal).
 - **Never edit a shipped migration.** A schema change is a new numbered file. History tables stay
   append-only: a change is a new row (ADR-0003, ADR-0005).
 - **Every row that will sync has a random text ID and a device ID** (ADR-0003). Never an
   auto-increment key on synced data.
+- **Logic worth testing goes in a pure module** (`src/scoring/`, `app/src/logic/`), not in a screen.
 - **The scoring engine stays pure,** and every worked example in a scoring ADR has a test.
 - **Never edit an expected value to match what the code produced.** Say which number disagrees and
   why; one of the two is a bug. Where an ADR's example and its rule disagree, follow the rule, test

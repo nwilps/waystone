@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the window may do: the core defaults and nothing more. The database is opened by the shell, not by the webview, so the webview is given no file or SQL access.",
+  "description": "What the window may do: the core defaults and nothing more. The database is opened by the shell, not by the webview: the webview reaches it only through the app's own typed commands, and is given no file or SQL access.",
   "windows": ["main"],
   "permissions": ["core:default"]
 }
