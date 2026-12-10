@@ -1,27 +1,29 @@
 /**
  * The onboarding: the first meeting, over two days (ADR-0012).
  *
- * Day one looks back: name and birthday, the opening, guided writing (one
- * prompt per screen), Memories, one overall felt score, the send-off. Day two
+ * Day one looks back: name, birthday and the faith preference (ADR-0021),
+ * the opening, guided writing (one prompt per screen, the ones the preference
+ * allows), Memories, one overall felt score, the send-off. Day two
  * looks forward: areas, how the year felt in each, their levels, the
  * trajectory from the 30-year vision down to the stepping stones, goals
- * (guided area by area), the first quarter's focus, a gentle load check, and
- * a review of everything, whose last button lays the first stone (ADR-0018).
- * The path is revealed as the stone is laid.
+ * (guided area by area), the first quarter's focus, a load check, and a
+ * review of everything, whose last button lays the first stone (ADR-0018).
+ * The path is revealed as the stone is laid. Throughout, it starts small
+ * (ADR-0020): one goal an area is plenty, and an area can have none and
+ * simply be watched for a quarter.
  *
  * Everything saves as it is entered, and every step reached is recorded, so
  * the onboarding reopens at the exact step it was left on (ADR-0014). The
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
-import { Merge, Pause, Pencil, Plus, X } from "lucide";
-import promptsText from "../../../content/onboarding/day-one-prompts.txt?raw";
+import { ArrowRight, Merge, Pause, Pencil, Plus, X } from "lucide";
 import scriptText from "../../../content/onboarding/script.txt?raw";
 import type { Client } from "../data/client.ts";
-import type { Category, FeltScore, Goal, Level, Meeting, Profile, Signal, StepReached, Task, TrajectoryItem } from "../data/types.ts";
+import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, Profile, Signal, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
 import { quarterKey } from "../logic/check-in.ts";
-import { parsePrompts, parseScript } from "../logic/content.ts";
-import { AREA_BUCKET, GOAL_QUESTIONS, areaProgress, areaPrompt, goalCountWords, whatHundredMeans } from "../logic/guided-goals.ts";
+import { parseScript, type Prompt } from "../logic/content.ts";
+import { AREA_BUCKET, GOAL_QUESTIONS, NO_GOAL_YET, WATCHING, areaProgress, areaPrompt, goalCountWords, whatHundredMeans } from "../logic/guided-goals.ts";
 import { loadCheck } from "../logic/load.ts";
 import { mergedName, planMerge } from "../logic/merge.ts";
 import {
@@ -43,14 +45,14 @@ import { latest } from "../logic/versions.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
 import { feltScore, segmented } from "../ui/inputs.ts";
 import { cairn } from "../ui/cairn.ts";
+import { faithPicker } from "./faith-picker.ts";
 import { goalForm, type GoalFormResult } from "./goal-form.ts";
+import { onboardingPrompts, preferenceIn } from "./questions.ts";
 import { finishWithReport } from "./report-writer.ts";
 import { MARK_WORDS, currentText, memoriesStep, steppingStonesStep, trajectoryStep, writingStep, type Mark } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
-const PROMPTS = parsePrompts(promptsText);
-const STEPS = onboardingSteps(PROMPTS.length);
 const LEVELS: readonly { value: Level; text: string }[] = [
   { value: "Core", text: "Core" },
   { value: "Important", text: "Important" },
@@ -67,6 +69,9 @@ interface Context {
   readonly onDone: () => void;
   readonly screen: () => HTMLElement;
   profile: Profile;
+  /** Day one's prompts, as the faith preference allows (ADR-0021), and the steps they make. */
+  prompts: Prompt[];
+  steps: string[];
   reached: StepReached[];
   /** Set by an Edit link on the review: Continue goes back to it. */
   returnToReview: boolean;
@@ -84,6 +89,8 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
   // The years come from the day the meeting began, so a day two that runs
   // past midnight on December 31 still plans the right year.
   const started = localDay(new Date(meeting.startedAt));
+  const profile = await client.getProfile();
+  const prompts = onboardingPrompts(preferenceIn(profile));
   const context: Context = {
     client,
     meeting,
@@ -91,7 +98,9 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
     today: localDay(),
     onDone,
     screen: () => screen,
-    profile: await client.getProfile(),
+    profile,
+    prompts,
+    steps: onboardingSteps(prompts.length),
     reached: [...state.steps],
     returnToReview: false,
     goalsPage: null,
@@ -104,7 +113,9 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
       screen,
       client,
       meetingId: meeting.id,
-      steps: STEPS,
+      get steps() {
+        return context.steps;
+      },
       reached: context.reached,
       pageFor: async (step, _arrived, goTo) => {
         if (step === "review") context.returnToReview = false;
@@ -115,7 +126,7 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
       // Everything is saved already: leaving only closes the screen.
       corner: () => h("div", { class: "corner" }, button("Leave for now", () => onDone(), { icon: Pause, className: "button quiet" })),
     },
-    context.reached.length === 0 ? STEPS[0]! : resumeStep(STEPS, context.reached),
+    context.reached.length === 0 ? context.steps[0]! : resumeStep(context.steps, context.reached),
   );
 }
 
@@ -134,8 +145,8 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
   const { client, meeting } = context;
   const index = reflectIndex(step);
   if (index !== null) {
-    const prompt = PROMPTS[index]!;
-    return writingStep(client, meeting.id, prompt, `${index + 1} of ${PROMPTS.length}`, index === 0 ? script(context, "reflect") : []);
+    const prompt = context.prompts[index]!;
+    return writingStep(client, meeting.id, prompt, `${index + 1} of ${context.prompts.length}`, index === 0 ? script(context, "reflect") : []);
   }
   switch (step) {
     case "profile":
@@ -198,13 +209,19 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
 function profilePage(context: Context): Page {
   const name = h("input", { type: "text", class: "wide", "aria-label": "Your name", value: context.profile.name ?? "", autofocus: true });
   const birthday = h("input", { type: "date", "aria-label": "Your birthday", value: context.profile.birthday ?? "", max: context.today });
+  let faith: FaithPreference | null = context.profile.faith === null ? null : preferenceIn(context.profile);
   return {
     heading: "First, who are you?",
-    body: [h("label", { class: "field" }, "Your name ", name), h("label", { class: "field" }, "Your birthday ", birthday)],
+    body: [h("label", { class: "field" }, "Your name ", name), h("label", { class: "field" }, "Your birthday ", birthday), faithPicker(faith, (picked) => (faith = picked))],
     ready: async () => {
       if (!name.value.trim()) return "Your name, please.";
       if (!birthday.value || birthday.value >= context.today) return "Your birthday, please: the whole date.";
-      context.profile = await context.client.setProfile(name.value, birthday.value);
+      if (!faith) return "Pick one of the three for the reflections. You can change it any time in Settings.";
+      await context.client.setProfile(name.value, birthday.value);
+      context.profile = await context.client.setFaith(faith.faith, faith.tradition);
+      // Day one's prompts follow the answer.
+      context.prompts = onboardingPrompts(preferenceIn(context.profile));
+      context.steps = onboardingSteps(context.prompts.length);
       return null;
     },
   };
@@ -480,9 +497,10 @@ function removeTask(context: Context, t: Task): Promise<unknown> {
 
 /**
  * The goals, guided (ADR-0018): one area per page, starting with a short
- * free-write, then one to three goals pulled out of it, each picked by a
- * plain question. The last page holds the Signals. Back and Continue move
- * between the areas; each page shown is recorded, so it reopens there.
+ * free-write, then a goal pulled out of it, picked by a plain question; one
+ * is plenty, and "No goal here yet" moves on with none, the area watched for
+ * a quarter (ADR-0020). The last page holds the Signals. Back and Continue
+ * move between the areas; each page shown is recorded, so it reopens there.
  */
 async function goalsPage(context: Context): Promise<Page> {
   const { client, meeting, years } = context;
@@ -577,11 +595,17 @@ async function goalsPage(context: Context): Promise<Page> {
           );
         }),
       ),
-      h("p", { class: "quiet" }, goalCountWords(own.length + ownTasks.length)),
-      button(`Add a goal to ${name}`, () => {
-        slot.replaceChildren();
-        questions.hidden = false;
-      }, { icon: Plus, className: "button quiet" }),
+      h("p", { class: "quiet goal-count" }, goalCountWords(own.length + ownTasks.length)),
+      h(
+        "div",
+        { class: "actions" },
+        button(`Add a goal to ${name}`, () => {
+          slot.replaceChildren();
+          questions.hidden = false;
+        }, { icon: Plus, className: "button quiet" }),
+        // Moves on with none, the way Continue would, and says nothing more about it.
+        own.length + ownTasks.length === 0 ? button(NO_GOAL_YET, () => void move(index + 1), { icon: ArrowRight, className: "button quiet" }) : null,
+      ),
       questions,
       slot,
     );
@@ -634,8 +658,9 @@ function areaLoads(areas: readonly Category[], goals: readonly Goal[], tasks: re
 }
 
 /**
- * A gentle look at how much the plan holds (ADR-0018). It never blocks:
- * "Keep them all" carries on, and any goal can be trimmed right here.
+ * A look at how much the plan holds (ADR-0018), as encouragement to start
+ * small (ADR-0020). It never blocks: "Keep them all" carries on, and any
+ * goal can be trimmed right here.
  */
 async function loadPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
@@ -739,7 +764,8 @@ async function reviewPage(context: Context, goTo: (step: string) => Promise<void
           areas.map((c) => {
             const v = latest(c)!;
             const f = feltOf(c);
-            return h("li", { class: "plan-item" }, h("span", {}, v.name, h("span", { class: "entry-detail" }, ` ${v.level}${f ? `, felt ${f.score}` : ""}${focus?.categoryId === c.id ? ", the focus" : ""}`)));
+            const watched = !liveGoals(goals).some((g) => latest(g)!.categoryId === c.id) && !plannedTasks(tasks, meeting.id).some((t) => t.versions.at(-1)!.categoryId === c.id);
+            return h("li", { class: "plan-item" }, h("span", {}, v.name, h("span", { class: "entry-detail" }, ` ${v.level}${f ? `, felt ${f.score}` : ""}${focus?.categoryId === c.id ? ", the focus" : ""}${watched ? `, ${WATCHING.toLowerCase()}` : ""}`)));
           }),
         ),
       ),
@@ -762,7 +788,7 @@ async function reviewPage(context: Context, goTo: (step: string) => Promise<void
             { class: "review-area" },
             h("header", { class: "review-header" }, h("h4", {}, latest(c)!.name), edit(`the goals for ${latest(c)!.name}`, "goals", i)),
             own.length + ownTasks.length === 0
-              ? h("p", { class: "quiet" }, "No goals here.")
+              ? h("p", { class: "quiet" }, `No goals yet: ${WATCHING.toLowerCase()}.`)
               : h(
                   "ul",
                   { class: "plan-list" },

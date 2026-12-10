@@ -14,6 +14,8 @@ export function createClient(invoke: Invoke = tauriInvoke) {
   return {
     getProfile: () => invoke<T.Profile>("get_profile"),
     setProfile: (name: string, birthday: T.Day) => invoke<T.Profile>("set_profile", { name, birthday }),
+    /** The faith and spirituality preference (ADR-0021); `tradition` only with "faith". */
+    setFaith: (faith: T.Faith, tradition: string | null) => invoke<T.Profile>("set_faith", { faith, tradition }),
 
     getOnboarding: () => invoke<T.Onboarding>("get_onboarding"),
     beginOnboarding: (periodStart: T.Day, periodEnd: T.Day) =>

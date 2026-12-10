@@ -3,6 +3,9 @@
 *Decided 2026-12-09 with Noah. Changes ADR-0012's day two: its goals step, its suggestions, and its
 end, where the reveal was.*
 
+*Changed by ADR-0020: one goal an area is suggested, not one to three; an area can have none; the
+load check encourages starting small, with lower thresholds.*
+
 **Day one's prompts touch the areas of a life.** The guided writing still looks back by feeling,
 memory and gratitude, and between its prompts it now touches the areas most lives have: health,
 work, money, relationships and people, creativity and play, home, learning, and inner life. One

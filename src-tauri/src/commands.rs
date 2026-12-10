@@ -28,6 +28,15 @@ pub fn set_profile(db: State<Database>, name: String, birthday: String) -> Resul
 }
 
 #[tauri::command]
+pub fn set_faith(
+    db: State<Database>,
+    faith: String,
+    tradition: Option<String>,
+) -> Result<store::Profile> {
+    with(&db, |c| store::set_faith(c, &faith, tradition.as_deref()))
+}
+
+#[tauri::command]
 pub fn get_onboarding(db: State<Database>) -> Result<store::Onboarding> {
     with(&db, |c| store::onboarding(c))
 }

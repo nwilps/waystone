@@ -28,6 +28,7 @@ Welcome back, {name}. Today is about {next-year} and beyond.
 
 [categories]
 What are the areas of your life you want to look after? Pick from what you wrote yesterday, from the common ones, or name your own.
+Not every area needs a goal to start. An area can have none at all and simply be watched for a quarter.
 Two that overlap can be merged into one.
 
 [category-felt]
@@ -49,13 +50,14 @@ Five years from now: what has to be true by then?
 The stepping stones: the big things to get done on the way to the five-year mark.
 
 [goals]
-Now {next-year}'s goals, one area at a time. Start by writing what a great year there would look like, then pull a goal or two out of it.
+Now {next-year}'s goals, one area at a time. Start by writing what a great year there would look like, then pull one goal out of it.
+One is plenty to start. If nothing stands out yet, leave the area with no goal: it will simply be watched this quarter.
 
 [focus]
 Pick one area to lead with this first quarter, if one stands out.
 
 [load]
-One look at the whole plan before you settle it. A quarter has real life in it too.
+One look at the whole plan before you settle it. Start small and let it build over time: you can add more at every quarterly meeting.
 
 [review]
 Here is everything on one paper. Change anything that doesn't sit right, then lay the first stone.

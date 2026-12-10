@@ -31,9 +31,12 @@ function shuffle<T>(items: readonly T[], random: () => number): T[] {
   return out;
 }
 
+/** What the draw needs of a question: its bucket and words. Tags are filtered before (ADR-0021). */
+type Drawable = Pick<Prompt, "bucket" | "text">;
+
 /** Takes `count` from `items` in order, one per bucket first, then any. */
-function spread(items: readonly Prompt[], count: number): Prompt[] {
-  const picked: Prompt[] = [];
+function spread<P extends Drawable>(items: readonly P[], count: number): P[] {
+  const picked: P[] = [];
   const buckets = new Set<string>();
   for (const item of items) {
     if (picked.length === count) break;
@@ -49,13 +52,13 @@ function spread(items: readonly Prompt[], count: number): Prompt[] {
   return picked;
 }
 
-export function drawQuestions(
-  pool: readonly Prompt[],
+export function drawQuestions<P extends Drawable>(
+  pool: readonly P[],
   past: readonly PastDraw[],
   count: number,
   random: () => number = Math.random,
   avoidMeetings: number = DRAW.avoidMeetings,
-): Prompt[] {
+): P[] {
   const unique = pool.filter((p, i) => pool.findIndex((q) => q.text === p.text) === i);
   const lastDrawn = new Map<string, string>();
   const meetingLast = new Map<string, string>();

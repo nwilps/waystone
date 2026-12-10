@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GOAL_QUESTIONS, areaProgress, areaPrompt, goalCountWords, whatHundredMeans } from "../../../app/src/logic/guided-goals.ts";
+import { GOALS_PER_AREA, GOAL_QUESTIONS, NO_GOAL_YET, WATCHING, areaProgress, areaPrompt, goalCountWords, whatHundredMeans } from "../../../app/src/logic/guided-goals.ts";
 import { STYLE_CHOICES } from "../../../app/src/logic/styles.ts";
 
 describe("the guided goals (ADR-0018)", () => {
@@ -20,11 +20,19 @@ describe("the guided goals (ADR-0018)", () => {
     expect(offered).toEqual(STYLE_CHOICES.map((c) => c.key).filter((k) => k !== "signal").sort());
   });
 
-  it("suggest keeping it small, without stopping more", () => {
-    expect(goalCountWords(0)).toMatch(/one to three/);
-    expect(goalCountWords(2)).toMatch(/Another/);
-    expect(goalCountWords(3)).toMatch(/That's three/);
-    expect(goalCountWords(5)).toMatch(/That's 5/);
+  it("suggest one goal an area, without stopping more (ADR-0020)", () => {
+    expect(GOALS_PER_AREA.suggested).toBe(1);
+    expect(goalCountWords(0)).toBe("Pull one goal out of what you wrote, if one stands out. Or none yet: this area can simply be watched for a quarter.");
+    expect(goalCountWords(1)).toBe("One is plenty to start. You can add more at any quarterly meeting.");
+    expect(goalCountWords(2)).toMatch(/^That's 2\. You can keep them all/);
+    expect(goalCountWords(5)).toMatch(/^That's 5\./);
+  });
+
+  it("let an area go with no goal, shown plainly as watched", () => {
+    expect(NO_GOAL_YET).toBe("No goal here yet");
+    expect(WATCHING).toBe("Watching this quarter");
+    // None of the words for zero goals ask for one.
+    expect(goalCountWords(0)).not.toMatch(/please|need|must|at least/i);
   });
 });
 

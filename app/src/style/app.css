@@ -827,3 +827,31 @@ button.day-future {
 .backup-problem {
   color: var(--colour-muted);
 }
+
+/* The faith and spirituality question (ADR-0021): choices stacked, each with its line. */
+.faith,
+.faith-tradition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.choices {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.choice {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+}
+
+.choice-detail {
+  font-size: var(--size-small);
+  color: var(--colour-faint);
+}
+
+.choice[aria-pressed="true"] .choice-detail {
+  color: var(--colour-on-accent);
+}

@@ -32,6 +32,11 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
         "meeting_skips",
         include_str!("../migrations/0004_meeting_skips.sql"),
     ),
+    (
+        5,
+        "faith_preference",
+        include_str!("../migrations/0005_faith_preference.sql"),
+    ),
 ];
 
 /// An open database, and what went wrong with its automatic backup, if

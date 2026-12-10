@@ -10,6 +10,14 @@
 # Format (ADR-0004): one question per line, grouped under a [bucket] line.
 # Bucket names are internal labels and are never shown. Lines starting with #
 # are comments.
+#
+# Tags (ADR-0021): a question can end with quiet @tags, and a [bucket] line
+# can too, tagging every question under it. Tags are never shown. Untagged
+# questions are for everyone, gratitude included. @spiritual is for
+# "Spiritual, not religious" and "Include faith and God"; @faith for "Include
+# faith and God"; @faith:christian (or another tradition's name) for that
+# tradition, on top of the faith questions. A tradition is offered only while
+# some question carries its tag.
 
 [looking-back]
 What happened this year? Write whatever comes to mind first.
@@ -30,6 +38,15 @@ When did you lose track of time: making something, playing, learning something n
 
 [inner-life]
 What went on inside you: the moods, the worries, and what brought you some peace?
+
+[stillness] @spiritual
+When did you feel most still, or most at peace, this year? What brought you there?
+
+[faith] @faith
+How did your faith sit with you this year? When did God feel close, and when far?
+
+[faith-christian] @faith:christian
+Which words of Scripture, or which prayers, stayed with you this year?
 
 [gratitude]
 What are you grateful for from this year, big or small?

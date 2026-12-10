@@ -93,11 +93,21 @@ fn check_day(text: &str) -> Result<()> {
 pub struct Profile {
     pub name: Option<String>,
     pub birthday: Option<String>,
+    /// The faith and spirituality preference (ADR-0021): "none", "spiritual"
+    /// or "faith". None until it is answered.
+    pub faith: Option<String>,
+    /// With "faith", a tradition's questions on top ("christian"); None for
+    /// none in particular.
+    pub tradition: Option<String>,
 }
+
+const FAITHS: [&str; 3] = ["none", "spiritual", "faith"];
 
 pub fn profile(connection: &Connection) -> Result<Profile> {
     let mut statement = connection
-        .prepare("SELECT key, value FROM profile_current WHERE key IN ('name', 'birthday')")
+        .prepare(
+            "SELECT key, value FROM profile_current WHERE key IN ('name', 'birthday', 'faith', 'tradition')",
+        )
         .map_err(sql)?;
     let mut out = Profile::default();
     let rows = statement
@@ -109,8 +119,13 @@ pub fn profile(connection: &Connection) -> Result<Profile> {
         let (key, value) = row.map_err(sql)?;
         match key.as_str() {
             "name" => out.name = Some(value),
-            _ => out.birthday = Some(value),
+            "birthday" => out.birthday = Some(value),
+            "faith" => out.faith = Some(value),
+            _ => out.tradition = Some(value).filter(|t| !t.is_empty()),
         }
+    }
+    if out.faith.as_deref() != Some("faith") {
+        out.tradition = None;
     }
     Ok(out)
 }
@@ -129,6 +144,49 @@ pub fn set_profile(connection: &Connection, name: &str, birthday: &str) -> Resul
         ("birthday", birthday, current.birthday),
     ] {
         if held.as_deref() == Some(value) {
+            continue;
+        }
+        connection
+            .execute(
+                "INSERT INTO profile_entries (key, value, recorded_at, device_id) VALUES (?1, ?2, ?3, ?4)",
+                params![key, value, now(connection)?, device],
+            )
+            .map_err(sql)?;
+    }
+    profile(connection)
+}
+
+/// Records the faith and spirituality preference (ADR-0021); only what
+/// changed gets a new entry. A tradition goes only with "faith"; any other
+/// choice clears it.
+pub fn set_faith(connection: &Connection, faith: &str, tradition: Option<&str>) -> Result<Profile> {
+    if !FAITHS.contains(&faith) {
+        return Err(format!(
+            "\"{faith}\" isn't a faith preference Waystone knows."
+        ));
+    }
+    let tradition = tradition.map(str::trim).unwrap_or("");
+    if faith != "faith" && !tradition.is_empty() {
+        return Err("A tradition goes only with including faith and God.".into());
+    }
+    let tag = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    if !tradition.chars().all(tag) || tradition.starts_with('-') {
+        return Err(format!("\"{tradition}\" isn't a tradition Waystone knows."));
+    }
+    let held = |key: &str| -> Result<Option<String>> {
+        connection
+            .query_row(
+                "SELECT value FROM profile_current WHERE key = ?1",
+                [key],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(sql)
+    };
+    let device = device(connection)?;
+    for (key, value) in [("faith", faith), ("tradition", tradition)] {
+        let current = held(key)?;
+        if current.as_deref() == Some(value) || (current.is_none() && value.is_empty()) {
             continue;
         }
         connection
@@ -1904,6 +1962,54 @@ mod tests {
         assert_eq!(entries, 3);
         assert!(set_profile(&connection, " ", "1990-04-12").is_err());
         assert!(set_profile(&connection, "Sam", "12/04/1990").is_err());
+    }
+
+    #[test]
+    fn keeps_the_faith_preference_and_its_tradition() {
+        let connection = fresh();
+        let entries = || -> i64 {
+            connection
+                .query_row("SELECT count(*) FROM profile_entries", [], |r| r.get(0))
+                .unwrap()
+        };
+        let set = set_faith(&connection, "faith", Some("christian")).unwrap();
+        assert_eq!(set.faith.as_deref(), Some("faith"));
+        assert_eq!(set.tradition.as_deref(), Some("christian"));
+        assert_eq!(entries(), 2);
+        // The same again records nothing new.
+        set_faith(&connection, "faith", Some("christian")).unwrap();
+        assert_eq!(entries(), 2);
+        // Another choice clears the tradition, by a new entry.
+        let spiritual = set_faith(&connection, "spiritual", None).unwrap();
+        assert_eq!(spiritual.faith.as_deref(), Some("spiritual"));
+        assert_eq!(spiritual.tradition, None);
+        assert_eq!(entries(), 4);
+        // Leaving it out never needs a tradition entry when none was held.
+        let other = fresh();
+        set_faith(&other, "none", None).unwrap();
+        let held: i64 = other
+            .query_row("SELECT count(*) FROM profile_entries", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(held, 1);
+        // The name and birthday are untouched, and kept beside it.
+        set_profile(&connection, "Sam", "1990-04-12").unwrap();
+        assert_eq!(
+            profile(&connection).unwrap().faith.as_deref(),
+            Some("spiritual")
+        );
+        assert!(set_faith(&connection, "religious", None).is_err());
+        assert!(set_faith(&connection, "spiritual", Some("christian")).is_err());
+        assert!(set_faith(&connection, "faith", Some("Christian; DROP")).is_err());
+        // The database holds the line too (migration 0005).
+        let insert = |key: &str, value: &str| {
+            connection.execute(
+                "INSERT INTO profile_entries (key, value, recorded_at, device_id) VALUES (?1, ?2, 't', 'd')",
+                [key, value],
+            )
+        };
+        assert!(insert("faith", "religious").is_err());
+        assert!(insert("tradition", "Christian").is_err());
+        assert!(insert("tradition", "").is_ok());
     }
 
     #[test]

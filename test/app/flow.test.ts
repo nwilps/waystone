@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
  * Invented example data only.
  */
 
-const db: Record<string, any> = { profile: { name: null, birthday: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false } };
+const db: Record<string, any> = { profile: { name: null, birthday: null, faith: null, tradition: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false } };
 let n = 0;
 const now = () => new Date(Date.now() + n++).toISOString();
 const id = () => `id${n++}`;
@@ -24,7 +24,8 @@ function versioned(list: any[], key: string, input: any, extra: (i: any) => any)
 }
 const handlers: Record<string, (a: any) => any> = {
   get_profile: () => db.profile,
-  set_profile: (a) => (db.profile = { name: a.name.trim(), birthday: a.birthday }),
+  set_profile: (a) => (db.profile = { ...db.profile, name: a.name.trim(), birthday: a.birthday }),
+  set_faith: (a) => (db.profile = { ...db.profile, faith: a.faith, tradition: a.faith === "faith" ? a.tradition : null }),
   get_onboarding: () => ({ meeting: db.meeting, steps: db.meeting ? stepsOf(db.meeting.id) : [] }),
   begin_onboarding: (a) => { if (!db.meeting) db.meetings.push(db.meeting = { id: "m", kind: "yearly", periodStart: a.periodStart, periodEnd: a.periodEnd, startedAt: "2026-12-30T09:00:00.000Z", finishedAt: null }); return handlers.get_onboarding!(a); },
   reach_step: (a) => { const r = { step: a.step, reachedAt: now() }; db.steps.push({ ...r, meetingId: a.meetingId }); return r; },
@@ -164,13 +165,41 @@ describe("the interface, end to end", () => {
     expect($(".note").textContent).toMatch(/name/);
     type($("input[aria-label='Your name']") as HTMLInputElement, "Sam");
     type($("input[aria-label='Your birthday']") as HTMLInputElement, "1990-04-12");
+    // The faith and spirituality question (ADR-0021), asked after the name and birthday.
+    expect($(".faith").textContent).toContain("Some reflections can touch on faith and spirituality. What would you like?");
+    const faithChoices = () => $$(".faith > .choices .choice-text").map((c) => c.textContent);
+    expect(faithChoices()).toEqual(["Leave it out", "Spiritual, not religious", "Include faith and God"]);
+    expect($(".faith-tradition").textContent).toBe("");
     await clickText("Continue");
+    expect(step()).toBe("profile");
+    expect($(".step > .note").textContent).toMatch(/Pick one of the three/);
+    const pick = async (text: string) => {
+      $$(".choice").find((c) => c.querySelector(".choice-text")?.textContent === text)!.click();
+      await tick();
+    };
+    // The tradition question only with faith and God, listing only traditions with questions.
+    await pick("Include faith and God");
+    expect($(".faith-tradition").textContent).toContain("Would you like questions from a particular tradition?");
+    expect($$(".faith-tradition .choice-text").map((c) => c.textContent)).toEqual(["Keep it general", "Christian"]);
+    expect($(".faith-tradition .choice[aria-pressed='true']").textContent).toBe("Keep it general");
+    await pick("Spiritual, not religious");
+    expect($(".faith-tradition").textContent).toBe("");
+    await pick("Include faith and God");
+    await pick("Christian");
+    // No tag is ever shown.
+    expect($(".step-profile").textContent).not.toMatch(/@|faith:/);
+    await clickText("Continue");
+    expect(db.profile).toMatchObject({ name: "Sam", faith: "faith", tradition: "christian" });
     expect(step()).toBe("opening");
     expect(document.body.textContent).toContain("Welcome, Sam.");
     await clickText("Begin");
-    const PROMPTS = 10;
+    // Ten prompts for everyone, gratitude among them; with faith and God, a
+    // spiritual one, a faith one and, with Christian, one more.
+    const PROMPTS = 13;
+    const asked: string[] = [];
     for (let i = 0; i < PROMPTS; i++) {
       expect(step()).toBe(`reflect:${i}`);
+      asked.push($("textarea").getAttribute("aria-label") ?? "");
       if (i === 2) {
         // Left unfinished: the dashboard carries on at the very step.
         await clickText("Leave for now");
@@ -185,6 +214,11 @@ describe("the interface, end to end", () => {
       await clickText("Continue");
     }
     expect(db.answers).toHaveLength(PROMPTS);
+    expect(asked.some((q) => /grateful/.test(q))).toBe(true);
+    expect(asked.some((q) => /still/.test(q))).toBe(true);
+    expect(asked.some((q) => /God/.test(q))).toBe(true);
+    expect(asked.some((q) => /Scripture/.test(q))).toBe(true);
+    expect(asked.join(" ")).not.toMatch(/@/);
     expect(step()).toBe("memories");
     type($("input[aria-label='A new memory']") as HTMLInputElement, "Swimming in the lake");
     await submit($(".inline-form") as HTMLFormElement);
@@ -226,6 +260,10 @@ describe("the interface, end to end", () => {
     await submit($(".merge-form") as HTMLFormElement);
     expect($$(".chosen li").map((l) => l.textContent)).toEqual(["Work", "Body"]);
     expect(db.categories.filter((c: any) => c.versions.at(-1).retired).map((c: any) => c.versions.at(-1).reason)).toContain("Merged into Body while setting up the first meeting.");
+    // Not every area needs a goal: Home will be watched, with none (ADR-0020).
+    expect($(".step-categories").textContent).toContain("Not every area needs a goal to start.");
+    await clickText("Home");
+    expect($$(".chosen li").map((l) => l.textContent)).toEqual(["Work", "Body", "Home"]);
     await clickText("Continue");
     expect(step()).toBe("category-felt");
     await clickText("Continue");
@@ -267,7 +305,9 @@ describe("the interface, end to end", () => {
 
     // The goals, guided: one area at a time, a free-write first.
     expect(step()).toBe("goals:0");
-    expect($(".guided .progress").textContent).toBe("Area 1 of 2");
+    expect($(".guided .progress").textContent).toBe("Area 1 of 3");
+    expect($(".step-goals").textContent).toContain("One is plenty to start.");
+    expect($(".goal-count").textContent).toMatch(/Or none yet: this area can simply be watched for a quarter\./);
     const freeWrite = $("textarea[aria-label='What would make 2027 a great year for Work?']") as HTMLTextAreaElement;
     type(freeWrite, "Fewer meetings, more deep work.");
     await clickText("Add a goal to Work");
@@ -285,7 +325,7 @@ describe("the interface, end to end", () => {
     await clickText("Continue");
     expect(db.answers.find((a: any) => a.prompt === "What would make 2027 a great year for Work?")).toMatchObject({ bucket: "area-goals", answer: "Fewer meetings, more deep work." });
     expect(step()).toBe("goals:1");
-    expect($(".guided .progress").textContent).toBe("Area 2 of 2");
+    expect($(".guided .progress").textContent).toBe("Area 2 of 3");
     // Back goes to the area before, with what was written.
     await clickText("Back");
     expect(step()).toBe("goals:0");
@@ -311,9 +351,15 @@ describe("the interface, end to end", () => {
       type($("input[aria-label='Name']") as HTMLInputElement, extra);
       await submit($(".goal-form") as HTMLFormElement);
     }
-    expect($(".guided > .quiet").textContent).toMatch(/fewer tend to get done/);
+    expect($(".goal-count").textContent).toMatch(/^That's 6\. You can keep them all; starting with fewer tends to last/);
+    expect($$("button").some((b) => b.textContent === "No goal here yet")).toBe(false);
     await clickText("Continue");
+    // Home, with no goal: "No goal here yet" moves on, and nothing nags.
     expect(step()).toBe("goals:2");
+    expect($("h2").textContent).toBe("Home");
+    await clickText("No goal here yet");
+    expect($(".step > .note").textContent).toBe("");
+    expect(step()).toBe("goals:3");
     expect($("h2").textContent).toBe("Signals");
     await clickText("Add a Signal");
     type($("input[aria-label='Name']") as HTMLInputElement, "Energy");
@@ -329,12 +375,13 @@ describe("the interface, end to end", () => {
     await tick();
     await clickText("Continue");
 
-    // The load check: a gentle word, never a block.
+    // The load check: encouragement to start small, never a block.
     expect(step()).toBe("load");
-    expect($(".load-headline").textContent).toBe("You've set 6 goals and 1 one-off task across 2 areas. Overall that's fair, but one area may be crowded. Want to trim any?");
-    expect(document.body.textContent).toContain("Body has 5 goals.");
+    expect($(".step-load").textContent).toContain("Start small and let it build over time");
+    expect($(".load-headline").textContent).toBe("You've set 6 goals and 1 one-off task across 3 areas. A good start, with one area fuller than it needs to be. You can add more at each quarterly meeting.");
+    expect(document.body.textContent).toContain("Body has 5 goals. One or two is plenty to start there; the rest can wait for a quarterly.");
     await clickText("Trim Extra 4");
-    expect($(".load-headline").textContent).toMatch(/That looks like a quarter you can carry/);
+    expect($(".load-headline").textContent).toMatch(/^You've set 5 goals/);
     await clickText("Keep them all");
 
     // The review: everything on one page, each part with an Edit link.
@@ -343,6 +390,10 @@ describe("the interface, end to end", () => {
     for (const part of ["Sam", "Core, felt 55, the focus", "A quiet house by the sea", "Ten", "Five", "Learn to sail", "Save a deposit", "Goals for 2027", "Deep work", "100 = Deep work 3 times a week", "Book the dentist", "Energy", "Work"]) {
       expect(review).toContain(part);
     }
+    // Home shows plainly as watched: not an error, not a score.
+    expect(review).toContain("Home Important, felt 55, watching this quarter");
+    expect(review).toContain("No goals yet: watching this quarter.");
+    expect(review).not.toMatch(/NaN|undefined/);
     await clickText("Edit the goals for Body");
     expect($("h2").textContent).toBe("Body");
     await clickText("Remove Extra 1");
@@ -363,13 +414,17 @@ describe("the interface, end to end", () => {
     expect(db.meeting.finishedAt).not.toBeNull();
     // The first stone is laid, the path revealed, and its report kept (ADR-0002), felt scores only.
     expect($("h1").textContent).toBe("Your first stone is laid.");
-    expect($(".path").textContent).toContain("2 goals across 2 areas, leading with Work.");
+    expect($(".path").textContent).toContain("2 goals across 3 areas, leading with Work.");
     expect(db.reports).toHaveLength(1);
     expect(db.reports[0].markdown).toContain("# This year's stone: 2026");
     expect(db.reports[0].markdown).toContain("Felt scores only");
     expect(db.reports[0].markdown).toContain("What would make 2027 a great year for Work?");
     expect(db.reports[0].markdown).not.toContain("Gym");
     expect(db.reports[0].markdown).not.toContain("1990");
+    expect(db.reports[0].markdown).toContain("**Home** (Important)\n\n- No goals yet: watching it this quarter.");
+    expect(db.reports[0].markdown).toContain("| Home | 55 | Fine |");
+    expect(db.reports[0].markdown).toContain("Which words of Scripture");
+    expect(db.reports[0].markdown).not.toMatch(/NaN|@spiritual|@faith/);
     await clickText("Back to the dashboard");
     expect($(".welcome").textContent).toBe("Welcome, Sam!");
     expect(document.body.textContent).toContain("Your goals start on Friday 1 January 2027.");
@@ -425,6 +480,13 @@ describe("the interface, end to end", () => {
     // Dialogs open.
     await clickText("Settings");
     expect($("dialog[open]").textContent).toContain("Deep work");
+    // The faith preference can be changed any time in Settings.
+    const pressed = () => $$("dialog[open] .choice[aria-pressed='true'] .choice-text").map((c) => c.textContent);
+    expect(pressed()).toEqual(["Include faith and God", "Christian"]);
+    $$("dialog[open] .choice").find((c) => c.querySelector(".choice-text")?.textContent === "Leave it out")!.click();
+    await tick();
+    expect(db.profile).toMatchObject({ faith: "none", tradition: null });
+    expect(pressed()).toEqual(["Leave it out"]);
     await clickText("Change Deep work");
     type($("dialog[open] input[aria-label='Why']") as HTMLInputElement, "More realistic");
     await submit($("dialog[open] .goal-form") as HTMLFormElement);
@@ -470,6 +532,12 @@ describe("the interface, end to end", () => {
     expect(meeting).toMatchObject({ kind: "quarterly", periodStart: "2027-01-04" });
     // The draw is saved when the meeting starts (ADR-0016).
     expect(db.draws).toHaveLength(DRAW.count.quarterly);
+    // Drawn as the preference now says: leave it out, so nothing spiritual or of faith.
+    const { parsePrompts } = await import("../../app/src/logic/content.ts");
+    const { readFileSync } = await import("node:fs");
+    const tagged = new Set(parsePrompts(readFileSync("content/meetings/quarterly-pool.txt", "utf8")).filter((p) => p.tags.length > 0).map((p) => p.text));
+    expect(tagged.size).toBeGreaterThan(0);
+    expect(db.draws.filter((d: any) => tagged.has(d.prompt))).toEqual([]);
     expect(step()).toBe("opening");
     expect(document.body.textContent).toContain("Welcome back, Sam.");
     await clickText("Begin");
@@ -486,7 +554,7 @@ describe("the interface, end to end", () => {
     await clickText("Lock in 70");
     await clickText("Continue");
     expect(step()).toBe("felt-categories");
-    expect($$(".felt-name").map((n) => n.textContent)).toEqual(["Work", "Body"]);
+    expect($$(".felt-name").map((n) => n.textContent)).toEqual(["Work", "Body", "Home"]);
 
     // Leave, and come back to the very same step.
     await clickText("Leave for now");
@@ -506,7 +574,7 @@ describe("the interface, end to end", () => {
       (box.querySelector("button") as HTMLElement).click();
       await tick();
     }
-    expect(db.felt.filter((f: any) => f.meetingId === meeting.id).map((f: any) => f.scope)).toEqual(["overall", "category", "category", "goal", "goal"]);
+    expect(db.felt.filter((f: any) => f.meetingId === meeting.id).map((f: any) => f.scope)).toEqual(["overall", "category", "category", "category", "goal", "goal"]);
     await clickText("Continue");
 
     // The reveal: overall first, then the areas, then the goals.
@@ -514,8 +582,12 @@ describe("the interface, end to end", () => {
     expect($$(".reveal li")).toHaveLength(0);
     await clickText("Show the rest");
     const kinds = $$(".reveal li").map((l) => l.className.replace("reveal-row ", ""));
-    expect(kinds.slice(0, 5)).toEqual(["reveal-overall", "reveal-area", "reveal-area", "reveal-goal", "reveal-goal"]);
+    expect(kinds.slice(0, 6)).toEqual(["reveal-overall", "reveal-area", "reveal-area", "reveal-area", "reveal-goal", "reveal-goal"]);
     expect($(".reveal-overall").textContent).toContain("felt70");
+    // Home had no goals: watched, shown plainly, not a missing or bad score.
+    const home = $$(".reveal-area").find((r) => r.querySelector(".reveal-name")?.textContent === "Home")!;
+    expect(home.querySelector(".reveal-words")!.textContent).toBe("Watched, with no goals: nothing to track, and that's fine.");
+    expect($(".reveal").textContent).not.toMatch(/NaN/);
     await clickText("Continue");
 
     expect(step()).toBe("memories");
@@ -574,6 +646,8 @@ describe("the interface, end to end", () => {
     expect(report.fileName).toBe("2027-03-24 Waystone, a small stone (Q1 2027).md");
     expect(report.markdown).toContain("# A small stone: Q1 2027");
     expect(report.markdown).toContain("| **Overall** | 70 |");
+    expect(report.markdown).toContain("| Home | 60 | – | Watched, with no goals: nothing to track, and that's fine. |");
+    expect(report.markdown).not.toMatch(/NaN/);
     expect(report.markdown).toContain("Answer 1");
     expect(report.markdown).toContain("- A long walk on the first warm day");
     expect(report.markdown).toContain("Work changed 29 Mar: renamed to Career: It is more than the job");

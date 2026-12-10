@@ -76,6 +76,22 @@ describe("a report", () => {
     expect(md).not.toMatch(/\n\n\n/);
   });
 
+  it("shows an area with no goals as watched, in the scores and the plan, never as an error (ADR-0020)", () => {
+    const withHome = buildReport({
+      ...quarterly,
+      scores: { ...quarterly.scores, areas: [...quarterly.scores.areas, { name: "Home", felt: 55, tracked: null, note: null, goals: [], watched: true }] },
+    });
+    expect(withHome).toContain("| Home | 55 | – | Watched, with no goals: nothing to track, and that's fine. |");
+    expect(withHome).not.toContain("NaN");
+    expect(withHome).not.toMatch(/\*\*Home\*\*\n\n\| Goal/);
+    expect(md).toContain("**Work** (Important)\n\n- No goals yet: watching it this quarter.");
+    // Every area only watched: the overall line says so.
+    const allWatched = buildReport({ ...quarterly, scores: { overall: { felt: 60, tracked: null }, areas: [{ name: "Home", felt: 55, tracked: null, note: null, goals: [], watched: true }] } });
+    expect(allWatched).toContain("| **Overall** | 60 | – | Every area was watched, with no goals: nothing to track yet. |");
+    expect(allWatched).not.toContain("### By goal");
+    expect(allWatched).not.toContain("NaN");
+  });
+
   it("never shows the birth date", () => {
     expect(md).not.toMatch(/1990|04-12|12 April|April 12/);
   });

@@ -50,6 +50,13 @@ export interface TrackedArea {
   readonly tasks: number | null;
 }
 
+/**
+ * An area with no goals and no tasks in the period: watched, not tracked
+ * (ADR-0020). It has no tracked score, and that is not a bad score; the
+ * rollups leave it out (ADR-0006).
+ */
+export const isWatched = (area: Pick<TrackedArea, "goals" | "tasks">) => area.goals.length === 0 && area.tasks === null;
+
 export interface TrackedScores {
   readonly overall: number | null;
   readonly areas: readonly TrackedArea[];

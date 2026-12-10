@@ -10,7 +10,7 @@ import { ageOn } from "../logic/ages.ts";
 import { currentTask } from "../logic/check-in.ts";
 import { meetingMinutes, quarterLabel, scoredUpTo, slotOf } from "../logic/meetings.ts";
 import { onboardingYears } from "../logic/onboarding.ts";
-import { asOf, loggedBy, revealedAt, trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
+import { asOf, isWatched, loggedBy, revealedAt, trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
 import { buildReport, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
 import { describeConfig } from "../logic/styles.ts";
 import { localDay } from "../logic/today.ts";
@@ -103,6 +103,7 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
         name: a.name,
         felt: feltOf("category", a.id)?.score ?? null,
         tracked: a.tracked,
+        watched: isWatched(a),
         note: feltOf("category", a.id)?.note ?? null,
         goals: a.goals.map((g) => ({ name: g.name, felt: feltOf("goal", g.id)?.score ?? null, tracked: g.tracked, overflow: g.actual !== null && g.actual > 100 ? Math.round(g.actual) : null })),
       })),

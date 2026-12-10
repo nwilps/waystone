@@ -8,7 +8,7 @@
  * the one `REVEAL` object below: change a pause or an order here and nothing
  * else. Pure: the screen plays the beats; this only decides them.
  */
-import type { TrackedScores } from "./period-scores.ts";
+import { isWatched, type TrackedScores } from "./period-scores.ts";
 
 export const REVEAL = {
   /** Milliseconds of quiet before each kind of beat. */
@@ -62,6 +62,11 @@ export interface FeltLookup {
 
 const round = (n: number | null) => (n === null ? null : Math.round(n));
 
+/** An area with no goals, in place of its gap (ADR-0020). */
+export const WATCHED_WORDS = "Watched, with no goals: nothing to track, and that's fine.";
+/** The overall line when every area was only watched. */
+export const ALL_WATCHED_WORDS = "Every area was watched, with no goals: nothing to track yet.";
+
 /** "Close to how it felt.", "12 points better than it felt.", "12 points below how it felt." */
 export function gapWords(felt: number | null, tracked: number | null, closeGap: number = REVEAL.closeGap): string {
   if (tracked === null) return "Nothing was logged, so there is no tracked score.";
@@ -96,8 +101,9 @@ function ordered<T extends { gap: number | null }>(items: readonly T[], order: R
 
 /** The beats of the reveal, in order. */
 export function revealBeats(scores: TrackedScores, felt: FeltLookup, config: RevealConfig = REVEAL): Beat[] {
-  const areas = scores.areas.map((a) => ({ source: a, ...beat("area", a.id, a.name, felt.area(a.id), a.tracked, config) }));
-  const beats: Beat[] = [beat("overall", null, "Overall", felt.overall, scores.overall, config)];
+  const areas = scores.areas.map((a) => ({ source: a, ...beat("area", a.id, a.name, felt.area(a.id), a.tracked, config, isWatched(a) ? { words: WATCHED_WORDS } : {}) }));
+  const allWatched = scores.areas.length > 0 && scores.areas.every(isWatched);
+  const beats: Beat[] = [beat("overall", null, "Overall", felt.overall, scores.overall, config, allWatched ? { words: ALL_WATCHED_WORDS } : {})];
   const areaOrder = ordered(areas, config.areaOrder);
   beats.push(...areaOrder.map(({ source: _, ...b }) => b));
   if (config.goals) {

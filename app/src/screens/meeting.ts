@@ -18,16 +18,12 @@
  * and the resume rule live in `logic/meetings.ts`.
  */
 import { ArrowRight, FastForward, Pause, X } from "lucide";
-import quarterlyPool from "../../../content/meetings/quarterly-pool.txt?raw";
-import quarterlyQuestionnaire from "../../../content/meetings/quarterly-questionnaire.txt?raw";
 import quarterlyScript from "../../../content/meetings/quarterly-script.txt?raw";
-import yearlyPool from "../../../content/meetings/yearly-pool.txt?raw";
-import yearlyQuestionnaire from "../../../content/meetings/yearly-questionnaire.txt?raw";
 import yearlyScript from "../../../content/meetings/yearly-script.txt?raw";
 import type { Client } from "../data/client.ts";
 import type { Category, FeltScore, Meeting, MeetingState, Profile, StepReached } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
-import { parsePrompts, parseScript, type Prompt } from "../logic/content.ts";
+import { parseScript, type Prompt } from "../logic/content.ts";
 import { DRAW, drawQuestions } from "../logic/draw.ts";
 import {
   meetingDayOf,
@@ -51,27 +47,27 @@ import { button, fill, h, note } from "../ui/dom.ts";
 import { feltScore, segmented } from "../ui/inputs.ts";
 import { planEditor } from "./plan-editor.ts";
 import { finishWithReport, trackedAt } from "./report-writer.ts";
+import { meetingQuestions, preferenceIn } from "./questions.ts";
 import { memoriesStep, steppingStonesStep, trajectoryStep, writingStep } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
-const CONTENT: Readonly<Record<MeetingKind, { script: string; questionnaire: Prompt[]; pool: Prompt[] }>> = {
-  quarterly: { script: quarterlyScript, questionnaire: parsePrompts(quarterlyQuestionnaire), pool: parsePrompts(quarterlyPool) },
-  yearly: { script: yearlyScript, questionnaire: parsePrompts(yearlyQuestionnaire), pool: parsePrompts(yearlyPool) },
-};
+const SCRIPTS: Readonly<Record<MeetingKind, string>> = { quarterly: quarterlyScript, yearly: yearlyScript };
 
 /**
- * The meeting's random questions: drawn once, when it starts, and saved
- * (ADR-0016), so a meeting reopened later asks the same ones.
+ * The meeting's random questions: drawn once, when it starts, from the
+ * questions the faith preference allows (ADR-0021), and saved (ADR-0016), so
+ * a meeting reopened later asks the same ones.
  */
 async function questionDraw(client: Client, meeting: Meeting): Promise<Prompt[]> {
   const all = await client.listQuestionDraws(meeting.kind);
   let own = all.filter((d) => d.meetingId === meeting.id);
   if (own.length === 0) {
-    const picked = drawQuestions(CONTENT[meeting.kind].pool, all, DRAW.count[meeting.kind]);
+    const { pool } = meetingQuestions(meeting.kind, preferenceIn(await client.getProfile()));
+    const picked = drawQuestions(pool, all, DRAW.count[meeting.kind]);
     own = await client.saveQuestionDraw(meeting.id, picked.map((p) => ({ bucket: p.bucket, prompt: p.text })));
   }
-  return [...own].sort((a, b) => a.position - b.position).map((d) => ({ bucket: d.bucket, text: d.prompt }));
+  return [...own].sort((a, b) => a.position - b.position).map((d) => ({ bucket: d.bucket, text: d.prompt, tags: [] }));
 }
 
 /** Starts a meeting (or finds the one already started) and saves its draw. */
@@ -97,7 +93,7 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
   const slot = slotOf(meeting);
   if (!slot) throw new Error("Waystone doesn't know when that meeting belongs.");
   const [questions, state, profile] = await Promise.all([questionDraw(client, meeting), client.getMeeting(meeting.id), client.getProfile()]);
-  const all = [...CONTENT[meeting.kind].questionnaire, ...questions];
+  const all = [...meetingQuestions(meeting.kind, preferenceIn(profile)).questionnaire, ...questions];
   const steps = meetingSteps(meeting.kind, all.length);
   const screen = h("main", { class: "onboarding meeting" });
   root.replaceChildren(screen);
@@ -132,7 +128,7 @@ function script(context: Context, section: string): string[] {
     year: slot.label,
     "next-year": yearly ? String(Number(slot.label) + 1) : slot.planQuarter.slice(0, 4),
   };
-  return parseScript(CONTENT[slot.kind].script, fill).get(section) ?? [];
+  return parseScript(SCRIPTS[slot.kind], fill).get(section) ?? [];
 }
 
 async function pageFor(step: string, context: Context): Promise<Page> {

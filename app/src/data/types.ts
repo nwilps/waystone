@@ -11,6 +11,18 @@ export type { CheckInValue, Day, Level, Priority, StyleConfig };
 export interface Profile {
   readonly name: string | null;
   readonly birthday: Day | null;
+  /** The faith and spirituality preference (ADR-0021); null until answered. */
+  readonly faith: Faith | null;
+  /** With "faith": a tradition's questions on top ("christian"), or null for general. */
+  readonly tradition: string | null;
+}
+
+/** "Leave it out", "Spiritual, not religious", "Include faith and God" (ADR-0021). */
+export type Faith = "none" | "spiritual" | "faith";
+
+export interface FaithPreference {
+  readonly faith: Faith;
+  readonly tradition: string | null;
 }
 
 export interface Meeting {

@@ -131,6 +131,15 @@ describe("the weighted rollup tree (ADR-0006)", () => {
     expect(result.overall).toBeCloseTo(70, 10);
   });
 
+  it("leaves an area with no goals out of the rollup, never as 0 or NaN (ADR-0020)", () => {
+    const watched = scoreQuarter(quarter({ categories: [category("home", "Core"), category("people", "Light")], focusCategoryId: "home" }));
+    expect(watched.categories.get("home")).toMatchObject({ score: null, goals: [], tasks: null });
+    expect(watched.overall).toBeNull();
+    const mixed = scoreQuarter(quarter({ categories: [category("health", "Light"), category("home", "Core")], goals: [ratedGoal("a", "health", 6)], focusCategoryId: "home" }));
+    expect(mixed.categories.get("home")!.score).toBeNull();
+    expect(mixed.overall).toBeCloseTo(60, 10);
+  });
+
   it("weighs by the versions in effect at the end of the quarter", () => {
     const run = goal(
       "run",

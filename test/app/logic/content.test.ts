@@ -8,10 +8,41 @@ describe("content files (ADR-0004)", () => {
   it("read buckets of prompts and skip comments", () => {
     const text = "# a comment\n[year]\nWhat happened?\n\n  What surprised you?  \n[people]\nWho mattered?\n";
     expect(parsePrompts(text)).toEqual([
-      { bucket: "year", text: "What happened?" },
-      { bucket: "year", text: "What surprised you?" },
-      { bucket: "people", text: "Who mattered?" },
+      { bucket: "year", text: "What happened?", tags: [] },
+      { bucket: "year", text: "What surprised you?", tags: [] },
+      { bucket: "people", text: "Who mattered?", tags: [] },
     ]);
+  });
+
+  it("read quiet tags from a bucket line and a question's end, and keep them out of the words (ADR-0021)", () => {
+    const text = [
+      "[gratitude]",
+      "What are you grateful for?",
+      "Where did you find peace? @spiritual",
+      "[faith] @faith",
+      "Where did God feel close?",
+      "Which Psalm stayed with you?  @faith:christian",
+      "Email me @ noon, or @Sam?",
+    ].join("\n");
+    expect(parsePrompts(text)).toEqual([
+      { bucket: "gratitude", text: "What are you grateful for?", tags: [] },
+      { bucket: "gratitude", text: "Where did you find peace?", tags: ["spiritual"] },
+      { bucket: "faith", text: "Where did God feel close?", tags: ["faith"] },
+      { bucket: "faith", text: "Which Psalm stayed with you?", tags: ["faith", "faith:christian"] },
+      // Not tags: an @ on its own, or a capital.
+      { bucket: "faith", text: "Email me @ noon, or @Sam?", tags: ["faith"] },
+    ]);
+  });
+
+  it("show no tag anywhere a person reads", () => {
+    for (const file of ["onboarding/day-one-prompts", "meetings/quarterly-questionnaire", "meetings/quarterly-pool", "meetings/yearly-questionnaire", "meetings/yearly-pool"]) {
+      const prompts = parsePrompts(readFileSync(`content/${file}.txt`, "utf8"));
+      for (const p of prompts) expect(p.text, file).not.toMatch(/@[a-z]/);
+      expect(prompts.map((p) => p.bucket).join(" "), file).not.toMatch(/@/);
+    }
+    for (const file of ["onboarding/script", "meetings/quarterly-script", "meetings/yearly-script"]) {
+      for (const lines of parseScript(readFileSync(`content/${file}.txt`, "utf8")).values()) for (const line of lines) expect(line, file).not.toMatch(/@[a-z]/);
+    }
   });
 
   it("fill a script's placeholders and leave unknown ones", () => {

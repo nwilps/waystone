@@ -351,3 +351,27 @@ describe("onboarding and the dashboard (migration 2)", () => {
     expect(() => db.exec("DELETE FROM question_draws")).toThrow(/kept as it was made/);
   });
 });
+
+describe("the faith preference (migration 5, ADR-0021)", () => {
+  const entry = (key: string, value: string, at = T) =>
+    db.prepare("INSERT INTO profile_entries (key, value, recorded_at, device_id) VALUES (?, ?, ?, 'laptop')").run(key, value, at);
+
+  it("keeps the preference and its tradition as profile entries, newest wins", () => {
+    entry("faith", "spiritual", "2027-01-01T00:00:00.000Z");
+    entry("faith", "faith", "2027-02-01T00:00:00.000Z");
+    entry("tradition", "christian", "2027-02-01T00:00:00.000Z");
+    entry("tradition", "", "2027-03-01T00:00:00.000Z");
+    const current = db.prepare("SELECT key, value FROM profile_current WHERE key IN ('faith', 'tradition') ORDER BY key").all();
+    expect(current).toEqual([{ key: "faith", value: "faith" }, { key: "tradition", value: "" }]);
+  });
+
+  it("refuses a preference or tradition Waystone doesn't know, and leaves other keys alone", () => {
+    expect(() => entry("faith", "religious")).toThrow(/faith preference/);
+    expect(() => entry("faith", "")).toThrow(/faith preference/);
+    expect(() => entry("tradition", "Christian")).toThrow(/tradition/);
+    expect(() => entry("tradition", "-christian")).toThrow(/tradition/);
+    expect(() => entry("tradition", "faith:christian")).toThrow(/tradition/);
+    expect(() => entry("tradition", "other-way")).not.toThrow();
+    expect(() => entry("name", "Sam")).not.toThrow();
+  });
+});

@@ -46,6 +46,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_profile,
             commands::set_profile,
+            commands::set_faith,
             commands::get_onboarding,
             commands::begin_onboarding,
             commands::reach_step,

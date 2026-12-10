@@ -1,6 +1,7 @@
 /**
  * The onboarding's guided goals (ADR-0018): the areas one at a time, each
- * with a short free-write, then one to three goals pulled out of it. The
+ * with a short free-write, then one goal pulled out of it, or none: an area
+ * can simply be watched for a quarter (ADR-0020). The
  * style is picked by a plain question, not by its name, and before a goal
  * is saved Waystone says what scoring 100 would take. Pure: no DOM.
  */
@@ -21,15 +22,21 @@ export function areaPrompt(area: string, planYear: number | string): string {
 /** "Area 2 of 5". */
 export const areaProgress = (index: number, total: number) => `Area ${index + 1} of ${total}`;
 
-/** How many goals an area is nudged towards. More can be added; this is a suggestion. */
-export const GOALS_PER_AREA = { fewest: 1, most: 3 } as const;
+/**
+ * How many goals an area is nudged towards to start (ADR-0020): one. None is
+ * fine too, and more can be added; this is a suggestion, never a rule.
+ */
+export const GOALS_PER_AREA = { suggested: 1 } as const;
+
+/** The button that moves on from an area with no goal, and how such an area is shown. */
+export const NO_GOAL_YET = "No goal here yet";
+export const WATCHING = "Watching this quarter";
 
 /** The quiet line under an area's goals, by how many it has. */
 export function goalCountWords(count: number): string {
-  if (count === 0) return "Pull one to three goals out of what you wrote. One is plenty.";
-  if (count < GOALS_PER_AREA.most) return "Another, if something else stands out. Small is good.";
-  if (count === GOALS_PER_AREA.most) return "That's three. You can add more, but a short list is easier to keep.";
-  return `That's ${count}. You can keep them all, but fewer tend to get done.`;
+  if (count === 0) return "Pull one goal out of what you wrote, if one stands out. Or none yet: this area can simply be watched for a quarter.";
+  if (count === GOALS_PER_AREA.suggested) return "One is plenty to start. You can add more at any quarterly meeting.";
+  return `That's ${count}. You can keep them all; starting with fewer tends to last, and more can come at each quarterly meeting.`;
 }
 
 /**

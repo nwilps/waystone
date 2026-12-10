@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrackedScores } from "../../../app/src/logic/period-scores.ts";
-import { gapWords, REVEAL, revealBeats } from "../../../app/src/logic/reveal.ts";
+import { ALL_WATCHED_WORDS, WATCHED_WORDS, gapWords, REVEAL, revealBeats } from "../../../app/src/logic/reveal.ts";
 
 // Invented example data.
 const scores: TrackedScores = {
@@ -40,6 +40,18 @@ describe("the reveal", () => {
   it("can keep the listed order, stop at the areas, and skip the summary", () => {
     const beats = revealBeats(scores, felt, { ...REVEAL, areaOrder: "as-listed", goals: false, summary: false });
     expect(beats.map((b) => b.name)).toEqual(["Overall", "Health", "Work", "Home"]);
+  });
+
+  it("shows an area with no goals as watched, not as a missing or bad score (ADR-0020)", () => {
+    const beats = revealBeats(scores, felt);
+    expect(beats.find((b) => b.name === "Home")).toMatchObject({ kind: "area", felt: 50, tracked: null, gap: null, words: WATCHED_WORDS });
+    expect(WATCHED_WORDS).toBe("Watched, with no goals: nothing to track, and that's fine.");
+    // Every area only watched: the overall line says so, and nothing is NaN.
+    const watched: TrackedScores = { overall: null, areas: [{ id: "home", name: "Home", tracked: null, tasks: null, goals: [] }] };
+    const only = revealBeats(watched, felt);
+    expect(only.map((b) => b.kind)).toEqual(["overall", "area"]);
+    expect(only[0]).toMatchObject({ tracked: null, gap: null, words: ALL_WATCHED_WORDS });
+    expect(only.flatMap((b) => [b.felt, b.tracked, b.gap]).some((n) => Number.isNaN(n))).toBe(false);
   });
 
   it("says plainly when a score is missing", () => {

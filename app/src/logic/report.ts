@@ -14,7 +14,7 @@
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Category, Goal, Signal, Task, TrajectoryItem } from "../data/types.ts";
 import { formatDuration } from "./onboarding.ts";
-import { gapWords, overflowWords } from "./reveal.ts";
+import { ALL_WATCHED_WORDS, WATCHED_WORDS, gapWords, overflowWords } from "./reveal.ts";
 import { describeConfig } from "./styles.ts";
 
 export interface ScorePair {
@@ -28,6 +28,8 @@ export interface ReportArea extends ScorePair {
   /** The line on why, given with the felt score. */
   readonly note: string | null;
   readonly goals: readonly (ScorePair & { readonly name: string; readonly overflow: number | null })[];
+  /** No goals and no tasks in the period: watched, not tracked (ADR-0020). */
+  readonly watched?: boolean;
 }
 
 export interface PlanArea {
@@ -97,10 +99,11 @@ function scoresSection(input: ReportInput): string[] {
     for (const a of areas) out.push(`| ${cell(a.name)} | ${num(a.felt)} | ${cell(a.note ?? "")} |`);
     return [...out, ""];
   }
-  const row = (name: string, p: ScorePair, extra = "") =>
-    `| ${name} | ${num(p.felt)} | ${num(p.tracked)} | ${cell(gapWords(p.felt, p.tracked === null ? null : Math.round(p.tracked)))}${extra} |`;
+  const row = (name: string, p: ScorePair & { readonly watched?: boolean }, extra = "") =>
+    `| ${name} | ${num(p.felt)} | ${num(p.tracked)} | ${cell(p.watched ? WATCHED_WORDS : gapWords(p.felt, p.tracked === null ? null : Math.round(p.tracked)))}${extra} |`;
   out.push("Felt first, blind; then what was tracked.", "");
-  out.push("| | Felt | Tracked | The gap |", "|---|---:|---:|---|", row("**Overall**", overall));
+  const allWatched = areas.length > 0 && areas.every((a) => a.watched);
+  out.push("| | Felt | Tracked | The gap |", "|---|---:|---:|---|", allWatched ? `| **Overall** | ${num(overall.felt)} | ${num(overall.tracked)} | ${ALL_WATCHED_WORDS} |` : row("**Overall**", overall));
   if (areas.length > 0) {
     out.push("", "### By area", "", "| Area | Felt | Tracked | The gap |", "|---|---:|---:|---|");
     for (const a of areas) out.push(row(cell(a.name), a));
@@ -126,7 +129,7 @@ function planSection(input: ReportInput): string[] {
   out.push(plan.focus ? `The focus: **${plan.focus}**.` : "No single focus.", "");
   for (const area of plan.areas) {
     out.push(`**${area.name}** (${area.level})`, "");
-    if (area.goals.length === 0 && area.tasks.length === 0) out.push("- Nothing planned yet.");
+    if (area.goals.length === 0 && area.tasks.length === 0) out.push("- No goals yet: watching it this quarter.");
     for (const g of area.goals) out.push(`- ${g.name}: ${g.target}, ${g.priority.toLowerCase()} priority${g.elevated ? ", Elevated" : ""}`);
     for (const t of area.tasks) {
       const notes = [t.dueOn ? `due ${shortDay(t.dueOn)}` : null, t.carried ? "carried forward" : null, t.addedOn ? `added ${shortDay(t.addedOn)}` : null].filter(Boolean);

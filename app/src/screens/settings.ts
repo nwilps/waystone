@@ -1,5 +1,6 @@
 /**
- * Settings (ADR-0015): your name and birthday, your areas, goals and Signals,
+ * Settings (ADR-0015): your name and birthday, the faith and spirituality
+ * preference (ADR-0021), your areas, goals and Signals,
  * where reports are written (ADR-0002), and the backups (ADR-0001, ADR-0014).
  *
  * Goals change here like anywhere: a dated new version, with a reason the
@@ -12,7 +13,9 @@ import type { Client } from "../data/client.ts";
 import { backupWords } from "../logic/notices.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
+import { faithPicker } from "./faith-picker.ts";
 import { planEditor } from "./plan-editor.ts";
+import { preferenceIn } from "./questions.ts";
 
 export function settingsDialog(client: Client, today: Day, onboarded: boolean, onChanged: () => void): void {
   const dialog = openDialog("Settings", onChanged);
@@ -47,7 +50,11 @@ async function drawYou(client: Client, section: HTMLElement): Promise<void> {
     input.addEventListener("input", () => save.change(undefined));
     input.addEventListener("blur", () => void save.flush());
   }
-  fill(section, h("h3", {}, "You"), h("label", { class: "field" }, "Name ", name), h("label", { class: "field" }, "Birthday ", birthday), problem.element);
+  // Saved as soon as it is picked; the next questions follow it.
+  const faith = faithPicker(profile.faith === null ? null : preferenceIn(profile), (picked) =>
+    void client.setFaith(picked.faith, picked.tradition).then(() => problem.say(null), (e) => problem.say(String(e))),
+  );
+  fill(section, h("h3", {}, "You"), h("label", { class: "field" }, "Name ", name), h("label", { class: "field" }, "Birthday ", birthday), faith, problem.element);
 }
 
 async function drawReports(client: Client, section: HTMLElement): Promise<void> {

@@ -34,6 +34,7 @@ export interface Stepper {
   readonly screen: HTMLElement;
   readonly client: Client;
   readonly meetingId: string;
+  /** Read each time a step is drawn: the onboarding's day-one prompts follow the first screen's answer. */
   readonly steps: readonly string[];
   /** Every step reached so far; the stepper adds to it. */
   readonly reached: StepReached[];
@@ -49,7 +50,7 @@ export interface Stepper {
 }
 
 export async function runSteps(stepper: Stepper, start: string): Promise<void> {
-  const { screen, client, meetingId, steps } = stepper;
+  const { screen, client, meetingId } = stepper;
 
   const go = async (step: string) => {
     stepper.reached.push(await client.reachStep(meetingId, step));
@@ -61,6 +62,7 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     const goTo = (target: string) => leave(target, false, true);
     page = await stepper.pageFor(step, arrived, goTo);
     const problem = note();
+    const steps = stepper.steps;
     const index = steps.indexOf(step);
     const back = index > 0 ? steps[index - 1]! : null;
     const next = page.nextStep ?? (index >= 0 && index + 1 < steps.length ? steps[index + 1]! : null);
