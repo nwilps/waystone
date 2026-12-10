@@ -5,6 +5,7 @@
  */
 import type { StyleConfig } from "../../../src/scoring/types.ts";
 import type { Category, GoalVersion, Priority } from "../data/types.ts";
+import { whatHundredMeans } from "../logic/guided-goals.ts";
 import { latest } from "../logic/versions.ts";
 import { choiceOf, defaultConfig, STYLE_CHOICES, type StyleChoice } from "../logic/styles.ts";
 import { button, h, note } from "../ui/dom.ts";
@@ -140,6 +141,10 @@ export function goalForm(options: {
   dated?: { today: string };
   /** At a meeting every change, an addition too, needs a reason (ADR-0005). */
   whyRequired?: boolean;
+  /** Shows what scoring 100 would take, kept up to date as it is filled in (ADR-0018). */
+  showMeaning?: boolean;
+  /** Hides the area: the guided goals add to one area at a time. */
+  fixedCategory?: boolean;
   submitText: string;
   onSubmit: (result: GoalFormResult) => Promise<void>;
   onCancel?: () => void;
@@ -174,9 +179,17 @@ export function goalForm(options: {
       fields = configFields(start);
       settings.replaceChildren(fields.element);
     }
-    categoryRow.hidden = choice === "signal";
+    categoryRow.hidden = choice === "signal" || !!options.fixedCategory;
     priorityRow.hidden = choice === "signal";
     elevatedRow.hidden = choice === "signal" || choice === "task";
+    drawMeaning();
+  };
+  const meaning = h("p", { class: "meaning", "aria-live": "polite" });
+  const drawMeaning = () => {
+    if (!options.showMeaning) return;
+    const config = fields?.current();
+    meaning.textContent =
+      choice === "signal" ? "Signals are rated daily and never scored." : whatHundredMeans(name.value, config ? { config } : { task: { dueOn: due.value || null } });
   };
 
   const styles = h(
@@ -202,6 +215,7 @@ export function goalForm(options: {
     h("label", { class: "field" }, "Name ", name),
     h("label", { class: "field" }, "Tracked as ", styles),
     settings,
+    options.showMeaning ? meaning : null,
     categoryRow,
     priorityRow,
     elevatedRow,
@@ -215,6 +229,8 @@ export function goalForm(options: {
     ),
     problem.element,
   );
+  form.addEventListener("input", drawMeaning);
+  form.addEventListener("change", drawMeaning);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!name.value.trim()) return problem.say("Give it a name.");

@@ -155,7 +155,9 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     age: profile.birthday ? ageOn(profile.birthday, date) : null,
     minutes:
       frame.first
-        ? meetingMinutes(state.steps, "reveal", { dayOneEnd: "send-off", dayTwoStart: "day-two" })
+        ? // The review ends the onboarding (ADR-0018); before it, the reveal did.
+          meetingMinutes(state.steps, "review", { dayOneEnd: "send-off", dayTwoStart: "day-two" }) ??
+          meetingMinutes(state.steps, "reveal", { dayOneEnd: "send-off", dayTwoStart: "day-two" })
         : meeting.kind === "yearly"
           ? meetingMinutes(state.steps, "close", { dayOneEnd: "send-off", dayTwoStart: "day-two" })
           : meetingMinutes(state.steps, "close"),

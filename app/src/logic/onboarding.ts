@@ -18,8 +18,37 @@ export const DAY_TWO = [
   "stepping-stones",
   "goals",
   "focus",
-  "reveal",
+  "load",
+  "review",
 ] as const;
+
+/**
+ * The goals step walks the areas one at a time (ADR-0018), then the Signals.
+ * Each page shown is recorded as `goals:N`, so it reopens on the very area.
+ */
+export const goalsStep = (index: number) => `goals:${index}`;
+
+export function goalsIndex(step: string): number | null {
+  const match = /^goals:(\d+)$/.exec(step);
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * Which page of the goals step to show, out of `pages`: the one it was left
+ * on; the first, coming forward from an earlier step; the last, coming back
+ * from a later one.
+ */
+export function goalsPageOf(reached: readonly StepReached[], pages: number): number {
+  const last = Math.max(0, pages - 1);
+  for (let i = reached.length - 1; i >= 0; i--) {
+    const step = reached[i]!.step;
+    if (step === "goals") continue;
+    const index = goalsIndex(step);
+    if (index !== null) return Math.min(index, last);
+    return (DAY_TWO as readonly string[]).indexOf(step) > DAY_TWO.indexOf("goals") ? last : 0;
+  }
+  return 0;
+}
 
 /** One step per reflection prompt, so the user comes back to the very prompt they left. */
 export const reflectStep = (index: number) => `reflect:${index}`;
@@ -40,7 +69,7 @@ export function onboardingSteps(promptCount: number): string[] {
 }
 
 export function dayOf(step: string): 1 | 2 {
-  return (DAY_TWO as readonly string[]).includes(step) ? 2 : 1;
+  return (DAY_TWO as readonly string[]).includes(step) || goalsIndex(step) !== null ? 2 : 1;
 }
 
 /**
@@ -52,6 +81,9 @@ export function resumeStep(steps: readonly string[], reached: readonly StepReach
   const last = reached.at(-1)?.step;
   if (last === undefined) return steps[0]!;
   if (steps.includes(last)) return last;
+  if (goalsIndex(last) !== null) return "goals";
+  // The reveal was the last step before the review took its place (ADR-0018).
+  if (last === "reveal") return "review";
   if (reflectIndex(last) !== null) {
     const prompts = steps.filter((s) => reflectIndex(s) !== null);
     if (prompts.length > 0) return prompts.at(-1)!;

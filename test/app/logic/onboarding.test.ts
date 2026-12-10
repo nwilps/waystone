@@ -3,6 +3,7 @@ import {
   dayOf,
   dayOneMinutes,
   formatDuration,
+  goalsPageOf,
   nextStep,
   onboardingSteps,
   onboardingYears,
@@ -19,11 +20,12 @@ describe("the onboarding's steps (ADR-0012)", () => {
     expect(steps.slice(0, 8)).toEqual(["profile", "opening", "reflect:0", "reflect:1", "reflect:2", "memories", "felt", "send-off"]);
   });
 
-  it("go top-down on day two, from categories to the reveal", () => {
+  it("go top-down on day two, from categories to the load check and the review (ADR-0018)", () => {
     expect(steps.slice(8)).toEqual([
       "day-two", "categories", "category-felt", "levels", "vision", "ten-year", "five-year",
-      "stepping-stones", "goals", "focus", "reveal",
+      "stepping-stones", "goals", "focus", "load", "review",
     ]);
+    expect(dayOf("goals:2")).toBe(2);
     expect(dayOf("send-off")).toBe(1);
     expect(dayOf("vision")).toBe(2);
   });
@@ -32,7 +34,7 @@ describe("the onboarding's steps (ADR-0012)", () => {
     expect(nextStep(steps, "felt")).toBe("send-off");
     expect(previousStep(steps, "opening")).toBe("profile");
     expect(previousStep(steps, "profile")).toBeNull();
-    expect(nextStep(steps, "reveal")).toBeNull();
+    expect(nextStep(steps, "review")).toBeNull();
   });
 });
 
@@ -53,6 +55,20 @@ describe("resuming (ADR-0014)", () => {
     expect(resumeStep(steps, [at("reflect:7", "t1")])).toBe("reflect:2");
     expect(resumeStep(onboardingSteps(0), [at("reflect:1", "t1")])).toBe("memories");
     expect(resumeStep(steps, [at("a-step-from-the-future", "t1")])).toBe("profile");
+    // The reveal's place is now the review's.
+    expect(resumeStep(steps, [at("reveal", "t1")])).toBe("review");
+  });
+
+  it("reopens the goals step on the very area it was left on", () => {
+    expect(resumeStep(steps, [at("goals", "t1"), at("goals:2", "t2")])).toBe("goals");
+    expect(goalsPageOf([at("goals", "t1"), at("goals:2", "t2")], 5)).toBe(2);
+    // Coming forward from the stepping stones: the first area.
+    expect(goalsPageOf([at("goals:4", "t0"), at("stepping-stones", "t1"), at("goals", "t2")], 5)).toBe(0);
+    // Coming back from the focus: the last page, the Signals.
+    expect(goalsPageOf([at("goals:1", "t0"), at("focus", "t1"), at("goals", "t2")], 5)).toBe(4);
+    // An area merged away since: the nearest page that is still there.
+    expect(goalsPageOf([at("goals:6", "t1")], 3)).toBe(2);
+    expect(goalsPageOf([], 3)).toBe(0);
   });
 });
 

@@ -22,6 +22,12 @@ export interface Page {
   readonly finish?: () => Promise<void>;
   /** Runs once the page is on screen (the reveal plays from here). */
   readonly shown?: () => void;
+  /** Where Continue goes instead of the next step (back to a review that sent the user here). */
+  readonly nextStep?: string;
+  /** Moves forward inside the page (the next area); true if it did, so the step stays. */
+  readonly advance?: () => Promise<boolean>;
+  /** Moves back inside the page; true if it did. */
+  readonly retreat?: () => Promise<boolean>;
 }
 
 export interface Stepper {
@@ -31,8 +37,11 @@ export interface Stepper {
   readonly steps: readonly string[];
   /** Every step reached so far; the stepper adds to it. */
   readonly reached: StepReached[];
-  /** The page for a step. `arrived` is true when it was just reached by Continue. */
-  readonly pageFor: (step: string, arrived: boolean) => Promise<Page>;
+  /**
+   * The page for a step. `arrived` is true when it was just reached by moving
+   * to it. `goTo` leaves the page for any step, saving it first (an Edit link).
+   */
+  readonly pageFor: (step: string, arrived: boolean, goTo: (step: string) => Promise<void>) => Promise<Page>;
   /** A small line above the heading ("Day one: looking back"). */
   readonly label?: (step: string) => string | null;
   /** Extra controls in the corner (Leave for now). */
@@ -48,17 +57,21 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
   };
 
   const draw = async (step: string, arrived: boolean) => {
-    const page = await stepper.pageFor(step, arrived);
+    let page: Page;
+    const goTo = (target: string) => leave(target, false, true);
+    page = await stepper.pageFor(step, arrived, goTo);
     const problem = note();
     const index = steps.indexOf(step);
     const back = index > 0 ? steps[index - 1]! : null;
-    const next = index >= 0 && index + 1 < steps.length ? steps[index + 1]! : null;
-    const leave = async (target: string | null, check: boolean) => {
+    const next = page.nextStep ?? (index >= 0 && index + 1 < steps.length ? steps[index + 1]! : null);
+    async function leave(target: string | null, check: boolean, jump = false): Promise<void> {
       try {
         await page.save?.();
+        if (!jump && !check && (await page.retreat?.())) return problem.say(null);
         if (check) {
           const missing = (await page.ready?.()) ?? null;
           if (missing) return problem.say(missing);
+          if (!page.nextStep && (await page.advance?.())) return problem.say(null);
         }
         if (target === null || (check && page.finish)) {
           await page.finish?.();
@@ -68,7 +81,7 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
       } catch (error) {
         problem.say(String(error));
       }
-    };
+    }
     const label = stepper.label?.(step) ?? null;
     fill(
       screen,
@@ -84,7 +97,7 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
           "footer",
           { class: "step-footer" },
           back ? button("Back", () => void leave(back, false), { icon: ArrowLeft, className: "button quiet" }) : h("span", {}),
-          button(page.nextText ?? "Continue", () => void leave(next, true), { icon: ArrowRight }),
+          button(page.nextText ?? (page.nextStep ? "Back to the review" : "Continue"), () => void leave(next, true), { icon: ArrowRight }),
         ),
         problem.element,
       ),

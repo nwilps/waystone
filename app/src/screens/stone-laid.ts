@@ -15,7 +15,7 @@ export function reportWords(write: ReportWrite): string {
   return "Waystone keeps a copy of your report. Choose a folder to write it to.";
 }
 
-export function stoneLaid(screen: HTMLElement, client: Client, meetingId: string, write: ReportWrite, heading: string, onDone: () => void, large = true): void {
+export function stoneLaid(screen: HTMLElement, client: Client, meetingId: string, write: ReportWrite, heading: string, onDone: () => void, large = true, extra: Node | null = null): void {
   const status = h("p", { class: "report-status", role: "status" }, reportWords(write));
   const choose = button("Choose a folder for reports", async () => {
     try {
@@ -35,6 +35,7 @@ export function stoneLaid(screen: HTMLElement, client: Client, meetingId: string
       { class: "step step-laid" },
       h("h1", {}, heading),
       cairn(large ? 3 : 1),
+      extra,
       status,
       h("div", { class: "actions" }, write.path ? null : choose, button("Back to the dashboard", () => onDone(), { icon: ArrowRight })),
     ),
