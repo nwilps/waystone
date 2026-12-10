@@ -285,6 +285,7 @@ pub fn get_backup_problem(db: State<Database>) -> Result<Option<String>> {
 /// The page reloads afterwards, as everything it holds may have changed.
 #[tauri::command]
 pub fn restore_backup(db: State<Database>, file_name: String) -> Result<()> {
+    crate::dev::refuse_in_scratch()?; // DEV-TOOLS (ADR-0022): temporary.
     let folder = backup::folder_for(&db.path);
     let source = backup::resolve(&folder, &file_name)?;
     let mut connection = db
@@ -451,6 +452,7 @@ pub async fn back_up(
     db: State<'_, Database>,
     today: String,
 ) -> Result<Option<String>> {
+    crate::dev::refuse_in_scratch()?; // DEV-TOOLS (ADR-0022): temporary.
     let picked = app
         .dialog()
         .file()

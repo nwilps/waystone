@@ -9,6 +9,8 @@
 pub mod backup;
 pub mod commands;
 pub mod database;
+// DEV-TOOLS (ADR-0022): temporary; remove with src/dev.rs.
+pub mod dev;
 pub mod reports;
 pub mod store;
 pub mod styles;
@@ -97,6 +99,13 @@ pub fn run() {
             commands::write_report_again,
             commands::back_up,
             commands::open_data_folder,
+            // DEV-TOOLS (ADR-0022): temporary; remove with src/dev.rs.
+            dev::dev_status,
+            dev::dev_reset_current_meeting,
+            dev::dev_wipe_everything,
+            dev::dev_begin_scratch,
+            dev::dev_end_scratch,
+            dev::dev_save_flow_map,
         ])
         .run(tauri::generate_context!())
         .expect("Waystone could not start");
