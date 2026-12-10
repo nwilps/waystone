@@ -295,6 +295,114 @@ pub fn finish_meeting(connection: &Connection, meeting_id: &str) -> Result<Meeti
         .map_err(sql)
 }
 
+/// A meeting just finished, and what came of writing its report out.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FinishedMeeting {
+    pub meeting: Meeting,
+    pub report: crate::reports::ReportWrite,
+}
+
+/// Marks a meeting finished and keeps its report, together or not at all
+/// (ADR-0002): a meeting can't end without Waystone's copy of its report.
+pub fn finish_with_report(
+    connection: &mut Connection,
+    meeting_id: &str,
+    file_name: &str,
+    markdown: &str,
+) -> Result<(Meeting, ReportCopy)> {
+    crate::reports::check_file_name(file_name)?;
+    if markdown.trim().is_empty() {
+        return Err("The report came out empty, so the meeting stays open.".into());
+    }
+    let transaction = connection.transaction().map_err(sql)?;
+    let meeting = finish_meeting(&transaction, meeting_id)?;
+    let kept = keep_report(&transaction, meeting_id, file_name, markdown)?;
+    transaction.commit().map_err(sql)?;
+    Ok((meeting, kept))
+}
+
+// ---------------------------------------------------------------- skipped meetings
+
+/// A meeting the user chose not to hold, and why (ADR-0019).
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingSkip {
+    pub kind: String,
+    pub period_start: String,
+    pub period_end: String,
+    pub reason: String,
+    pub skipped_at: String,
+}
+
+pub fn meeting_skips(connection: &Connection) -> Result<Vec<MeetingSkip>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT kind, period_start, period_end, reason, skipped_at FROM meeting_skips
+             ORDER BY skipped_at, id",
+        )
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(MeetingSkip {
+                kind: row.get(0)?,
+                period_start: row.get(1)?,
+                period_end: row.get(2)?,
+                reason: row.get(3)?,
+                skipped_at: row.get(4)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+/// Skips a meeting that hasn't been held, with a reason. A meeting already
+/// started can't be skipped: it is finished instead.
+pub fn skip_meeting(
+    connection: &Connection,
+    kind: &str,
+    period_start: &str,
+    period_end: &str,
+    why: &str,
+) -> Result<MeetingSkip> {
+    if kind != "quarterly" && kind != "yearly" {
+        return Err("A meeting is quarterly or yearly.".into());
+    }
+    check_day(period_start)?;
+    check_day(period_end)?;
+    let why = reason(&Some(why.to_string())).ok_or("Say why you're skipping it.")?;
+    if meetings(connection)?
+        .iter()
+        .any(|m| m.kind == kind && m.period_start == period_start)
+    {
+        return Err("That meeting has been started, so it can't be skipped.".into());
+    }
+    if let Some(skipped) = meeting_skips(connection)?
+        .into_iter()
+        .find(|s| s.kind == kind && s.period_start == period_start)
+    {
+        return Ok(skipped);
+    }
+    connection
+        .execute(
+            "INSERT INTO meeting_skips (kind, period_start, period_end, reason, skipped_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                kind,
+                period_start,
+                period_end,
+                why,
+                now(connection)?,
+                device(connection)?
+            ],
+        )
+        .map_err(sql)?;
+    meeting_skips(connection)?
+        .into_iter()
+        .find(|s| s.kind == kind && s.period_start == period_start)
+        .ok_or_else(|| "The skip couldn't be saved.".into())
+}
+
 // ---------------------------------------------------------------- answers and memories
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
@@ -1471,6 +1579,12 @@ pub fn begin_meeting(
     if all.iter().any(|m| m.finished_at.is_none()) {
         return Err("Another meeting is still open. Finish it first.".into());
     }
+    if meeting_skips(connection)?
+        .iter()
+        .any(|s| s.kind == kind && s.period_start == period_start)
+    {
+        return Err("That meeting was skipped.".into());
+    }
     let id: String = connection
         .query_row(
             "INSERT INTO meetings (kind, period_start, period_end, started_at, device_id)
@@ -2213,5 +2327,70 @@ mod tests {
             set_report_folder(&connection, None).unwrap().report_folder,
             None
         );
+    }
+
+    #[test]
+    fn finishes_a_meeting_and_keeps_its_report_together_or_not_at_all() {
+        let mut connection = fresh();
+        let m = begin_onboarding(&connection, "2026-01-01", "2026-12-31")
+            .unwrap()
+            .meeting
+            .unwrap();
+        // A report that can't be kept leaves the meeting open, so it can be tried again.
+        assert!(finish_with_report(&mut connection, &m.id, "../stone.md", "# One").is_err());
+        assert!(finish_with_report(&mut connection, &m.id, "stone.md", "  ").is_err());
+        assert!(meeting(&connection, &m.id)
+            .unwrap()
+            .meeting
+            .finished_at
+            .is_none());
+        assert!(report_copy(&connection, &m.id).unwrap().is_none());
+        let (finished, kept) =
+            finish_with_report(&mut connection, &m.id, "stone.md", "# One").unwrap();
+        assert!(finished.finished_at.is_some());
+        assert_eq!(kept.markdown, "# One");
+        // Writing to a folder that can't take it still leaves Waystone's copy.
+        let blocked = std::env::temp_dir().join(format!("waystone-blocked-{}", std::process::id()));
+        std::fs::write(&blocked, "a file, not a folder").unwrap();
+        let write = crate::reports::write_out(
+            Some(&blocked.to_string_lossy()),
+            &kept.file_name,
+            &kept.markdown,
+        );
+        assert!(write.path.is_none() && write.problem.is_some());
+        assert!(report_copy(&connection, &m.id).unwrap().is_some());
+        std::fs::remove_file(blocked).unwrap();
+        // Once over, it stays over.
+        assert!(finish_with_report(&mut connection, &m.id, "stone.md", "# Two").is_err());
+    }
+
+    #[test]
+    fn skips_a_meeting_once_with_a_reason() {
+        let connection = fresh();
+        assert!(skip_meeting(&connection, "quarterly", "2026-09-28", "2027-01-03", " ").is_err());
+        let skipped = skip_meeting(
+            &connection,
+            "quarterly",
+            "2026-09-28",
+            "2027-01-03",
+            "Away all winter",
+        )
+        .unwrap();
+        assert_eq!(skipped.reason, "Away all winter");
+        let again = skip_meeting(
+            &connection,
+            "quarterly",
+            "2026-09-28",
+            "2027-01-03",
+            "Other",
+        )
+        .unwrap();
+        assert_eq!(again.reason, "Away all winter");
+        assert_eq!(meeting_skips(&connection).unwrap().len(), 1);
+        assert!(begin_meeting(&connection, "quarterly", "2026-09-28", "2027-01-03").is_err());
+        assert!(connection.execute("DELETE FROM meeting_skips", []).is_err());
+        // A meeting already started is finished, not skipped.
+        begin_meeting(&connection, "quarterly", "2027-01-04", "2027-04-04").unwrap();
+        assert!(skip_meeting(&connection, "quarterly", "2027-01-04", "2027-04-04", "No").is_err());
     }
 }

@@ -80,7 +80,7 @@ describe("migrations", () => {
         "this_device", "settings", "meetings", "categories", "category_versions", "goals", "goal_versions",
         "check_ins", "signals", "signal_versions", "signal_ratings", "tasks", "task_versions", "focus_choices",
         "felt_scores", "reports", "profile_entries", "meeting_steps", "meeting_answers", "memories",
-        "trajectory_items", "trajectory_versions", "drafts",
+        "trajectory_items", "trajectory_versions", "drafts", "question_draws", "meeting_skips",
       ]),
     );
   });

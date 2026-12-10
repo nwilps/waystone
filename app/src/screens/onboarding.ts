@@ -37,7 +37,7 @@ import { button, fill, h, note } from "../ui/dom.ts";
 import { feltScore, segmented } from "../ui/inputs.ts";
 import { cairn } from "../ui/cairn.ts";
 import { goalForm } from "./goal-form.ts";
-import { writeMeetingReport } from "./report-writer.ts";
+import { finishWithReport } from "./report-writer.ts";
 import { MARK_WORDS, currentText, memoriesStep, steppingStonesStep, trajectoryStep, writingStep, type Mark } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
@@ -467,10 +467,10 @@ async function revealPage(context: Context): Promise<Page> {
     ],
     nextText: "Set the first stone",
     finish: async () => {
-      const finished = await client.finishMeeting(meeting.id);
-      // The onboarding lays the first stone, and writes it out (ADR-0002).
-      const written = await writeMeetingReport(client, finished);
-      stoneLaid(context.screen(), client, finished.id, written, "Your first stone is laid.", context.onDone);
+      // The onboarding lays the first stone, and writes it out (ADR-0002):
+      // the report is built first, and kept as the meeting finishes.
+      const finished = await finishWithReport(client, meeting);
+      stoneLaid(context.screen(), client, finished.meeting.id, finished.report, "Your first stone is laid.", context.onDone);
     },
   };
 }

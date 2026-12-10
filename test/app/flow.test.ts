@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
  * Invented example data only.
  */
 
-const db: Record<string, any> = { profile: { name: null, birthday: null }, meeting: null, meetings: [], steps: [], answers: [], memories: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false } };
+const db: Record<string, any> = { profile: { name: null, birthday: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false } };
 let n = 0;
 const now = () => new Date(Date.now() + n++).toISOString();
 const id = () => `id${n++}`;
@@ -29,6 +29,18 @@ const handlers: Record<string, (a: any) => any> = {
   begin_onboarding: (a) => { if (!db.meeting) db.meetings.push(db.meeting = { id: "m", kind: "yearly", periodStart: a.periodStart, periodEnd: a.periodEnd, startedAt: "2026-12-30T09:00:00.000Z", finishedAt: null }); return handlers.get_onboarding!(a); },
   reach_step: (a) => { const r = { step: a.step, reachedAt: now() }; db.steps.push({ ...r, meetingId: a.meetingId }); return r; },
   finish_meeting: (a) => { const m = db.meetings.find((x: any) => x.id === a.meetingId); m.finishedAt = now(); return m; },
+  // Finishing and keeping the report happen together, or not at all.
+  finish_meeting_with_report: (a) => {
+    if (db.failNextFinish) { const why = db.failNextFinish; db.failNextFinish = null; throw new Error(why); }
+    const m = db.meetings.find((x: any) => x.id === a.meetingId);
+    if (m.finishedAt) throw new Error("That meeting is over.");
+    m.finishedAt = now();
+    db.reports.push({ meetingId: a.meetingId, fileName: a.fileName, markdown: a.markdown, writtenAt: now() });
+    return { meeting: m, report: { fileName: a.fileName, path: null, problem: db.folderProblem } };
+  },
+  list_meeting_skips: () => db.skips,
+  skip_meeting: (a) => { const s = { ...a, skippedAt: now() }; db.skips.push(s); return s; },
+  get_backup_problem: () => db.backupProblem,
   list_meetings: () => db.meetings,
   get_meeting: (a) => ({ meeting: db.meetings.find((x: any) => x.id === a.meetingId), steps: stepsOf(a.meetingId) }),
   begin_meeting: (a) => {
@@ -284,8 +296,15 @@ describe("the interface, end to end", () => {
     vi.setSystemTime(new Date(2027, 0, 5, 10));
     const { renderDashboard } = await import("../../app/src/screens/dashboard.ts");
     const { createClient } = await import("../../app/src/data/client.ts");
+    // The automatic backup failed as the app opened: it still opens, and says so quietly.
+    db.backupProblem = "The backups folder couldn't be made (disk full).";
     await renderDashboard($("#app"), createClient());
     await tick();
+    expect($(".backup-problem").textContent).toContain("Today's automatic backup couldn't be made. The backups folder couldn't be made (disk full).");
+    db.backupProblem = null;
+    await renderDashboard($("#app"), createClient());
+    await tick();
+    expect($(".backup-problem")).toBeNull();
     expect($(".countdown").textContent).toBe("Quarterly meeting in 78 days, on 24 March.");
     const entries = $$(".today-panel .entry");
     expect(entries.map((e) => e.querySelector(".entry-name span")?.textContent ?? e.textContent)).toEqual(["Deep work", "Words", "Book the dentist", "Energy"]);
@@ -454,9 +473,19 @@ describe("the interface, end to end", () => {
     expect(db.focus.at(-1)).toMatchObject({ quarter: "2027-Q2", reason: "The gym fell away", meetingId: meeting.id });
 
     expect(step()).toBe("close");
+    // If keeping the report fails, the meeting stays open and the button works again.
+    db.failNextFinish = "The disk is full.";
     await clickText("Lay the stone");
+    expect(meeting.finishedAt).toBeNull();
+    expect(db.reports.some((r: any) => r.meetingId === meeting.id)).toBe(false);
+    expect($(".step > .note").textContent).toContain("The disk is full.");
+    // The folder can't take the file: Waystone's copy is kept, and it says so quietly.
+    db.folderProblem = "The file couldn't be written (no space left).";
+    await clickText("Lay the stone");
+    db.folderProblem = null;
     expect(meeting.finishedAt).not.toBeNull();
     expect($("h1").textContent).toBe("A small stone is laid.");
+    expect($(".report-status").textContent).toBe("The file couldn't be written (no space left). Waystone keeps its own copy, so nothing is lost.");
     const report = db.reports.find((r: any) => r.meetingId === meeting.id);
     expect(report.fileName).toBe("2027-03-24 Waystone, a small stone (Q1 2027).md");
     expect(report.markdown).toContain("# A small stone: Q1 2027");
@@ -486,6 +515,20 @@ describe("the interface, end to end", () => {
     vi.setSystemTime(new Date(2027, 11, 30, 10));
     await renderDashboard($("#app"), createClient());
     await tick();
+    // The quarterlies since March were never held: none has vanished
+    // (ADR-0019). Each waits, oldest first, until held or skipped with why.
+    for (const quarter of ["Q2 2027", "Q3 2027", "Q4 2027"]) {
+      expect($(".countdown").textContent).toMatch(new RegExp(`^Your ${quarter} meeting is waiting\\.`));
+      expect($$("button").some((b) => b.textContent === "Hold it now")).toBe(true);
+      await clickText("Skip it");
+      await submit($(".skip-form") as HTMLFormElement);
+      expect($(".skip .note").textContent).toMatch(/why/);
+      type($("input[aria-label='Why skip it']") as HTMLInputElement, "Travelling for work");
+      await submit($(".skip-form") as HTMLFormElement);
+    }
+    expect(db.skips.map((x: any) => [x.periodStart, x.reason])).toEqual([
+      ["2027-03-29", "Travelling for work"], ["2027-06-28", "Travelling for work"], ["2027-10-04", "Travelling for work"],
+    ]);
     expect($(".countdown").textContent).toBe("Your 2027 meeting is ready.");
     await clickText("Start the meeting");
     const meeting = db.meetings.at(-1);

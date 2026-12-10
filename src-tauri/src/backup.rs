@@ -32,7 +32,8 @@ pub fn folder_for(database: &Path) -> PathBuf {
 
 fn copy_to(connection: &Connection, path: &Path) -> Result<(), String> {
     if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(folder)
+            .map_err(|e| format!("The backups folder couldn't be made ({e})."))?;
     }
     connection
         .execute("VACUUM INTO ?1", [path.to_string_lossy()])
@@ -230,7 +231,9 @@ mod tests {
     #[test]
     fn makes_one_daily_copy_and_keeps_fourteen() {
         let folder = scratch("daily");
-        let connection = database::open(&folder.join(database::FILE_NAME)).unwrap();
+        let connection = database::open(&folder.join(database::FILE_NAME))
+            .unwrap()
+            .connection;
         let backups = folder_for(&folder.join(database::FILE_NAME));
         // `open` already made today's copy.
         assert_eq!(list(&backups).unwrap().len(), 1);
@@ -249,7 +252,9 @@ mod tests {
     #[test]
     fn copies_are_whole_databases_and_only_listed_ones_restore() {
         let folder = scratch("copy");
-        let connection = database::open(&folder.join(database::FILE_NAME)).unwrap();
+        let connection = database::open(&folder.join(database::FILE_NAME))
+            .unwrap()
+            .connection;
         let backups = folder_for(&folder.join(database::FILE_NAME));
         let path = before_update(&connection, &backups, 3).unwrap();
         let copy = Connection::open(&path).unwrap();
@@ -277,7 +282,9 @@ mod tests {
     #[test]
     fn zips_the_database_and_the_reports() {
         let folder = scratch("zip");
-        let connection = database::open(&folder.join(database::FILE_NAME)).unwrap();
+        let connection = database::open(&folder.join(database::FILE_NAME))
+            .unwrap()
+            .connection;
         let dest = folder.join("Waystone backup.zip");
         let reports = vec![(
             "2027-03-24 stone.md".to_string(),

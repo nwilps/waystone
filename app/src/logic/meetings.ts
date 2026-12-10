@@ -5,7 +5,7 @@
  * data access.
  */
 import { addDays, daysBetween, quarterSpan, yearSpan, type Day, type Span } from "../../../src/scoring/days.ts";
-import type { Meeting, StepReached } from "../data/types.ts";
+import type { Meeting, MeetingSkip, StepReached } from "../data/types.ts";
 import { MEETING_DATES, describeCountdown } from "./countdown.ts";
 
 export type MeetingKind = Meeting["kind"];
@@ -111,6 +111,8 @@ export function meetingSlots(first: number, last: number): MeetingSlot[] {
 export type MeetingStatus =
   /** A meeting was started and not finished. */
   | { readonly state: "resume"; readonly meeting: Meeting }
+  /** A meeting whose days passed without it: offered until held or skipped (ADR-0019). */
+  | { readonly state: "missed"; readonly slot: MeetingSlot }
   /** A meeting can be held today. */
   | { readonly state: "due"; readonly slot: MeetingSlot }
   /** None is due; the next one, which may be started early when allowed. */
@@ -118,19 +120,33 @@ export type MeetingStatus =
 
 const held = (slot: MeetingSlot, meetings: readonly Meeting[]) =>
   meetings.some((m) => m.kind === slot.kind && m.periodStart === slot.periodStart);
+const skipped = (slot: MeetingSlot, skips: readonly Pick<MeetingSkip, "kind" | "periodStart">[]) =>
+  skips.some((s) => s.kind === slot.kind && s.periodStart === slot.periodStart);
 
 /**
  * What the dashboard offers today. The onboarding is the first meeting:
  * nothing that opened before it finished is offered afterwards, and it counts
  * as its own year's yearly meeting.
+ *
+ * A meeting is never silently lost (ADR-0019): one whose days passed without
+ * it is offered, oldest first and ahead of the one due now, until it is held
+ * or skipped with a reason.
  */
-export function meetingStatus(today: Day, meetings: readonly Meeting[], earlyAllowed: boolean): MeetingStatus {
+export function meetingStatus(
+  today: Day,
+  meetings: readonly Meeting[],
+  earlyAllowed: boolean,
+  skips: readonly Pick<MeetingSkip, "kind" | "periodStart">[] = [],
+): MeetingStatus {
   const open = meetings.find((m) => m.finishedAt === null);
   if (open) return { state: "resume", meeting: open };
   const onboarded = meetings.map((m) => m.finishedAt).filter((f): f is string => f !== null).sort()[0];
   const from = onboarded ? onboarded.slice(0, 10) : today;
   const year = Number(today.slice(0, 4));
-  const slots = meetingSlots(year - 1, year + 1).filter((s) => s.opensOn >= from && !held(s, meetings));
+  const first = Math.min(year - 1, Number(from.slice(0, 4)));
+  const slots = meetingSlots(first, year + 1).filter((s) => s.opensOn >= from && !held(s, meetings) && !skipped(s, skips));
+  const missed = slots.find((s) => s.closesOn < today);
+  if (missed) return { state: "missed", slot: missed };
   const due = slots.find((s) => s.opensOn <= today && today <= s.closesOn);
   if (due) return { state: "due", slot: due };
   const next = slots.find((s) => s.opensOn > today)!;
@@ -225,6 +241,7 @@ export function meetingWords(status: MeetingStatus, today: Day): string {
   if (status.state === "resume") return "Your meeting is waiting where you left it.";
   const { slot } = status;
   if (status.state === "due") return `Your ${slot.label} meeting is ready.`;
+  if (status.state === "missed") return `Your ${slot.label} meeting is waiting. Its days have passed, but it can still be held.`;
   const end = slot.kind === "yearly" ? addDays(slot.date, 1) : slot.date;
   return describeCountdown({ kind: slot.kind, start: slot.date, end, daysUntil: daysUntil(today, slot) });
 }

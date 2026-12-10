@@ -57,6 +57,25 @@ pub fn finish_meeting(db: State<Database>, meeting_id: String) -> Result<store::
     with(&db, |c| store::finish_meeting(c, &meeting_id))
 }
 
+/// Finishes a meeting and keeps its report in one step (ADR-0002), then
+/// writes the file. The page builds the report before the meeting is marked
+/// finished, so a meeting never ends without its report. If the file can't
+/// be written, Waystone's copy is kept and the problem comes back with it.
+#[tauri::command]
+pub fn finish_meeting_with_report(
+    db: State<Database>,
+    meeting_id: String,
+    file_name: String,
+    markdown: String,
+) -> Result<store::FinishedMeeting> {
+    with(&db, |c| {
+        let (meeting, kept) = store::finish_with_report(c, &meeting_id, &file_name, &markdown)?;
+        let folder = store::settings(c)?.report_folder;
+        let report = reports::write_out(folder.as_deref(), &kept.file_name, &kept.markdown);
+        Ok(store::FinishedMeeting { meeting, report })
+    })
+}
+
 #[tauri::command]
 pub fn list_answers(db: State<Database>, meeting_id: String) -> Result<Vec<store::Answer>> {
     with(&db, |c| store::answers(c, &meeting_id))
@@ -244,6 +263,15 @@ pub fn list_backups(db: State<Database>) -> Result<Vec<backup::Backup>> {
     backup::list(&backup::folder_for(&db.path))
 }
 
+/// Why the automatic backup failed when Waystone last opened, if it did.
+#[tauri::command]
+pub fn get_backup_problem(db: State<Database>) -> Result<Option<String>> {
+    db.backup_problem
+        .lock()
+        .map(|p| p.clone())
+        .map_err(|_| "The database is unavailable.".to_string())
+}
+
 /// Replaces the database with a backup, after copying the current one aside.
 /// The page reloads afterwards, as everything it holds may have changed.
 #[tauri::command]
@@ -266,7 +294,11 @@ pub fn restore_backup(db: State<Database>, file_name: String) -> Result<()> {
     let copied = std::fs::copy(&source, &db.path)
         .map_err(|e| format!("The backup couldn't be restored ({e})."));
     // Reopen whatever is there now, so the app keeps working even if the copy failed.
-    *connection = database::open(&db.path).map_err(|e| e.to_string())?;
+    let opened = database::open(&db.path).map_err(|e| e.to_string())?;
+    *connection = opened.connection;
+    if let Ok(mut problem) = db.backup_problem.lock() {
+        *problem = opened.backup_problem;
+    }
     copied.map(|_| ())
 }
 
@@ -289,6 +321,24 @@ pub fn begin_meeting(
 ) -> Result<store::MeetingState> {
     with(&db, |c| {
         store::begin_meeting(c, &kind, &period_start, &period_end)
+    })
+}
+
+#[tauri::command]
+pub fn list_meeting_skips(db: State<Database>) -> Result<Vec<store::MeetingSkip>> {
+    with(&db, |c| store::meeting_skips(c))
+}
+
+#[tauri::command]
+pub fn skip_meeting(
+    db: State<Database>,
+    kind: String,
+    period_start: String,
+    period_end: String,
+    reason: String,
+) -> Result<store::MeetingSkip> {
+    with(&db, |c| {
+        store::skip_meeting(c, &kind, &period_start, &period_end, &reason)
     })
 }
 

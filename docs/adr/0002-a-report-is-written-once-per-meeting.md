@@ -16,3 +16,14 @@ in the next report.
 
 **Rejected.** Live reports regenerated whenever data changes: always current, but they lose the
 snapshot and would overwrite the user's own notes.
+
+## In the code
+
+- The report is built before its meeting is marked finished. Marking it finished and keeping
+  Waystone's copy happen in one transaction (`store::finish_with_report`), so a meeting can't end
+  without its report: if building or keeping it fails, the meeting stays open and the button works
+  again. Only then is the file written; if that fails, the copy is kept, the stone-laid screen says
+  why quietly, and the Past view can write it again.
+- The report's tracked scores are the reveal's: both score the data as it stood when the reveal
+  was first shown (ADR-0010), so a task carried forward or dropped later in the meeting counts the
+  same way in both.

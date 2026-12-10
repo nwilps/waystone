@@ -21,6 +21,8 @@ use tauri::Manager;
 pub struct Database {
     pub connection: Mutex<rusqlite::Connection>,
     pub path: PathBuf,
+    /// Why the last automatic backup failed, if it did (ADR-0014).
+    pub backup_problem: Mutex<Option<String>>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -32,10 +34,12 @@ pub fn run() {
             // profile would copy the database between machines behind the
             // app's back, which ADR-0003 rules out.
             let path = app.path().app_local_data_dir()?.join(database::FILE_NAME);
-            let connection = database::open(&path)?;
+            // A failed backup is reported, never fatal: see `database::open`.
+            let opened = database::open(&path)?;
             app.manage(Database {
-                connection: Mutex::new(connection),
+                connection: Mutex::new(opened.connection),
                 path,
+                backup_problem: Mutex::new(opened.backup_problem),
             });
             Ok(())
         })
@@ -46,6 +50,7 @@ pub fn run() {
             commands::begin_onboarding,
             commands::reach_step,
             commands::finish_meeting,
+            commands::finish_meeting_with_report,
             commands::list_answers,
             commands::save_answer,
             commands::list_memories,
@@ -73,10 +78,13 @@ pub fn run() {
             commands::list_signal_ratings,
             commands::rate_signal,
             commands::list_backups,
+            commands::get_backup_problem,
             commands::restore_backup,
             commands::list_meetings,
             commands::get_meeting,
             commands::begin_meeting,
+            commands::list_meeting_skips,
+            commands::skip_meeting,
             commands::list_question_draws,
             commands::save_question_draw,
             commands::get_settings,

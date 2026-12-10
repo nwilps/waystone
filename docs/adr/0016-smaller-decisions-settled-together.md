@@ -2,6 +2,8 @@
 
 *Decided 2026-12-08 with Noah. Corrects ADR-0008's second worked example.*
 
+*Added to by ADR-0019: a meeting whose window passes waits until it is held or skipped.*
+
 **Totals and backfill.** Totals are always computed from the log, never stored. Any past day can be
 filled in: the entry is dated for that day and also records when it was written. Reviewing
 performance through the calendar's day-by-day dialogs is deliberately clunky, which protects the

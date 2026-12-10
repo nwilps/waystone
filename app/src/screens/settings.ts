@@ -9,6 +9,7 @@
 import { Archive, FolderOpen, RotateCcw } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
+import { backupWords } from "../logic/notices.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
 import { planEditor } from "./plan-editor.ts";
@@ -78,7 +79,7 @@ async function drawReports(client: Client, section: HTMLElement): Promise<void> 
 }
 
 async function drawBackups(client: Client, section: HTMLElement, today: Day): Promise<void> {
-  const list = await client.listBackups();
+  const [list, failed] = await Promise.all([client.listBackups(), client.getBackupProblem()]);
   const problem = note();
   const backUp = button("Back up everything", async () => {
     try {
@@ -122,6 +123,7 @@ async function drawBackups(client: Client, section: HTMLElement, today: Day): Pr
   fill(
     section,
     h("h3", {}, "Backups"),
+    failed ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(failed)) : null,
     h("div", { class: "actions" }, backUp, open),
     list.length === 0 ? h("p", { class: "quiet" }, "No copies yet. One is made each day you open Waystone.") : h("ul", { class: "plan-list" }, list.map((b) => row(b.fileName, b.kind, b.madeAt))),
     confirm,

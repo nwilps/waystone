@@ -50,7 +50,7 @@ import { cairn } from "../ui/cairn.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { feltScore, segmented } from "../ui/inputs.ts";
 import { planEditor } from "./plan-editor.ts";
-import { trackedAt, writeMeetingReport } from "./report-writer.ts";
+import { finishWithReport, trackedAt } from "./report-writer.ts";
 import { memoriesStep, steppingStonesStep, trajectoryStep, writingStep } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
@@ -311,7 +311,7 @@ function beatRow(beat: Beat): HTMLElement {
 async function revealPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
   const [categories, goals, tasks, felt] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks(), client.listFeltScores(meeting.id)]);
-  const tracked = await trackedAt(client, meeting, context.today, { categories, goals, tasks });
+  const tracked = await trackedAt(client, meeting, context.reached, { categories, goals, tasks });
   const beats = revealBeats(tracked, {
     overall: lockedFor(felt, "overall", null)?.score ?? null,
     area: (id) => lockedFor(felt, "category", id)?.score ?? null,
@@ -434,9 +434,8 @@ function closePage(context: Context): Page {
     body: [cairn(yearly ? 3 : 1)],
     nextText: yearly ? "Lay this year's stone" : "Lay the stone",
     finish: async () => {
-      const finished = await client.finishMeeting(meeting.id);
-      const written = await writeMeetingReport(client, finished);
-      stoneLaid(context.screen, client, finished.id, written, yearly ? "This year's stone is laid." : "A small stone is laid.", context.onDone, yearly);
+      const finished = await finishWithReport(client, meeting);
+      stoneLaid(context.screen, client, finished.meeting.id, finished.report, yearly ? "This year's stone is laid." : "A small stone is laid.", context.onDone, yearly);
     },
   };
 }

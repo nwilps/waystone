@@ -41,18 +41,38 @@ describe("meeting availability", () => {
     expect(meetingStatus("2027-03-20", [onboarding], false)).toMatchObject({ state: "upcoming", slot: { label: "Q1 2027" }, earlyAllowed: false });
     expect(meetingStatus("2027-03-21", [onboarding], false)).toMatchObject({ state: "due", slot: { label: "Q1 2027" } });
     expect(meetingStatus("2027-04-23", [onboarding], false)).toMatchObject({ state: "due", slot: { label: "Q1 2027" } });
-    expect(meetingStatus("2027-04-24", [onboarding], true)).toMatchObject({ state: "upcoming", slot: { label: "Q2 2027" }, earlyAllowed: true });
     const q1 = meetingSlots(2027, 2027)[0]!;
+    expect(meetingStatus("2027-04-24", [onboarding, held(q1)], true)).toMatchObject({ state: "upcoming", slot: { label: "Q2 2027" }, earlyAllowed: true });
     expect(meetingStatus("2027-03-25", [onboarding, held(q1)], false)).toMatchObject({ state: "upcoming", slot: { label: "Q2 2027" } });
     expect(meetingStatus("2027-03-25", [onboarding, held(q1, null)], false)).toMatchObject({ state: "resume", meeting: { id: "m-2027-01-04" } });
   });
 
   it("treats the onboarding as its year's yearly meeting and offers nothing from before it", () => {
     expect(meetingStatus("2026-12-31", [onboarding], false)).toMatchObject({ state: "upcoming", slot: { label: "Q1 2027" } });
-    expect(meetingStatus("2027-12-30", [onboarding], false)).toMatchObject({ state: "due", slot: { label: "2027", kind: "yearly" } });
+    const quarters = meetingSlots(2027, 2027).slice(0, 4).map((q) => held(q));
+    expect(meetingStatus("2027-12-30", [onboarding, ...quarters], false)).toMatchObject({ state: "due", slot: { label: "2027", kind: "yearly" } });
     // Onboarded in February: last year's yearly meeting is not offered afterwards.
     const february = { ...onboarding, periodStart: "2026-02-10", startedAt: "2027-02-10T09:00:00.000Z", finishedAt: "2027-02-11T09:00:00.000Z" };
     expect(meetingStatus("2027-02-12", [february], false)).toMatchObject({ state: "upcoming", slot: { label: "Q1 2027" } });
+  });
+
+  it("keeps offering a meeting whose days passed until it is held or skipped (ADR-0019)", () => {
+    const [q1, q2, , q4] = meetingSlots(2027, 2027);
+    // The day after Q1's window closes, it is still there, waiting.
+    expect(meetingStatus("2027-04-24", [onboarding], false)).toMatchObject({ state: "missed", slot: { label: "Q1 2027" } });
+    expect(meetingWords(meetingStatus("2027-04-24", [onboarding], false), "2027-04-24")).toMatch(/^Your Q1 2027 meeting is waiting\./);
+    // Months later, and ahead of the meeting due now.
+    expect(meetingStatus("2027-06-23", [onboarding], false)).toMatchObject({ state: "missed", slot: { label: "Q1 2027" } });
+    // Skipped with a reason, the next one missed comes up; held, it goes too.
+    const skip = { kind: "quarterly" as const, periodStart: q1!.periodStart };
+    expect(meetingStatus("2027-08-01", [onboarding], false, [skip])).toMatchObject({ state: "missed", slot: { label: "Q2 2027" } });
+    expect(meetingStatus("2027-08-01", [onboarding, held(q2!)], false, [skip])).toMatchObject({ state: "upcoming", slot: { label: "Q3 2027" } });
+    // Q4 closes when the yearly meeting opens: missed, it is offered first.
+    const q123 = meetingSlots(2027, 2027).slice(0, 3).map((q) => held(q));
+    expect(meetingStatus("2027-12-28", [onboarding, ...q123], false)).toMatchObject({ state: "missed", slot: { label: "Q4 2027" } });
+    expect(meetingStatus("2027-12-28", [onboarding, ...q123, held(q4!)], false)).toMatchObject({ state: "due", slot: { label: "2027" } });
+    // More than a year away: still there.
+    expect(meetingStatus("2029-01-15", [onboarding], false)).toMatchObject({ state: "missed", slot: { label: "Q1 2027" } });
   });
 
   it("finds a started meeting's slot, and scores only up to the meeting day", () => {
@@ -68,8 +88,9 @@ describe("meeting availability", () => {
 describe("the dashboard's meeting line", () => {
   it("counts down to the next meeting, or says one is ready or waiting", () => {
     expect(meetingWords(meetingStatus("2026-12-31", [onboarding], false), "2026-12-31")).toBe("Quarterly meeting in 83 days, on 24 March.");
-    expect(meetingWords(meetingStatus("2027-12-29", [onboarding], false), "2027-12-29")).toBe("Your 2027 meeting is ready.");
-    expect(meetingWords(meetingStatus("2027-12-26", [onboarding, held(meetingSlots(2027, 2027)[3]!)], false), "2027-12-26")).toBe("Yearly meeting in 4 days, on 30–31 December.");
+    const quarters = meetingSlots(2027, 2027).slice(0, 4).map((q) => held(q));
+    expect(meetingWords(meetingStatus("2027-12-29", [onboarding, ...quarters], false), "2027-12-29")).toBe("Your 2027 meeting is ready.");
+    expect(meetingWords(meetingStatus("2027-12-26", [onboarding, ...quarters], false), "2027-12-26")).toBe("Yearly meeting in 4 days, on 30–31 December.");
     expect(meetingWords(meetingStatus("2027-03-25", [onboarding, held(meetingSlots(2027, 2027)[0]!, null)], false), "2027-03-25")).toBe("Your meeting is waiting where you left it.");
   });
 });

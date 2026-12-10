@@ -12,6 +12,7 @@ import type { Meeting, ReportCopy } from "../data/types.ts";
 import { slotOf } from "../logic/meetings.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, fill, h, longDay, note } from "../ui/dom.ts";
+import { writeMissingReport } from "./report-writer.ts";
 import { reportWords } from "./stone-laid.ts";
 
 /** "The first meeting", "Q1 2027 meeting", "2027 yearly meeting". */
@@ -37,15 +38,15 @@ export async function pastDialog(client: Client): Promise<void> {
         stoneName(meeting, meeting.id === first),
         h("span", { class: "entry-detail" }, ` ${longDay(meeting.finishedAt!.slice(0, 10))}${report ? `, ${report.fileName}` : ""}`),
       ),
-      report
-        ? button("Write it again", async () => {
-            try {
-              status.say(reportWords(await client.writeReportAgain(meeting.id)));
-            } catch (error) {
-              status.say(String(error));
-            }
-          }, { icon: FileText, className: "button quiet" })
-        : null,
+      // A meeting finished before reports were kept with it may have none:
+      // its answers are all there, so it can still be written.
+      button(report ? "Write it again" : "Write its report", async () => {
+        try {
+          status.say(reportWords(report ? await client.writeReportAgain(meeting.id) : await writeMissingReport(client, meeting)));
+        } catch (error) {
+          status.say(String(error));
+        }
+      }, { icon: FileText, className: "button quiet" }),
       status.element,
     );
   };

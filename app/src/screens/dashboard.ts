@@ -9,10 +9,11 @@
  * holds the button that starts the first meeting, or carries on with it at
  * the step it was left on.
  */
-import { ArrowRight, CalendarDays, History, ListTodo, Settings } from "lucide";
+import { ArrowRight, CalendarDays, History, ListTodo, Settings, SkipForward } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Meeting, Onboarding } from "../data/types.ts";
-import { meetingStatus, meetingWords, type MeetingStatus } from "../logic/meetings.ts";
+import { meetingStatus, meetingWords, type MeetingSlot, type MeetingStatus } from "../logic/meetings.ts";
+import { backupWords } from "../logic/notices.ts";
 import { localDay } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, h, icon, longDay, note } from "../ui/dom.ts";
@@ -38,13 +39,20 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     });
   }
   shownDay = today;
-  const [profile, meetings, settings, onboarding] = await Promise.all([client.getProfile(), client.listMeetings(), client.getSettings(), client.getOnboarding()]);
+  const [profile, meetings, settings, onboarding, skips, backupProblem] = await Promise.all([
+    client.getProfile(),
+    client.listMeetings(),
+    client.getSettings(),
+    client.getOnboarding(),
+    client.listMeetingSkips(),
+    client.getBackupProblem(),
+  ]);
   const onboarded = !!onboarding.meeting?.finishedAt;
   const problem = note();
   const back = () => void renderDashboard(root, client);
   let call: (Node | null)[];
   if (onboarded) {
-    const status = meetingStatus(today, meetings, settings.earlyMeetings);
+    const status = meetingStatus(today, meetings, settings.earlyMeetings, skips);
     const open = (meeting: Meeting) => renderMeeting(root, client, meeting, back).catch((e) => problem.say(String(e)));
     const start = async () => {
       if (status.state === "resume") return open(status.meeting);
@@ -54,7 +62,11 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         problem.say(String(error));
       }
     };
-    call = [h("p", { class: "countdown" }, meetingWords(status, today)), meetingButton(status, () => void start())];
+    call = [
+      h("p", { class: "countdown" }, meetingWords(status, today)),
+      meetingButton(status, () => void start()),
+      status.state === "missed" ? skipForm(client, status.slot, back) : null,
+    ];
   } else {
     call = [firstMeetingButton(onboarding, () => void renderOnboarding(root, client, back).catch((e) => problem.say(String(e))))];
   }
@@ -96,6 +108,8 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
       ),
       h("h1", { class: "welcome" }, onboarded ? `Welcome, ${profile.name ?? "friend"}!` : "Welcome!"),
       h("div", { class: "meeting-call" }, call, problem.element),
+      // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
+      backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
       h(
         "div",
         { class: "columns" },
@@ -112,8 +126,40 @@ function firstMeetingButton(onboarding: Onboarding, onClick: () => void): HTMLEl
   return button(started ? "Carry on with your first meeting" : "Start your first meeting", onClick, { icon: ArrowRight });
 }
 
+/**
+ * Skipping a meeting whose days have passed (ADR-0019): it needs a reason,
+ * which is kept. Folded away until asked for.
+ */
+function skipForm(client: Client, slot: MeetingSlot, onSkipped: () => void): HTMLElement {
+  const problem = note();
+  const why = h("input", { type: "text", class: "wide", "aria-label": "Why skip it", placeholder: "Why skip it? (it's kept with your history)" });
+  const form = h(
+    "form",
+    { class: "inline-form skip-form", hidden: true },
+    why,
+    button(`Skip the ${slot.label} meeting`, () => undefined, { icon: SkipForward, type: "submit", className: "button quiet" }),
+  );
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!why.value.trim()) return problem.say("Say why, so the record shows it.");
+    try {
+      await client.skipMeeting(slot.kind, slot.periodStart, slot.periodEnd, why.value);
+      onSkipped();
+    } catch (error) {
+      problem.say(String(error));
+    }
+  });
+  const open = button("Skip it", () => {
+    form.hidden = false;
+    open.remove();
+    why.focus();
+  }, { icon: SkipForward, className: "button quiet" });
+  return h("div", { class: "skip" }, open, form, problem.element);
+}
+
 function meetingButton(status: MeetingStatus, onClick: () => void): HTMLElement | null {
   if (status.state === "resume") return button("Carry on with the meeting", onClick, { icon: ArrowRight });
+  if (status.state === "missed") return button("Hold it now", onClick, { icon: ArrowRight });
   if (status.state === "due") return button("Start the meeting", onClick, { icon: ArrowRight });
   // Settings can let the next meeting start before its days, for trying it out.
   return status.earlyAllowed ? button(`Start the ${status.slot.label} meeting early`, onClick, { icon: ArrowRight, className: "button quiet" }) : null;

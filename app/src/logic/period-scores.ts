@@ -6,7 +6,7 @@
 import type { Span } from "../../../src/scoring/days.ts";
 import { weightingVersion } from "../../../src/scoring/history.ts";
 import { scoreQuarter } from "../../../src/scoring/rollup.ts";
-import type { Category, CheckIn, Goal, Task } from "../data/types.ts";
+import type { Category, CheckIn, Goal, StepReached, Task } from "../data/types.ts";
 import { currentTask } from "./check-in.ts";
 
 export interface ReviewedGoal {
@@ -102,3 +102,25 @@ export function untracked(categories: readonly Category[], goals: readonly Goal[
     areas: reviewedAreas(categories, goals, span).map((a) => ({ ...a, tracked: null, tasks: null, goals: a.goals.map((g) => ({ ...g, tracked: null, actual: null })) })),
   };
 }
+
+/**
+ * The moment a meeting's scores are taken: when its reveal was first shown
+ * (ADR-0010). The reveal, a return to it, and the report all score the data
+ * as it stood then, so a task carried forward or dropped later in the
+ * meeting counts in the report exactly as it did at the reveal. Null before
+ * the reveal.
+ */
+export function revealedAt(steps: readonly StepReached[]): string | null {
+  return steps.find((s) => s.step === "reveal")?.reachedAt ?? null;
+}
+
+/** Items as they stood at `at`: only the versions recorded by then, and only items that had one. */
+export function asOf<T extends { readonly versions: readonly { readonly recordedAt: string }[] }>(items: readonly T[], at: string): T[] {
+  return items.flatMap((item) => {
+    const versions = item.versions.filter((v) => v.recordedAt <= at);
+    return versions.length === 0 ? [] : [{ ...item, versions } as T];
+  });
+}
+
+/** Check-ins logged by `at`. */
+export const loggedBy = (checkIns: readonly CheckIn[], at: string) => checkIns.filter((c) => c.loggedAt <= at);

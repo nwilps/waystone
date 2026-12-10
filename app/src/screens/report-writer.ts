@@ -5,12 +5,12 @@
  */
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
-import type { Category, Goal, Meeting, ReportWrite, Task } from "../data/types.ts";
+import type { Category, Goal, Meeting, ReportWrite, StepReached, Task } from "../data/types.ts";
 import { ageOn } from "../logic/ages.ts";
 import { currentTask } from "../logic/check-in.ts";
 import { meetingMinutes, quarterLabel, scoredUpTo, slotOf } from "../logic/meetings.ts";
 import { onboardingYears } from "../logic/onboarding.ts";
-import { trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
+import { asOf, loggedBy, revealedAt, trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
 import { buildReport, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
 import { describeConfig } from "../logic/styles.ts";
 import { localDay } from "../logic/today.ts";
@@ -41,22 +41,26 @@ function frameOf(meeting: Meeting, all: readonly Meeting[]): Frame {
   };
 }
 
+type Plan = { readonly categories: readonly Category[]; readonly goals: readonly Goal[]; readonly tasks: readonly Task[] };
+
 /**
- * A later meeting's tracked scores, as of `day` (ADR-0010): its period up to
- * the meeting, with the focus the period had.
+ * A later meeting's tracked scores (ADR-0010): its period up to the meeting,
+ * with the focus the period had. They are taken once, at the moment the
+ * reveal was first shown, from the data as it stood then (`revealedAt`), so
+ * the reveal and the report always show the same numbers. Before the reveal,
+ * they are taken now.
  */
-export async function trackedAt(
-  client: Client,
-  meeting: Meeting,
-  day: Day,
-  data: { readonly categories: readonly Category[]; readonly goals: readonly Goal[]; readonly tasks: readonly Task[] },
-): Promise<TrackedScores> {
+export async function trackedAt(client: Client, meeting: Meeting, steps: readonly StepReached[], data: Plan): Promise<TrackedScores> {
   const slot = slotOf(meeting)!;
+  const at = revealedAt(steps);
+  const day = localDay(at ? new Date(at) : new Date());
+  const plan = at ? { categories: asOf(data.categories, at), goals: asOf(data.goals, at), tasks: asOf(data.tasks, at) } : data;
   const span = scoredUpTo(slot, day);
-  if (!span) return untracked(data.categories, data.goals, slot.scored);
-  const checkIns = await client.listCheckIns(span.start, span.end);
+  if (!span) return untracked(plan.categories, plan.goals, slot.scored);
+  const all = await client.listCheckIns(span.start, span.end);
+  const checkIns = at ? loggedBy(all, at) : all;
   const reviewFocus = slot.kind === "quarterly" ? await client.getFocus(slot.reviewQuarters[0]!) : null;
-  return trackedScores({ span, ...data, checkIns, quarters: slot.reviewQuarters, focusCategoryId: reviewFocus?.categoryId ?? null });
+  return trackedScores({ span, ...plan, checkIns, quarters: slot.reviewQuarters, focusCategoryId: reviewFocus?.categoryId ?? null });
 }
 
 export async function reportFor(client: Client, meeting: Meeting): Promise<{ fileName: string; markdown: string }> {
@@ -75,7 +79,9 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
   ]);
   const frame = frameOf(meeting, all);
   const date = localDay(new Date(meeting.finishedAt ?? Date.now()));
-  const until = meeting.finishedAt ?? new Date().toISOString();
+  // The report is built just before the meeting is marked finished: until
+  // then, everything recorded so far belongs to it.
+  const until = meeting.finishedAt ?? "9999-12-31T23:59:59.999Z";
   const focus = await client.getFocus(frame.planQuarter);
 
   // Scores: felt beside tracked, or felt only at the first meeting.
@@ -83,13 +89,14 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     felt.find((f) => f.scope === scope && (scope === "overall" || f.categoryId === id || f.goalId === id)) ?? null;
   let scores: ReportInput["scores"];
   if (frame.first) {
-    const rated = categories.filter((c) => felt.some((f) => f.categoryId === c.id));
+    // An area merged away or removed after its felt score isn't part of the plan.
+    const rated = categories.filter((c) => felt.some((f) => f.categoryId === c.id) && !latest(c)?.retired);
     scores = {
       overall: { felt: feltOf("overall", null)?.score ?? null, tracked: null },
       areas: rated.map((c) => ({ name: latest(c)!.name, felt: feltOf("category", c.id)?.score ?? null, tracked: null, note: feltOf("category", c.id)?.note ?? null, goals: [] })),
     };
   } else {
-    const tracked = await trackedAt(client, meeting, date, { categories, goals, tasks });
+    const tracked = await trackedAt(client, meeting, state.steps, { categories, goals, tasks });
     scores = {
       overall: { felt: feltOf("overall", null)?.score ?? null, tracked: tracked.overall },
       areas: tracked.areas.map((a) => ({
@@ -166,8 +173,20 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
   return { fileName: reportFileName(input), markdown: buildReport(input) };
 }
 
-/** Builds a finished meeting's report, keeps Waystone's copy and writes the file. */
-export async function writeMeetingReport(client: Client, meeting: Meeting): Promise<ReportWrite> {
+/**
+ * Lays a meeting's stone: builds its report first, then marks the meeting
+ * finished and keeps Waystone's copy in one step, then writes the file
+ * (ADR-0002). If the report can't be built, the meeting stays open and the
+ * button can be pressed again; if only the file can't be written, the copy
+ * is kept and the returned write says why.
+ */
+export async function finishWithReport(client: Client, meeting: Meeting): Promise<{ meeting: Meeting; report: ReportWrite }> {
+  const { fileName, markdown } = await reportFor(client, meeting);
+  return client.finishMeetingWithReport(meeting.id, fileName, markdown);
+}
+
+/** Builds and keeps the report of a meeting that was finished without one, and writes the file. */
+export async function writeMissingReport(client: Client, meeting: Meeting): Promise<ReportWrite> {
   const { fileName, markdown } = await reportFor(client, meeting);
   return client.saveReport(meeting.id, fileName, markdown);
 }

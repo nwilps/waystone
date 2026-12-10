@@ -20,6 +20,9 @@ export function createClient(invoke: Invoke = tauriInvoke) {
       invoke<T.Onboarding>("begin_onboarding", { periodStart, periodEnd }),
     reachStep: (meetingId: string, step: string) => invoke<T.StepReached>("reach_step", { meetingId, step }),
     finishMeeting: (meetingId: string) => invoke<T.Meeting>("finish_meeting", { meetingId }),
+    /** Marks a meeting finished and keeps its report together (ADR-0002), then writes the file. */
+    finishMeetingWithReport: (meetingId: string, fileName: string, markdown: string) =>
+      invoke<T.FinishedMeeting>("finish_meeting_with_report", { meetingId, fileName, markdown }),
 
     listAnswers: (meetingId: string) => invoke<T.Answer[]>("list_answers", { meetingId }),
     saveAnswer: (meetingId: string, bucket: string, prompt: string, answer: string) =>
@@ -59,6 +62,8 @@ export function createClient(invoke: Invoke = tauriInvoke) {
       invoke<T.SignalRating>("rate_signal", { signalId, day, rating }),
 
     listBackups: () => invoke<T.Backup[]>("list_backups"),
+    /** Why the automatic backup failed when Waystone opened, or null. */
+    getBackupProblem: () => invoke<string | null>("get_backup_problem"),
     restoreBackup: (fileName: string) => invoke<void>("restore_backup", { fileName }),
     /** Asks where to save, then zips everything there. Null when cancelled. */
     backUp: (today: T.Day) => invoke<string | null>("back_up", { today }),
@@ -68,6 +73,9 @@ export function createClient(invoke: Invoke = tauriInvoke) {
     getMeeting: (meetingId: string) => invoke<T.MeetingState>("get_meeting", { meetingId }),
     beginMeeting: (kind: T.Meeting["kind"], periodStart: T.Day, periodEnd: T.Day) =>
       invoke<T.MeetingState>("begin_meeting", { kind, periodStart, periodEnd }),
+    listMeetingSkips: () => invoke<T.MeetingSkip[]>("list_meeting_skips"),
+    skipMeeting: (kind: T.Meeting["kind"], periodStart: T.Day, periodEnd: T.Day, reason: string) =>
+      invoke<T.MeetingSkip>("skip_meeting", { kind, periodStart, periodEnd, reason }),
     listQuestionDraws: (kind: T.Meeting["kind"]) => invoke<T.QuestionDraw[]>("list_question_draws", { kind }),
     saveQuestionDraw: (meetingId: string, questions: readonly T.DrawnQuestion[]) =>
       invoke<T.QuestionDraw[]>("save_question_draw", { meetingId, questions }),

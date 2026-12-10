@@ -27,12 +27,27 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
         "meetings_and_reports",
         include_str!("../migrations/0003_meetings_and_reports.sql"),
     ),
+    (
+        4,
+        "meeting_skips",
+        include_str!("../migrations/0004_meeting_skips.sql"),
+    ),
 ];
+
+/// An open database, and what went wrong with its automatic backup, if
+/// anything did. A backup that fails never stops Waystone opening: the
+/// problem is logged and shown quietly instead (ADR-0014).
+pub struct Opened {
+    pub connection: Connection,
+    pub backup_problem: Option<String>,
+}
 
 /// Opens (or creates) the database at `path` and brings it up to date. A
 /// database that holds data is copied aside before a migration changes it, and
-/// once a day (ADR-0014).
-pub fn open(path: &Path) -> Result<Connection, Box<dyn std::error::Error>> {
+/// once a day (ADR-0014). If a copy can't be made (a full disk, a backups
+/// folder that can't be written), the database still opens and the problem
+/// comes back with it.
+pub fn open(path: &Path) -> Result<Opened, Box<dyn std::error::Error>> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -43,14 +58,28 @@ pub fn open(path: &Path) -> Result<Connection, Box<dyn std::error::Error>> {
     configure(&connection)?;
     let backups = backup::folder_for(path);
     let current = schema_version_or_zero(&connection)?;
+    let mut problems = Vec::new();
     if let Some(&(next, _, _)) = MIGRATIONS.iter().find(|(version, _, _)| *version > current) {
         if current > 0 {
-            backup::before_update(&connection, &backups, next)?;
+            // Each migration runs in its own transaction, so going ahead
+            // without the copy can't leave the database half changed.
+            if let Err(problem) = backup::before_update(&connection, &backups, next) {
+                problems.push(problem);
+            }
         }
     }
     migrate(&mut connection)?;
-    backup::daily(&connection, &backups)?;
-    Ok(connection)
+    if let Err(problem) = backup::daily(&connection, &backups) {
+        problems.push(problem);
+    }
+    let backup_problem = (!problems.is_empty()).then(|| problems.join(" "));
+    if let Some(problem) = &backup_problem {
+        eprintln!("Waystone: the automatic backup failed: {problem}");
+    }
+    Ok(Opened {
+        connection,
+        backup_problem,
+    })
 }
 
 /// Settings every connection needs.
@@ -155,13 +184,36 @@ mod tests {
         let path = folder.join(FILE_NAME);
         let first: String = open(&path)
             .unwrap()
+            .connection
             .query_row("SELECT id FROM this_device", [], |row| row.get(0))
             .unwrap();
         let second: String = open(&path)
             .unwrap()
+            .connection
             .query_row("SELECT id FROM this_device", [], |row| row.get(0))
             .unwrap();
         assert_eq!(first, second);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn opens_even_when_the_backup_cannot_be_made() {
+        let folder =
+            std::env::temp_dir().join(format!("waystone-test-nobackup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        // A file where the backups folder should be: no copy can go in it,
+        // whoever the tests run as.
+        std::fs::write(folder.join(backup::FOLDER), "not a folder").unwrap();
+        let path = folder.join(FILE_NAME);
+        let opened = open(&path).unwrap();
+        assert!(opened.backup_problem.is_some());
+        let newest = MIGRATIONS.last().unwrap().0;
+        assert_eq!(schema_version(&opened.connection).unwrap(), newest);
+        drop(opened);
+        // And again, with data in it: still opens, still says so.
+        let again = open(&path).unwrap();
+        assert!(again.backup_problem.is_some());
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

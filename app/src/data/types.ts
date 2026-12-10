@@ -278,3 +278,18 @@ export interface ReportWrite {
   readonly path: string | null;
   readonly problem: string | null;
 }
+
+/** A meeting just finished, and what came of writing its report out. */
+export interface FinishedMeeting {
+  readonly meeting: Meeting;
+  readonly report: ReportWrite;
+}
+
+/** A meeting the user chose not to hold, and why (ADR-0019). */
+export interface MeetingSkip {
+  readonly kind: Meeting["kind"];
+  readonly periodStart: Day;
+  readonly periodEnd: Day;
+  readonly reason: string;
+  readonly skippedAt: string;
+}
