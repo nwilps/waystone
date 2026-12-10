@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "app": "tauri dev",
+    "app:dev": "WAYSTONE_DEV=1 tauri dev",
     "app:build": "tauri build",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -1,0 +1,71 @@
+/*
+ * DEV-TOOLS (ADR-0022): the dev tools' own styling. Temporary. Values come
+ * from tokens.css only, like every other sheet (no-styling-literals test).
+ */
+
+.dev-slot:empty {
+  display: none;
+}
+
+.dev-scratch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-gap);
+  padding: var(--space-small) var(--space-page);
+  background: var(--colour-accent);
+  color: var(--colour-on-accent);
+}
+
+.dev-scratch .button.quiet {
+  color: var(--colour-on-accent);
+  border-color: var(--colour-on-accent);
+}
+
+.dev-outcome {
+  color: var(--colour-accent);
+}
+
+.dev-flow {
+  max-width: var(--width-page);
+  margin: 0 auto;
+  padding: var(--space-page);
+}
+
+.dev-flow-section h2 {
+  margin-top: var(--space-large);
+  font-size: var(--size-step-heading);
+}
+
+.dev-flow-step {
+  border-top: var(--border-width) solid var(--colour-border);
+  padding: var(--space-gap) 0;
+}
+
+.dev-flow-step h3 {
+  font-size: var(--size-heading);
+  margin: 0;
+}
+
+.dev-script {
+  margin: var(--space-small) 0;
+  padding-left: var(--space-gap);
+  border-left: var(--focus-width) solid var(--colour-faint);
+  color: var(--colour-muted);
+}
+
+.dev-questions {
+  margin: var(--space-small) 0;
+}
+
+.dev-tags {
+  color: var(--colour-faint);
+  font-size: var(--size-small);
+}
+
+@media print {
+  .dev-scratch,
+  .dev-flow .tools,
+  .dev-flow-step .button {
+    display: none;
+  }
+}
