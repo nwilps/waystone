@@ -1,0 +1,103 @@
+//! Waystone's shell.
+//!
+//! It opens a window onto the system webview and, before the window shows,
+//! opens the database in the platform's app-data folder, backs it up and
+//! brings its schema up to date (ADR-0001, ADR-0003, ADR-0014). The webview
+//! reaches no files or SQL of its own: it calls the typed commands in
+//! `commands.rs`.
+
+pub mod backup;
+pub mod commands;
+pub mod database;
+pub mod reports;
+pub mod store;
+pub mod styles;
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::Manager;
+
+/// The open database, shared by the commands, and where its file lives.
+pub struct Database {
+    pub connection: Mutex<rusqlite::Connection>,
+    pub path: PathBuf,
+    /// Why the last automatic backup failed, if it did (ADR-0014).
+    pub backup_problem: Mutex<Option<String>>,
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // The local folder, not the roaming one: on Windows a roaming
+            // profile would copy the database between machines behind the
+            // app's back, which ADR-0003 rules out.
+            let path = app.path().app_local_data_dir()?.join(database::FILE_NAME);
+            // A failed backup is reported, never fatal: see `database::open`.
+            let opened = database::open(&path)?;
+            app.manage(Database {
+                connection: Mutex::new(opened.connection),
+                path,
+                backup_problem: Mutex::new(opened.backup_problem),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_profile,
+            commands::set_profile,
+            commands::set_faith,
+            commands::get_onboarding,
+            commands::begin_onboarding,
+            commands::reach_step,
+            commands::finish_meeting,
+            commands::finish_meeting_with_report,
+            commands::list_answers,
+            commands::save_answer,
+            commands::list_memories,
+            commands::add_memory,
+            commands::edit_memory,
+            commands::remove_memory,
+            commands::list_felt_scores,
+            commands::enter_felt_score,
+            commands::get_draft,
+            commands::save_draft,
+            commands::list_categories,
+            commands::save_category_version,
+            commands::list_goals,
+            commands::save_goal_version,
+            commands::list_signals,
+            commands::save_signal_version,
+            commands::list_trajectory,
+            commands::save_trajectory_version,
+            commands::list_tasks,
+            commands::save_task_version,
+            commands::get_focus,
+            commands::choose_focus,
+            commands::list_check_ins,
+            commands::log_check_in,
+            commands::list_signal_ratings,
+            commands::rate_signal,
+            commands::list_backups,
+            commands::get_backup_problem,
+            commands::restore_backup,
+            commands::list_meetings,
+            commands::get_meeting,
+            commands::begin_meeting,
+            commands::list_meeting_skips,
+            commands::skip_meeting,
+            commands::list_question_draws,
+            commands::save_question_draw,
+            commands::get_settings,
+            commands::set_report_folder,
+            commands::set_early_meetings,
+            commands::choose_report_folder,
+            commands::list_reports,
+            commands::save_report,
+            commands::write_report_again,
+            commands::back_up,
+            commands::open_data_folder,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Waystone could not start");
+}

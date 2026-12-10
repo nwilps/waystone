@@ -1,0 +1,41 @@
+# DRAFT: placeholder pool for Noah to replace. Nothing here is final.
+#
+# The quarterly meeting's question pool (ADR-0004): a few are drawn at random
+# for each meeting, avoiding recent repeats. One question per line, grouped
+# under a [bucket] line; bucket names are never shown.
+#
+# Tags (ADR-0021): a question can end with quiet @tags, and a [bucket] line
+# can too, tagging every question under it. Tags are never shown. Untagged
+# questions are for everyone, gratitude included. @spiritual is for
+# "Spiritual, not religious" and "Include faith and God"; @faith for "Include
+# faith and God"; @faith:christian (or another tradition's name) for that
+# tradition, on top of the faith questions. A tradition is offered only while
+# some question carries its tag.
+
+[time]
+Where did most of your time go?
+What took less time than you expected?
+What did you keep putting off?
+
+[energy]
+What gave you energy?
+What drained you?
+
+[people]
+Who did you spend the most time with?
+Who would you like to see more of?
+
+[learning]
+What did you learn?
+What surprised you?
+
+[meaning] @spiritual
+What gave this quarter some meaning?
+When did you find some stillness?
+
+[faith] @faith
+Where did you notice God at work this quarter?
+How was your prayer life this quarter?
+
+[faith-christian] @faith:christian
+Which passage of Scripture spoke to you this quarter?

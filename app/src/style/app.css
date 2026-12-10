@@ -1,0 +1,857 @@
+/* Every value comes from tokens.css; nothing here is a literal. */
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--colour-base);
+  color: var(--colour-text);
+  font-family: var(--face-interface);
+  font-size: var(--size-body);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+}
+
+#app {
+  min-height: var(--height-window);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: var(--leading-title);
+}
+
+h2 {
+  font-size: var(--size-heading);
+}
+
+h3 {
+  font-size: var(--size-body);
+  color: var(--colour-muted);
+  letter-spacing: var(--tracking-label);
+}
+
+h4 {
+  font-size: var(--size-body);
+}
+
+p {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--colour-accent);
+  outline-offset: var(--focus-width);
+}
+
+/* Inputs and buttons */
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+select,
+textarea {
+  background: var(--colour-raised);
+  border: var(--border-width) solid var(--colour-border);
+  border-radius: var(--radius);
+  padding: var(--space-tight) var(--space-small);
+}
+
+input[type="checkbox"] {
+  accent-color: var(--colour-accent);
+}
+
+.wide {
+  width: min(var(--width-wide), 100%);
+  box-sizing: border-box;
+}
+
+.number,
+.amount,
+.felt-score {
+  width: var(--width-number);
+}
+
+.unit {
+  width: var(--width-number);
+}
+
+textarea.writing {
+  width: 100%;
+  min-height: var(--height-writing);
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.button,
+.chip,
+.segment,
+.icon-button,
+.context-menu-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.button {
+  padding: var(--space-tight) var(--space-gap);
+  background: var(--colour-accent);
+  color: var(--colour-on-accent);
+  border: var(--border-width) solid var(--colour-accent);
+  font-weight: var(--weight-bold);
+}
+
+.button.quiet,
+.chip {
+  background: transparent;
+  color: var(--colour-text);
+  border: var(--border-width) solid var(--colour-border);
+  font-weight: var(--weight-regular);
+}
+
+.chip {
+  padding: var(--space-tight) var(--space-small);
+}
+
+.button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.icon-button {
+  justify-content: center;
+  width: var(--size-icon-button);
+  height: var(--size-icon-button);
+  padding: 0;
+  background: transparent;
+  border: var(--border-width) solid transparent;
+  color: var(--colour-muted);
+}
+
+.icon-button:hover,
+.button.quiet:hover,
+.chip:hover {
+  border-color: var(--colour-faint);
+  color: var(--colour-text);
+}
+
+.icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+  flex: none;
+}
+
+.icon-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+}
+
+.segment {
+  padding: var(--space-tight) var(--space-small);
+  background: transparent;
+  border: var(--border-width) solid var(--colour-border);
+}
+
+.segment[aria-pressed="true"] {
+  background: var(--colour-accent);
+  border-color: var(--colour-accent);
+  color: var(--colour-on-accent);
+}
+
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.counter-value {
+  min-width: var(--size-icon-button);
+  text-align: center;
+}
+
+.note {
+  color: var(--colour-problem);
+  font-size: var(--size-small);
+}
+
+.note:empty {
+  display: none;
+}
+
+.quiet,
+.entry-detail,
+.progress,
+.age,
+.duration {
+  color: var(--colour-faint);
+}
+
+.entry-detail,
+.chips-label,
+.progress {
+  font-size: var(--size-small);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+}
+
+.actions,
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+/* The cairn */
+
+.cairn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  color: var(--colour-muted);
+}
+
+.stone {
+  stroke-width: var(--stroke-stone);
+}
+
+.stone + .stone {
+  margin-top: var(--space-stone-overlap);
+}
+
+.stone-small {
+  width: var(--size-stone-small);
+  height: var(--size-stone-small);
+}
+
+.stone-medium {
+  width: var(--size-stone-medium);
+  height: var(--size-stone-medium);
+}
+
+.stone-large {
+  width: var(--size-stone-large);
+  height: var(--size-stone-large);
+}
+
+.stone-laid {
+  color: var(--colour-accent);
+}
+
+.stone-to-come {
+  color: var(--colour-border);
+}
+
+/* The title: a placeholder for Noah's ASCII art (ui/title.ts). */
+
+/*
+ * The title takes the header's full width, and its art is sized to fit it:
+ * the container's width over the art's columns, each about one glyph wide.
+ * `--title-columns` is set from the art itself in title.ts.
+ */
+.title-art {
+  flex: 1 0 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.title-art-text {
+  margin: 0;
+  font-family: var(--face-interface);
+  font-size: min(var(--size-title-art-max), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
+  font-weight: var(--weight-regular);
+  letter-spacing: normal;
+  line-height: var(--leading-title-art);
+  white-space: pre;
+  color: var(--colour-title);
+}
+
+/* The dashboard */
+
+.dashboard {
+  width: min(var(--width-page), 100%);
+  box-sizing: border-box;
+  padding: var(--space-page);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-gap);
+}
+
+.tools {
+  display: flex;
+  gap: var(--space-small);
+}
+
+.welcome {
+  font-size: var(--size-step-heading);
+}
+
+.countdown {
+  color: var(--colour-muted);
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-page);
+}
+
+.today-panel {
+  flex: 1 1 var(--width-wide);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+}
+
+.check-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-large);
+}
+
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-gap);
+  padding: var(--space-small);
+  border-left: var(--focus-width) solid var(--colour-border);
+}
+
+.entry.logged {
+  border-left-color: var(--colour-accent);
+}
+
+.entry-name {
+  display: flex;
+  flex-direction: column;
+  min-width: var(--width-label);
+  flex: 1;
+}
+
+.entry-count {
+  color: var(--colour-muted);
+  font-size: var(--size-small);
+}
+
+.session,
+.task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+/* The check-in calendar: completeness only (ADR-0015). */
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, var(--size-day));
+  gap: var(--space-tight);
+}
+
+.weekday {
+  font-size: var(--size-small);
+  color: var(--colour-faint);
+  text-align: center;
+}
+
+.day {
+  width: var(--size-day);
+  height: var(--size-day);
+  border-radius: var(--radius);
+  border: var(--border-width) solid transparent;
+  font-size: var(--size-small);
+}
+
+button.day {
+  cursor: pointer;
+  background: transparent;
+}
+
+.day-full {
+  background: var(--colour-day-full);
+  color: var(--colour-on-accent);
+}
+
+button.day-full {
+  background: var(--colour-day-full);
+}
+
+button.day-partial {
+  background: var(--colour-day-partial);
+  color: var(--colour-on-accent);
+}
+
+button.day-empty {
+  background: var(--colour-day-empty);
+}
+
+button.day-nothing-to-log {
+  color: var(--colour-faint);
+}
+
+button.day-future {
+  color: var(--colour-border);
+  cursor: default;
+}
+
+.day.is-today {
+  border-color: var(--colour-accent);
+}
+
+/* Dialogs and the right-click menu */
+
+.dialog {
+  width: min(var(--width-dialog), 100%);
+  max-height: var(--height-dialog);
+  box-sizing: border-box;
+  padding: var(--space-large);
+  background: var(--colour-raised);
+  color: var(--colour-text);
+  border: var(--border-width) solid var(--colour-border);
+  border-radius: var(--radius);
+}
+
+.dialog::backdrop {
+  background: var(--colour-shade);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-gap);
+}
+
+.dialog-body,
+.settings-section,
+.goal-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+}
+
+.dialog-body {
+  gap: var(--space-large);
+}
+
+.goal-form {
+  padding: var(--space-gap);
+  border: var(--border-width) solid var(--colour-border);
+  border-radius: var(--radius);
+}
+
+.plan-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.plan-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.plan-item > span:first-child {
+  flex: 1;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-tight);
+  background: var(--colour-raised);
+  border: var(--border-width) solid var(--colour-border);
+  border-radius: var(--radius);
+}
+
+.context-menu-item {
+  padding: var(--space-tight) var(--space-small);
+  background: transparent;
+  border: none;
+  text-align: left;
+}
+
+.context-menu-item:hover,
+.context-menu-item:focus-visible {
+  background: var(--colour-border);
+}
+
+/* The onboarding (ADR-0012) */
+
+.onboarding {
+  width: min(var(--width-step), 100%);
+  box-sizing: border-box;
+  padding: var(--space-page);
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-large);
+}
+
+.step h1 {
+  font-size: var(--size-step-heading);
+}
+
+.step-day {
+  color: var(--colour-faint);
+  font-size: var(--size-small);
+  letter-spacing: var(--tracking-label);
+}
+
+.script {
+  color: var(--colour-muted);
+}
+
+.step-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-gap);
+}
+
+.memories,
+.chosen,
+.stones,
+.felt-list,
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.memories li,
+.chosen li,
+.stones li,
+.felt-list li,
+.levels li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.felt-name {
+  min-width: var(--width-label);
+}
+
+.felt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.felt-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+  color: var(--colour-accent);
+}
+
+.felt-why {
+  color: var(--colour-muted);
+}
+
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.chips-label {
+  color: var(--colour-faint);
+  margin-right: var(--space-small);
+}
+
+.above {
+  margin: 0;
+  padding-left: var(--space-gap);
+  border-left: var(--focus-width) solid var(--colour-border);
+  color: var(--colour-muted);
+}
+
+.goals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-large);
+}
+
+/* The reveal: the path from thirty years out down to now. */
+
+.path {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+  padding-left: var(--space-gap);
+  border-left: var(--focus-width) solid var(--colour-accent);
+}
+
+.path li {
+  animation: rise var(--duration-reveal) ease-out both;
+}
+
+.path-stone {
+  color: var(--colour-muted);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Meetings (ADR-0010). */
+
+.corner {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.meeting-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-gap);
+}
+
+.report-status {
+  color: var(--colour-muted);
+}
+
+/* The reveal: one beat at a time, felt beside tracked. */
+
+.reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.reveal li {
+  animation: rise var(--duration-reveal) ease-out both;
+}
+
+.reveal-row {
+  display: grid;
+  grid-template-columns: minmax(var(--width-label), 1fr) var(--width-number) var(--width-number);
+  gap: var(--space-tight) var(--space-gap);
+  align-items: baseline;
+}
+
+.reveal-overall {
+  font-size: var(--size-heading);
+  font-weight: var(--weight-bold);
+}
+
+.reveal-area {
+  padding-top: var(--space-small);
+  border-top: var(--border-width) solid var(--colour-border);
+}
+
+.reveal-tracked {
+  color: var(--colour-accent);
+}
+
+.reveal-felt .chips-label,
+.reveal-tracked .chips-label {
+  font-size: var(--size-small);
+}
+
+.reveal-words,
+.reveal-overflow {
+  grid-column: 1 / -1;
+  color: var(--colour-muted);
+  font-size: var(--size-small);
+}
+
+.reveal-overflow {
+  color: var(--colour-accent);
+}
+
+.reveal-summary {
+  padding-top: var(--space-gap);
+  color: var(--colour-accent);
+}
+
+/* Tasks carried forward or dropped. */
+
+.task-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-large);
+}
+
+.task-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+/* The onboarding's guided goals, load check and review (ADR-0018). */
+.meaning {
+  display: block;
+  color: var(--colour-muted);
+  font-size: var(--size-small);
+}
+
+.field.stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.writing.short {
+  min-height: auto;
+}
+
+.goal-questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.chips-common {
+  margin-top: var(--space-small);
+}
+
+.area-count,
+.load-headline {
+  margin-top: var(--space-small);
+}
+
+.review-section {
+  padding-block: var(--space-small);
+  border-bottom: var(--border-width) solid var(--colour-border);
+}
+
+.review-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+
+.review-area {
+  margin-top: var(--space-small);
+}
+
+.backup-problem {
+  color: var(--colour-muted);
+}
+
+/* The faith and spirituality question (ADR-0021): choices stacked, each with its line. */
+.faith,
+.faith-tradition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.choices {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.choice {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+}
+
+.choice-detail {
+  font-size: var(--size-small);
+  color: var(--colour-faint);
+}
+
+.choice[aria-pressed="true"] .choice-detail {
+  color: var(--colour-on-accent);
+}

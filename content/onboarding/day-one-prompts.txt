@@ -1,0 +1,55 @@
+# DRAFT: placeholder prompts for Noah to replace. Nothing here is final.
+#
+# The guided reflection on day one of the onboarding (ADR-0012): free writing
+# about the year that is ending, one prompt per screen, in this order. They
+# look back by feeling, memory and gratitude, and between them touch the
+# areas most lives have (ADR-0018), so day two's area suggestions have
+# something to work from: health, work, money, relationships and people,
+# creativity and play, home, learning, and inner life. Generic only.
+#
+# Format (ADR-0004): one question per line, grouped under a [bucket] line.
+# Bucket names are internal labels and are never shown. Lines starting with #
+# are comments.
+#
+# Tags (ADR-0021): a question can end with quiet @tags, and a [bucket] line
+# can too, tagging every question under it. Tags are never shown. Untagged
+# questions are for everyone, gratitude included. @spiritual is for
+# "Spiritual, not religious" and "Include faith and God"; @faith for "Include
+# faith and God"; @faith:christian (or another tradition's name) for that
+# tradition, on top of the faith questions. A tradition is offered only while
+# some question carries its tag.
+
+[looking-back]
+What happened this year? Write whatever comes to mind first.
+
+[body]
+How did your body feel this year: sleep, energy, moving, eating? When did you feel most well?
+
+[work-and-money]
+How did your work feel, day to day? What are you proud of, and what wore you down?
+How did money sit with you this year: comfortable, tight, a worry, a relief?
+
+[people]
+Who mattered most to you this year? Who did you miss?
+
+[home-and-play]
+Where did you feel most at home this year, and what made it feel that way?
+When did you lose track of time: making something, playing, learning something new?
+
+[inner-life]
+What went on inside you: the moods, the worries, and what brought you some peace?
+
+[stillness] @spiritual
+When did you feel most still, or most at peace, this year? What brought you there?
+
+[faith] @faith
+How did your faith sit with you this year? When did God feel close, and when far?
+
+[faith-christian] @faith:christian
+Which words of Scripture, or which prayers, stayed with you this year?
+
+[gratitude]
+What are you grateful for from this year, big or small?
+
+[carry-forward]
+What do you want to carry into next year, and what do you want to leave behind?

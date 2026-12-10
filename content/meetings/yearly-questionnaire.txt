@@ -1,0 +1,19 @@
+# DRAFT: placeholder questions for Noah to replace. Nothing here is final.
+#
+# The yearly questionnaire (ADR-0016): asked at every yearly meeting, before
+# the random questions drawn from the pool. One question per line, grouped
+# under a [bucket] line; bucket names are never shown.
+#
+# Tags (ADR-0021): a question can end with quiet @tags, and a [bucket] line
+# can too, tagging every question under it. Tags are never shown. Untagged
+# questions are for everyone, gratitude included. @spiritual is for
+# "Spiritual, not religious" and "Include faith and God"; @faith for "Include
+# faith and God"; @faith:christian (or another tradition's name) for that
+# tradition, on top of the faith questions. A tradition is offered only while
+# some question carries its tag.
+
+[looking-back]
+What happened this year? Write whatever comes to mind first.
+What are you proudest of?
+What would you do differently?
+Where did you find meaning or peace this year? @spiritual

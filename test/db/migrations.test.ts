@@ -1,0 +1,377 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { beforeEach, describe, expect, it } from "vitest";
+
+// The same SQL files the Rust shell applies (`src-tauri/src/database.rs`), run
+// here against an in-memory SQLite. `migrate` mirrors the Rust runner: each
+// migration once, in its own transaction, recorded with its number.
+const dir = "src-tauri/migrations";
+const migrations = readdirSync(dir)
+  .filter((name) => /^\d{4}_.+\.sql$/.test(name))
+  .sort()
+  .map((name) => ({
+    version: Number(name.slice(0, 4)),
+    name: name.slice(5, -4),
+    sql: readFileSync(join(dir, name), "utf8"),
+  }));
+
+function migrate(db: DatabaseSync): number {
+  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT;`);
+  let current = Number(
+    (db.prepare("SELECT coalesce(max(version), 0) AS v FROM schema_migrations").get() as { v: number }).v,
+  );
+  for (const m of migrations) {
+    if (m.version <= current) continue;
+    db.exec("BEGIN");
+    try {
+      db.exec(m.sql);
+      db.prepare("INSERT INTO schema_migrations VALUES (?, ?, 't')").run(m.version, m.name);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+    current = m.version;
+  }
+  return current;
+}
+
+let db: DatabaseSync;
+const T = "2027-01-04T08:00:00.000Z";
+
+function seedGoal(): void {
+  db.exec(`
+    INSERT INTO categories (id, created_at, device_id) VALUES ('fitness', '${T}', 'laptop');
+    INSERT INTO category_versions (category_id, effective_on, name, level, recorded_at, device_id)
+    VALUES ('fitness', '2027-01-04', 'Fitness', 'Core', '${T}', 'laptop');
+    INSERT INTO goals (id, created_at, device_id) VALUES ('workouts', '${T}', 'laptop');
+    INSERT INTO goal_versions (goal_id, effective_on, category_id, name, style, style_config, recorded_at, device_id)
+    VALUES ('workouts', '2027-01-04', 'fitness', 'Work out', 'frequency', '{"per":"week","times":4}', '${T}', 'laptop');
+  `);
+}
+
+beforeEach(() => {
+  db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  migrate(db);
+});
+
+describe("migrations", () => {
+  it("are numbered 1, 2, 3… with no gaps", () => {
+    expect(migrations.map((m) => m.version)).toEqual(migrations.map((_, i) => i + 1));
+  });
+
+  it("bring an empty database to the newest version, and running again changes nothing", () => {
+    const newest = migrations.at(-1)!.version;
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(newest);
+    expect(migrate(db)).toBe(newest);
+    expect(db.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: newest });
+  });
+
+  it("create every table the decisions need", () => {
+    const tables = (db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all() as { name: string }[]).map(
+      (row) => row.name,
+    );
+    expect(tables).toEqual(
+      expect.arrayContaining([
+        "this_device", "settings", "meetings", "categories", "category_versions", "goals", "goal_versions",
+        "check_ins", "signals", "signal_versions", "signal_ratings", "tasks", "task_versions", "focus_choices",
+        "felt_scores", "reports", "profile_entries", "meeting_steps", "meeting_answers", "memories",
+        "trajectory_items", "trajectory_versions", "drafts", "question_draws", "meeting_skips",
+      ]),
+    );
+  });
+
+  it("give the database one random device ID", () => {
+    const rows = db.prepare("SELECT id FROM this_device").all() as { id: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toMatch(/^[0-9a-f]{32}$/);
+  });
+});
+
+describe("check-ins (ADR-0003)", () => {
+  beforeEach(seedGoal);
+
+  const log = (id: string, day: string, value: string, at: string) =>
+    db
+      .prepare("INSERT INTO check_ins (id, goal_id, day, value, logged_at, device_id) VALUES (?, 'workouts', ?, ?, ?, 'laptop')")
+      .run(id, day, value, at);
+
+  it("are never edited or deleted", () => {
+    log("a", "2027-01-04", '{"count":1}', T);
+    expect(() => db.exec(`UPDATE check_ins SET value = '{"count":0}'`)).toThrow(/never edited/);
+    expect(() => db.exec("DELETE FROM check_ins")).toThrow(/never deleted/);
+  });
+
+  it("are corrected by a newer row, and the newest for each day wins", () => {
+    log("a", "2027-01-04", '{"count":0}', "2027-01-04T20:00:00.000Z");
+    log("b", "2027-01-04", '{"count":1}', "2027-01-05T07:00:00.000Z");
+    log("c", "2027-01-05", '{"count":1}', "2027-01-05T20:00:00.000Z");
+    const current = db.prepare("SELECT id FROM check_ins_current ORDER BY day").all();
+    expect(current).toEqual([{ id: "b" }, { id: "c" }]);
+    expect(db.prepare("SELECT count(*) AS n FROM check_ins").get()).toEqual({ n: 3 });
+  });
+
+  it("refuse a value that isn't JSON or a day that isn't a date", () => {
+    expect(() => log("a", "2027-01-04", "one", T)).toThrow();
+    expect(() => log("b", "Jan 4", '{"count":1}', T)).toThrow();
+  });
+
+  it("refuse a goal that doesn't exist", () => {
+    expect(() =>
+      db.exec(`INSERT INTO check_ins (goal_id, day, value, logged_at, device_id) VALUES ('nope', '2027-01-04', '1', '${T}', 'd')`),
+    ).toThrow(/FOREIGN KEY/);
+  });
+
+  it("get a random ID when the app gives none", () => {
+    db.exec(`INSERT INTO check_ins (goal_id, day, value, logged_at, device_id) VALUES ('workouts', '2027-01-04', '1', '${T}', 'd')`);
+    expect((db.prepare("SELECT id FROM check_ins").get() as { id: string }).id).toMatch(/^[0-9a-f]{32}$/);
+  });
+});
+
+describe("history (ADR-0005)", () => {
+  beforeEach(seedGoal);
+
+  it("keeps old versions as they were", () => {
+    expect(() => db.exec("UPDATE goal_versions SET name = 'Run'")).toThrow(/kept as they were/);
+    expect(() => db.exec("DELETE FROM category_versions")).toThrow(/kept as they were/);
+    expect(() => db.exec("DELETE FROM goals")).toThrow(/never deleted/);
+  });
+
+  it("asks a reason to retire, and a reason for any change at a meeting", () => {
+    const retire = (reason: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO goal_versions (goal_id, effective_on, category_id, name, style, style_config, retired, reason, recorded_at, device_id)
+           VALUES ('workouts', '2027-02-12', 'fitness', 'Work out', 'frequency', '{}', 1, ?, ?, 'laptop')`,
+        )
+        .run(reason, T);
+    expect(() => retire(null)).toThrow(/CHECK/);
+    expect(() => retire("Swapped for running")).not.toThrow();
+
+    db.exec(`INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id)
+             VALUES ('q1', 'quarterly', '2027-01-04', '2027-04-04', '${T}', 'laptop')`);
+    expect(() =>
+      db.exec(`INSERT INTO category_versions (category_id, effective_on, name, level, meeting_id, recorded_at, device_id)
+               VALUES ('fitness', '2027-04-05', 'Fitness', 'Light', 'q1', '${T}', 'laptop')`),
+    ).toThrow(/CHECK/);
+  });
+
+  it("refuses unknown levels and priorities", () => {
+    expect(() =>
+      db.exec(`INSERT INTO category_versions (category_id, effective_on, name, level, recorded_at, device_id)
+               VALUES ('fitness', '2027-01-05', 'Fitness', 'Urgent', '${T}', 'laptop')`),
+    ).toThrow(/CHECK/);
+  });
+});
+
+describe("meetings, felt scores and reports (ADR-0002, ADR-0010)", () => {
+  beforeEach(() => {
+    seedGoal();
+    db.exec(`INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id)
+             VALUES ('q1', 'quarterly', '2027-01-04', '2027-04-04', '${T}', 'laptop')`);
+  });
+
+  it("finish a meeting once, then never change it", () => {
+    db.exec(`UPDATE meetings SET finished_at = '${T}'`);
+    expect(() => db.exec(`UPDATE meetings SET finished_at = '2027-05-01T00:00:00.000Z'`)).toThrow(/only changes once/);
+    expect(() => db.exec("DELETE FROM meetings")).toThrow(/never deleted/);
+  });
+
+  it("lock a felt score once entered, and take one per thing per meeting", () => {
+    const felt = (scope: string, category: string | null, goal: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO felt_scores (meeting_id, scope, category_id, goal_id, score, entered_at, device_id)
+           VALUES ('q1', ?, ?, ?, 70, ?, 'laptop')`,
+        )
+        .run(scope, category, goal, T);
+    felt("overall", null, null);
+    felt("category", "fitness", null);
+    felt("goal", null, "workouts");
+    expect(() => felt("overall", null, null)).toThrow(/UNIQUE/);
+    expect(() => felt("goal", "fitness", "workouts")).toThrow(/CHECK/);
+    expect(() => db.exec("UPDATE felt_scores SET score = 90")).toThrow(/lock/);
+    expect(() => db.exec("DELETE FROM felt_scores")).toThrow(/lock/);
+  });
+
+  it("keep one untouched report copy per meeting", () => {
+    const report = () =>
+      db.exec(`INSERT INTO reports (meeting_id, file_name, markdown, written_at, device_id)
+               VALUES ('q1', '2027-Q1.md', '# Q1', '${T}', 'laptop')`);
+    report();
+    expect(report).toThrow(/UNIQUE/);
+    expect(() => db.exec("UPDATE reports SET markdown = ''")).toThrow(/never changed/);
+  });
+});
+
+describe("tasks and signals (ADR-0009, ADR-0011)", () => {
+  beforeEach(seedGoal);
+
+  it("record a done task only with the day it was done, and a dropped one only with a reason", () => {
+    db.exec(`INSERT INTO tasks (id, added_on, created_at, device_id) VALUES ('taxes', '2027-01-04', '${T}', 'laptop')`);
+    const version = (status: string, doneOn: string | null, reason: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO task_versions (task_id, title, category_id, quarter, status, done_on, reason, recorded_at, device_id)
+           VALUES ('taxes', 'File the taxes', 'fitness', '2027-Q1', ?, ?, ?, ?, 'laptop')`,
+        )
+        .run(status, doneOn, reason, T);
+    expect(() => version("done", null, null)).toThrow(/CHECK/);
+    expect(() => version("dropped", null, null)).toThrow(/CHECK/);
+    expect(() => version("done", "2027-02-01", null)).not.toThrow();
+  });
+
+  it("rate signals 1 to 10, newest per day wins", () => {
+    db.exec(`INSERT INTO signals (id, created_at, device_id) VALUES ('energy', '${T}', 'laptop')`);
+    const rate = (id: string, rating: number | null, at: string) =>
+      db
+        .prepare("INSERT INTO signal_ratings (id, signal_id, day, rating, logged_at, device_id) VALUES (?, 'energy', '2027-01-04', ?, ?, 'laptop')")
+        .run(id, rating, at);
+    expect(() => rate("x", 11, T)).toThrow(/CHECK/);
+    rate("a", 6, "2027-01-04T08:00:00.000Z");
+    rate("b", 8, "2027-01-04T21:00:00.000Z");
+    expect(db.prepare("SELECT rating FROM signal_ratings_current").all()).toEqual([{ rating: 8 }]);
+  });
+});
+
+describe("onboarding and the dashboard (migration 2)", () => {
+  beforeEach(() => {
+    db.exec(`INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id)
+             VALUES ('y1', 'yearly', '2025-12-29', '2027-01-03', '${T}', 'laptop')`);
+  });
+
+  it("keep the name and birthday as entries, newest wins", () => {
+    const entry = (id: string, key: string, value: string, at: string) =>
+      db.prepare("INSERT INTO profile_entries (id, key, value, recorded_at, device_id) VALUES (?, ?, ?, ?, 'laptop')").run(id, key, value, at);
+    entry("a", "name", "Sam", "2026-12-30T08:00:00.000Z");
+    entry("b", "name", "Sam Example", "2026-12-30T09:00:00.000Z");
+    entry("c", "birthday", "1990-04-12", "2026-12-30T08:00:00.000Z");
+    expect(db.prepare("SELECT key, value FROM profile_current ORDER BY key").all()).toEqual([
+      { key: "birthday", value: "1990-04-12" },
+      { key: "name", value: "Sam Example" },
+    ]);
+    expect(() => entry("d", "birthday", "12 April", T)).toThrow(/CHECK/);
+    expect(() => entry("e", "name", "  ", T)).toThrow(/CHECK/);
+    expect(() => db.exec("UPDATE profile_entries SET value = 'x'")).toThrow(/new entry/);
+  });
+
+  it("record each step reached, and never change them", () => {
+    db.exec(`INSERT INTO meeting_steps (meeting_id, step, reached_at, device_id) VALUES ('y1', 'profile', '${T}', 'laptop')`);
+    expect(() => db.exec("DELETE FROM meeting_steps")).toThrow(/as they happened/);
+  });
+
+  it("let answers and memories change while the meeting is open, and fix them once it ends", () => {
+    db.exec(`INSERT INTO meeting_answers (meeting_id, bucket, prompt, answer, created_at, updated_at, device_id)
+             VALUES ('y1', 'year', 'What surprised you?', 'The garden', '${T}', '${T}', 'laptop')`);
+    db.exec(`INSERT INTO memories (id, meeting_id, text, created_at, updated_at, device_id)
+             VALUES ('m1', 'y1', 'Swimming in the lake', '${T}', '${T}', 'laptop'),
+                    ('m2', 'y1', 'A typo', '${T}', '${T}', 'laptop')`);
+    db.exec("UPDATE meeting_answers SET answer = 'The garden, mostly'");
+    db.exec("DELETE FROM memories WHERE id = 'm2'");
+    expect(() => db.exec("DELETE FROM meeting_answers")).toThrow(/never deleted/);
+    expect(() =>
+      db.exec(`INSERT INTO meeting_answers (meeting_id, bucket, prompt, answer, created_at, updated_at, device_id)
+               VALUES ('y1', 'year', 'What surprised you?', 'Again', '${T}', '${T}', 'laptop')`),
+    ).toThrow(/UNIQUE/);
+    expect(() =>
+      db.exec(`INSERT INTO memories (meeting_id, text, created_at, updated_at, device_id)
+               VALUES ('y1', 'Two' || char(10) || 'lines', '${T}', '${T}', 'laptop')`),
+    ).toThrow(/CHECK/);
+
+    db.exec(`UPDATE meetings SET finished_at = '${T}'`);
+    expect(() => db.exec("UPDATE meeting_answers SET answer = 'later'")).toThrow(/over/);
+    expect(() => db.exec("UPDATE memories SET text = 'later'")).toThrow(/over/);
+    expect(() => db.exec("DELETE FROM memories")).toThrow(/over/);
+  });
+
+  it("keep a felt score's note with it, locked", () => {
+    db.exec(`INSERT INTO felt_scores (meeting_id, scope, score, note, entered_at, device_id)
+             VALUES ('y1', 'overall', 64, 'A slow spring', '${T}', 'laptop')`);
+    expect(db.prepare("SELECT note FROM felt_scores").get()).toEqual({ note: "A slow spring" });
+    expect(() => db.exec("UPDATE felt_scores SET note = NULL")).toThrow(/lock/);
+  });
+
+  it("keep one vision, any number of stepping stones, and every dated change", () => {
+    const item = (id: string, kind: string) =>
+      db.prepare("INSERT INTO trajectory_items (id, kind, created_at, device_id) VALUES (?, ?, ?, 'laptop')").run(id, kind, T);
+    item("v", "vision");
+    item("s1", "stepping-stone");
+    item("s2", "stepping-stone");
+    expect(() => item("v2", "vision")).toThrow(/UNIQUE/);
+    expect(() => item("x", "someday")).toThrow(/CHECK/);
+
+    const version = (itemId: string, text: string, retired: number, reason: string | null, meeting: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO trajectory_versions (item_id, effective_on, text, retired, reason, meeting_id, recorded_at, device_id)
+           VALUES (?, '2026-12-31', ?, ?, ?, ?, ?, 'laptop')`,
+        )
+        .run(itemId, text, retired, reason, meeting, T);
+    version("v", "A quiet house by the sea", 0, null, null);
+    expect(() => version("s1", "Learn to sail", 1, null, null)).toThrow(/CHECK/);
+    expect(() => version("v", "A house by a lake", 0, null, "y1")).toThrow(/CHECK/);
+    version("v", "A house by a lake", 0, "Moved inland", "y1");
+    expect(() => db.exec("UPDATE trajectory_versions SET text = 'x'")).toThrow(/kept as they were/);
+    expect(() => db.exec("DELETE FROM trajectory_items")).toThrow(/never deleted/);
+  });
+
+  it("keep drafts as plain editable text", () => {
+    db.exec(`INSERT INTO drafts (key, text, updated_at) VALUES ('vision', 'A quiet', '${T}')`);
+    db.exec("UPDATE drafts SET text = 'A quiet house'");
+    db.exec("DELETE FROM drafts");
+    expect(db.prepare("SELECT count(*) AS n FROM drafts").get()).toEqual({ n: 0 });
+  });
+
+  it("keep each meeting's question draw as it was made, and one meeting per period", () => {
+    const meeting = (id: string, kind: string, start: string) =>
+      db
+        .prepare(
+          `INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id)
+           VALUES (?, ?, ?, '2027-04-04', ?, 'laptop')`,
+        )
+        .run(id, kind, start, T);
+    meeting("dq1", "quarterly", "2026-12-28");
+    expect(() => meeting("dq1b", "quarterly", "2026-12-28")).toThrow(/UNIQUE/);
+    meeting("dy1", "yearly", "2026-12-28");
+    const draw = (position: number, prompt: string) =>
+      db
+        .prepare(
+          `INSERT INTO question_draws (meeting_id, position, bucket, prompt, drawn_at, device_id)
+           VALUES ('dq1', ?, 'b', ?, ?, 'laptop')`,
+        )
+        .run(position, prompt, T);
+    draw(0, "What surprised you?");
+    expect(() => draw(1, "What surprised you?")).toThrow(/UNIQUE/);
+    expect(() => draw(0, "Another?")).toThrow(/UNIQUE/);
+    expect(() => db.exec("UPDATE question_draws SET prompt = 'x'")).toThrow(/kept as it was made/);
+    expect(() => db.exec("DELETE FROM question_draws")).toThrow(/kept as it was made/);
+  });
+});
+
+describe("the faith preference (migration 5, ADR-0021)", () => {
+  const entry = (key: string, value: string, at = T) =>
+    db.prepare("INSERT INTO profile_entries (key, value, recorded_at, device_id) VALUES (?, ?, ?, 'laptop')").run(key, value, at);
+
+  it("keeps the preference and its tradition as profile entries, newest wins", () => {
+    entry("faith", "spiritual", "2027-01-01T00:00:00.000Z");
+    entry("faith", "faith", "2027-02-01T00:00:00.000Z");
+    entry("tradition", "christian", "2027-02-01T00:00:00.000Z");
+    entry("tradition", "", "2027-03-01T00:00:00.000Z");
+    const current = db.prepare("SELECT key, value FROM profile_current WHERE key IN ('faith', 'tradition') ORDER BY key").all();
+    expect(current).toEqual([{ key: "faith", value: "faith" }, { key: "tradition", value: "" }]);
+  });
+
+  it("refuses a preference or tradition Waystone doesn't know, and leaves other keys alone", () => {
+    expect(() => entry("faith", "religious")).toThrow(/faith preference/);
+    expect(() => entry("faith", "")).toThrow(/faith preference/);
+    expect(() => entry("tradition", "Christian")).toThrow(/tradition/);
+    expect(() => entry("tradition", "-christian")).toThrow(/tradition/);
+    expect(() => entry("tradition", "faith:christian")).toThrow(/tradition/);
+    expect(() => entry("tradition", "other-way")).not.toThrow();
+    expect(() => entry("name", "Sam")).not.toThrow();
+  });
+});

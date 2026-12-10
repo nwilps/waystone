@@ -1,0 +1,41 @@
+# DRAFT: placeholder pool for Noah to replace. Nothing here is final.
+#
+# The yearly meeting's question pool (ADR-0004): a few are drawn at random for
+# each meeting, avoiding recent repeats. One question per line, grouped under
+# a [bucket] line; bucket names are never shown.
+#
+# Tags (ADR-0021): a question can end with quiet @tags, and a [bucket] line
+# can too, tagging every question under it. Tags are never shown. Untagged
+# questions are for everyone, gratitude included. @spiritual is for
+# "Spiritual, not religious" and "Include faith and God"; @faith for "Include
+# faith and God"; @faith:christian (or another tradition's name) for that
+# tradition, on top of the faith questions. A tradition is offered only while
+# some question carries its tag.
+
+[looking-back]
+What was the best day of the year?
+What was the hardest week?
+What changed without you noticing?
+
+[people]
+Who mattered most this year?
+Who did you lose touch with?
+
+[self]
+What do you believe now that you didn't a year ago?
+What habit would you keep for life?
+
+[ahead]
+What do you want more of next year?
+What do you want less of?
+
+[meaning] @spiritual
+What gave this year its meaning?
+What practice of stillness or reflection would you keep?
+
+[faith] @faith
+How did your faith grow or change this year?
+What would you like to bring to God about the year ahead?
+
+[faith-christian] @faith:christian
+Which part of the Bible would you like to spend time with next year?

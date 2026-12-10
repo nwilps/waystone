@@ -1,0 +1,41 @@
+# DRAFT: placeholder wording for Noah to replace. Nothing here is final.
+#
+# What Waystone says at each scripted moment of a quarterly meeting
+# (ADR-0010). Each [section] is one moment; each line under it is one
+# paragraph. Lines starting with # are comments. {name}, {quarter} and
+# {next-quarter} are filled in.
+
+[opening]
+Welcome back, {name}. This is the meeting for {quarter}.
+First a few questions, then your scores as they felt, then what was tracked.
+Everything saves as you go. You can stop and come back to this exact spot.
+
+[questions]
+Answer in your own words. Nothing here is graded.
+
+[felt-overall]
+Before any numbers: how did {quarter} feel, overall, from 0 to 100? Go with your gut. Once it's in, it stays.
+
+[felt-categories]
+Now each area, the same way.
+
+[felt-goals]
+And each goal.
+
+[reveal]
+Your scores are locked. Here is what was tracked.
+
+[memories]
+The moments from this quarter worth keeping. One line each.
+
+[tasks]
+Some tasks are still open. Carry each one into {next-quarter}, or drop it. Either way, say why.
+
+[changes]
+Anything to change for {next-quarter}? Areas, levels, goals, targets. Each change needs a reason, so the record shows it.
+
+[focus]
+Pick one area to lead {next-quarter}, if one should.
+
+[close]
+That's the meeting. Lay the stone, and Waystone writes it out as your report.
