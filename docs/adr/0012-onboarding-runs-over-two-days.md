@@ -4,6 +4,9 @@
 
 *Added to by ADR-0017: it is started from the dashboard, which a fresh install opens on.*
 
+*Changed by ADR-0018: day two's goals are guided area by area, a load check and a review come before
+the first stone, and the path is revealed as it is laid.*
+
 The first meeting is the onboarding, split over two days at the turn of the year.
 
 **Day one (Dec 30): looking back.** There is no tracked data yet, so it is pure reflection. Name and

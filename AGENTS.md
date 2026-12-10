@@ -5,7 +5,9 @@ Markdown report written at the end of each meeting. See [`README.md`](README.md)
 
 **Status: foundations, onboarding, dashboard, meetings and reports.** Built: the Tauri shell, the
 SQLite database with its migrations, typed data commands, automatic backups and the zip Back up
-(`src-tauri/`), the scoring engine (`src/scoring/`), the two-day onboarding (ADR-0012), the
+(`src-tauri/`), the scoring engine (`src/scoring/`), the two-day onboarding (ADR-0012, with the
+guided goals, load check and review of ADR-0018), missed meetings waiting until held or skipped
+(ADR-0019), the
 dashboard (ADR-0015), the quarterly and two-day yearly meetings with the felt-vs-tracked reveal
 (ADR-0010), and the Markdown reports (ADR-0002, ADR-0013). The Past view lists the stones and can
 write a report again; charts, the cairn history, Signals notes and time capsules are not started.
@@ -23,7 +25,8 @@ Don't build ahead of the design.
   missing days), 0008 (qualitative), 0009 (1–10 goals and Signals), 0011 (tasks).
 - What the user sees, and when: 0010 (the blind felt score), 0012 (onboarding), 0013 (what a
   report contains), 0015 (app layout), 0016 (smaller decisions: backfill, trajectory, day end,
-  name and birthday, and more), 0017 (a fresh install opens on the dashboard).
+  name and birthday, and more), 0017 (a fresh install opens on the dashboard), 0018 (the
+  onboarding's guided goals, load check and review), 0019 (a missed meeting waits).
 
 A new decision gets a new ADR, numbered next, saying who decided it and when. An ADR that changes an
 earlier one says so at its top, and the earlier one gets a line pointing at it.
@@ -52,11 +55,15 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   dashboard, which starts the onboarding until it is finished (ADR-0017).
   - `src/data/` — the typed client for the Tauri commands. The only way to the data.
   - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
-    states, countdown, ages, suggestions; for meetings: availability windows, the question draw,
-    the reveal's staging in `reveal.ts`, task review, period scores and the report's Markdown in
-    `report.ts`). No DOM; unit-tested in `test/app/logic/`.
+    states, countdown, ages, suggestions; for the onboarding: guided goals and what 100 means,
+    the load check with its tunable thresholds in `load.ts`, merging areas; for meetings:
+    availability windows and missed meetings, the question draw, the reveal's staging in
+    `reveal.ts`, task review, period scores and the report's Markdown in `report.ts`). No DOM;
+    unit-tested in `test/app/logic/`.
   - `src/screens/` and `src/ui/` — the screens, and the small pieces they share. Every meeting,
-    the onboarding included, runs in `stepper.ts`; steps both use are in `shared-steps.ts`.
+    the onboarding included, runs in `stepper.ts`; steps both use are in `shared-steps.ts`. A step
+    can page within itself (`advance`/`retreat`, the guided goals) and jump to another (`goTo`,
+    the review's Edit links).
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
     enforced by `test/app/no-styling-literals.test.ts`.
 - `content/` — text that ships with the app (ADR-0004): prompts and meeting scripts, one entry per
@@ -88,7 +95,10 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   why; one of the two is a bug. Where an ADR's example and its rule disagree, follow the rule, test
   it, and raise the disagreement in the pull request.
 - **Plain English in the interface.** Say what happened in words a person would use. No toasts.
-  Icons are Lucide.
+  Icons are Lucide. In what the user reads, say "the paper", never "the page".
+- **A meeting ends with its report, or not at all.** Build the report first, then finish the
+  meeting and keep the copy together (`finish_meeting_with_report`). A failed backup or report
+  file is said quietly; it never stops the app or loses data.
 - **Only invented example data** in tests and fixtures. Nothing personal, ever, and no question-pool
   content outside the pool's own files (ADR-0004).
 - **If an interface needs a caption explaining how to use it, fix the interface.**
