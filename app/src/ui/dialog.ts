@@ -3,7 +3,10 @@
  * and the close button both close it, and focus returns where it was.
  */
 import { X } from "lucide";
+import { copyFrom } from "../logic/copy.ts";
 import { button, h } from "./dom.ts";
+
+const t = copyFrom("interface/everyday.txt");
 
 export interface Dialog {
   readonly body: HTMLElement;
@@ -15,7 +18,7 @@ export function openDialog(title: string, onClose?: () => void): Dialog {
   const dialog = h(
     "dialog",
     { class: "dialog" },
-    h("header", { class: "dialog-header" }, h("h2", {}, title), button("Close", () => dialog.close(), { icon: X, iconOnly: true, className: "icon-button" })),
+    h("header", { class: "dialog-header" }, h("h2", {}, title), button(t("dialog.close"), () => dialog.close(), { icon: X, iconOnly: true, className: "icon-button" })),
     body,
   );
   dialog.addEventListener("close", () => {

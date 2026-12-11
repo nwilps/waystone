@@ -1,0 +1,460 @@
+# DRAFT: placeholder wording for Noah to replace. Nothing here is final.
+#
+# The everyday screens' own words (ADR-0027): the dashboard, the check-in,
+# the calendar, Settings, Past, memories and Add task, and the countdown,
+# week counts and notices they show.
+#
+# Format: a [key] line naming where the words are used, then the words on
+# ONE line under it. Words in {braces} are filled in by the app: keep them,
+# move them freely. Lines starting with # are comments.
+
+# ---- dashboard
+
+[dashboard.add-task]
+Add task
+
+[dashboard.past]
+Past
+
+[dashboard.settings]
+Settings
+
+[dashboard.welcome-name]
+Welcome, {name}!
+
+[dashboard.friend]
+friend
+
+[dashboard.welcome]
+Welcome!
+
+[dashboard.today-label]
+Today's check-in
+
+[dashboard.first-meeting-carry-on]
+Carry on with your first meeting
+
+[dashboard.first-meeting-start]
+Start your first meeting
+
+[dashboard.skip-why-label]
+Why skip it
+
+[dashboard.skip-why-placeholder]
+Why skip it? (it's kept with your history)
+
+[dashboard.skip-meeting]
+Skip the {meeting} meeting
+
+[dashboard.skip-needs-reason]
+Say why, so the record shows it.
+
+[dashboard.skip-it]
+Skip it
+
+[dashboard.meeting-carry-on]
+Carry on with the meeting
+
+[dashboard.meeting-hold]
+Hold it now
+
+[dashboard.meeting-start]
+Start the meeting
+
+[dashboard.meeting-start-early]
+Start the {meeting} meeting early
+
+# ---- countdown
+
+[countdown.yearly]
+Yearly meeting
+
+[countdown.quarterly]
+Quarterly meeting
+
+[countdown.today]
+{what} today.
+
+[countdown.tomorrow]
+{what} tomorrow, {when}.
+
+[countdown.days]
+{what} in {days} days, on {when}.
+
+[countdown.one-day]
+{day} {month}
+
+[countdown.day-range]
+{first}–{last} {month}
+
+[countdown.january]
+January
+
+[countdown.february]
+February
+
+[countdown.march]
+March
+
+[countdown.april]
+April
+
+[countdown.may]
+May
+
+[countdown.june]
+June
+
+[countdown.july]
+July
+
+[countdown.august]
+August
+
+[countdown.september]
+September
+
+[countdown.october]
+October
+
+[countdown.november]
+November
+
+[countdown.december]
+December
+
+# ---- notices
+
+[notices.backup-failed]
+Today's automatic backup couldn't be made. {problem} Your data is still saved; Waystone tries again next time it opens.
+
+# ---- check-in
+
+[check-in.nothing-yet]
+Nothing to log yet. Your goals are set at your first meeting.
+
+[check-in.signals]
+Signals
+
+[check-in.no-signals]
+No Signals yet.
+
+[check-in.amount]
+amount
+
+[check-in.not-a-number]
+That needs to be a number.
+
+[check-in.session-label]
+Did a session
+
+[check-in.session-done]
+Did it
+
+[check-in.session-not-done]
+Not today
+
+[check-in.session-rating]
+How {goal} went
+
+[check-in.this-week]
+this week
+
+[check-in.clear-entry]
+Clear this entry
+
+[check-in.due]
+due {date}
+
+[check-in.goals-start]
+Your goals start on {date}.
+
+[check-in.nothing-today]
+Nothing to log on this day.
+
+[check-in.clear-rating]
+Clear this rating
+
+[check-in.own-signal-label]
+A Signal of your own
+
+[check-in.own-signal-placeholder]
+One of your own
+
+[check-in.pick-one]
+Pick one, or name your own.
+
+[check-in.signal-explained]
+A Signal is something you notice each day and rate from 1 to 10 at your check-in. It is never scored: it shows the weather of your life, not how well you did.
+
+[check-in.signal-offer]
+One or two is plenty. Would you like to start with any of these?
+
+[check-in.suggested-label]
+Suggested Signals
+
+[check-in.start-rating]
+Start rating these
+
+[check-in.not-now]
+Not now
+
+# ---- week counts
+
+[week-counts.sessions]
+sessions
+
+[week-counts.rated-this-week]
+rated this week
+
+[week-counts.not-rated-this-week]
+not rated yet this week
+
+[week-counts.rated-days]
+rated {done} of {target} days
+
+[week-counts.limit-this-week]
+{done} this week
+
+[week-counts.limit]
+{done}, limit {target}
+
+[week-counts.this-week]
+{done}{unit} this week
+
+[week-counts.of]
+{done} of {target}{unit}
+
+# ---- calendar
+
+[calendar.label]
+Check-in calendar
+
+[calendar.full]
+fully logged
+
+[calendar.partial]
+partly logged
+
+[calendar.empty]
+nothing logged
+
+[calendar.nothing-to-log]
+nothing to log
+
+[calendar.future]
+still to come
+
+[calendar.day-label]
+{day}: {state}
+
+[calendar.earlier]
+Earlier month
+
+[calendar.later]
+Later month
+
+[calendar.mon]
+Mon
+
+[calendar.tue]
+Tue
+
+[calendar.wed]
+Wed
+
+[calendar.thu]
+Thu
+
+[calendar.fri]
+Fri
+
+[calendar.sat]
+Sat
+
+[calendar.sun]
+Sun
+
+# ---- add task
+
+[add-task.title]
+Add task
+
+[add-task.no-areas]
+Tasks belong to an area. Add an area in Settings first.
+
+[add-task.submit]
+Add task
+
+# ---- settings
+
+[settings.title]
+Settings
+
+[settings.plan]
+Areas, goals and Signals
+
+[settings.plan-none]
+None yet. You set them up at your first meeting.
+
+[settings.you]
+You
+
+[settings.name]
+Name
+
+[settings.birthday]
+Birthday
+
+[settings.early-label]
+Let the next meeting start early
+
+[settings.reports]
+Reports and meetings
+
+[settings.report-folder]
+Reports are written to {folder}
+
+[settings.no-report-folder]
+No folder chosen yet. Waystone keeps a copy of every report until you choose one.
+
+[settings.change-folder]
+Change folder
+
+[settings.choose-folder]
+Choose folder
+
+[settings.early]
+Let the next meeting start early, for trying it out
+
+[settings.back-up]
+Back up everything
+
+[settings.saved-to]
+Saved to {path}
+
+[settings.open-data-folder]
+Open data folder
+
+[settings.backup-daily]
+Daily copy
+
+[settings.backup-before-update]
+Before an update
+
+[settings.backup-before-restore]
+Before a restore
+
+[settings.restore]
+Restore
+
+[settings.restore-confirm]
+Restore this copy? Everything entered since it was made will be replaced. The current data is copied aside first, so this can be undone.
+
+[settings.cancel]
+Cancel
+
+[settings.backups]
+Backups
+
+[settings.no-backups]
+No copies yet. One is made each day you open Waystone.
+
+# ---- past
+
+[past.first-meeting]
+The first meeting
+
+[past.yearly-meeting]
+{label} yearly meeting
+
+[past.meeting]
+{label} meeting
+
+[past.title]
+Past
+
+[past.write-again]
+Write it again
+
+[past.write-report]
+Write its report
+
+[past.stones]
+Stones
+
+[past.nothing-yet]
+Nothing here yet.
+
+[past.stones-to-come]
+Each meeting lays a stone here, starting with your first meeting.
+
+[past.quarterly-to-come]
+Each meeting lays a stone here, starting with your first quarterly meeting.
+
+[past.memories]
+Memories
+
+# ---- memories
+
+[memories.a-memory]
+A memory
+
+[memories.add]
+Add a memory
+
+[memories.gather]
+Your memories gather here, one a day.
+
+[memories.another]
+Another memory
+
+[memories.off-dashboard]
+Not on the dashboard
+
+[memories.field-label]
+One memory, in a sentence
+
+[memories.year-label]
+The year it belongs to
+
+[memories.describe]
+Describe one memory in a single sentence.
+
+[memories.from]
+From
+
+[memories.keep-change]
+Keep the change
+
+[memories.keep]
+Keep it
+
+[memories.needs-words]
+A memory needs a few words.
+
+[memories.from-dashboard]
+Added on the dashboard
+
+[memories.from-a-meeting]
+From a meeting
+
+[memories.from-meeting]
+From {meeting}
+
+[memories.none]
+No memories yet. Each meeting asks for a few, and you can add one from the dashboard any time.
+
+[memories.not-on-dashboard]
+not on the dashboard
+
+[memories.change]
+Change "{memory}"
+
+[memories.back-on-dashboard]
+Back on the dashboard
+
+# ---- dialogs
+
+[dialog.close]
+Close

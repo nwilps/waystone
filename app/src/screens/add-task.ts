@@ -4,24 +4,27 @@
  */
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { activeItems } from "../logic/versions.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { h } from "../ui/dom.ts";
 import { taskQuarter } from "./check-in.ts";
 import { goalForm } from "./goal-form.ts";
 
+const t = copyFrom("interface/everyday.txt");
+
 export async function addTaskDialog(client: Client, today: Day, onAdded: () => void): Promise<void> {
   const categories = activeItems(await client.listCategories(), today).map((c) => c.item);
-  const dialog = openDialog("Add task");
+  const dialog = openDialog(t("add-task.title"));
   if (categories.length === 0) {
-    dialog.body.append(h("p", {}, "Tasks belong to an area. Add an area in Settings first."));
+    dialog.body.append(h("p", {}, t("add-task.no-areas")));
     return;
   }
   dialog.body.append(
     goalForm({
       categories,
       choices: ["task"],
-      submitText: "Add task",
+      submitText: t("add-task.submit"),
       onCancel: () => dialog.close(),
       onSubmit: async (result) => {
         await client.saveTaskVersion({
