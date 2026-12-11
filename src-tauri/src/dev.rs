@@ -37,7 +37,7 @@ pub fn enabled() -> bool {
     allowed_when(cfg!(debug_assertions), std::env::var(ENV).ok().as_deref())
 }
 
-fn require(on: bool) -> Result<()> {
+pub fn require(on: bool) -> Result<()> {
     if on {
         Ok(())
     } else {

@@ -121,6 +121,10 @@ export function createClient(invoke: Invoke = tauriInvoke) {
     devEndScratch: () => invoke<void>("dev_end_scratch"),
     /** Asks where to save, never over a file. Null when cancelled. */
     devSaveFlowMap: (markdown: string) => invoke<string | null>("dev_save_flow_map", { markdown }),
+    // DEV-TOOLS (ADR-0027): the wording editor, only inside the repo's content/ folder.
+    devReadContent: (path: string) => invoke<string>("dev_read_content", { path }),
+    /** Writes all or none: refused if any file no longer holds what it is `expected` to. */
+    devWriteContent: (files: readonly { path: string; text: string; expected: string }[]) => invoke<void>("dev_write_content", { files }),
   };
 }
 
