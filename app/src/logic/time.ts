@@ -5,6 +5,9 @@
  * is stored. Pure: no DOM.
  */
 import type { StepReached } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 /** A gap between two steps longer than this counts as this. Tunable. */
 export const ACTIVE = { gapCapMinutes: 20 } as const;
@@ -27,10 +30,10 @@ export function activeMinutes(reached: readonly StepReached[], until?: string): 
 
 /** "about 25 minutes", "about an hour", "about 2½ hours": rounded, as a person would say it. */
 export function aboutDuration(minutes: number): string {
-  if (minutes < 8) return "a few minutes";
-  if (minutes < 45) return `about ${Math.round(minutes / 5) * 5} minutes`;
-  if (minutes < 75) return "about an hour";
+  if (minutes < 8) return t("time.few-minutes");
+  if (minutes < 45) return t("time.minutes", { minutes: Math.round(minutes / 5) * 5 });
+  if (minutes < 75) return t("time.an-hour");
   const halves = Math.round(minutes / 30);
   const hours = Math.floor(halves / 2);
-  return `about ${hours}${halves % 2 === 1 ? "½" : ""} hours`;
+  return t("time.hours", { hours: `${hours}${halves % 2 === 1 ? "½" : ""}` });
 }

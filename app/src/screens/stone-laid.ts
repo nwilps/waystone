@@ -5,19 +5,22 @@
 import { ArrowRight, FolderOpen } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { ReportWrite } from "../data/types.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { cairn } from "../ui/cairn.ts";
 import { button, fill, h } from "../ui/dom.ts";
 
+const t = copyFrom("interface/shared.txt");
+
 /** One sentence for what came of writing a report. */
 export function reportWords(write: ReportWrite): string {
-  if (write.path) return `Your report is written: ${write.path}`;
-  if (write.problem) return `${write.problem} Waystone keeps its own copy, so nothing is lost.`;
-  return "Waystone keeps a copy of your report. Choose a folder to write it to.";
+  if (write.path) return t("stone.report-written", { path: write.path });
+  if (write.problem) return t("stone.report-problem", { problem: write.problem });
+  return t("stone.report-kept");
 }
 
 export function stoneLaid(screen: HTMLElement, client: Client, meetingId: string, write: ReportWrite, heading: string, onDone: () => void, large = true, extra: Node | null = null): void {
   const status = h("p", { class: "report-status", role: "status" }, reportWords(write));
-  const choose = button("Choose a folder for reports", async () => {
+  const choose = button(t("stone.choose-folder"), async () => {
     try {
       const settings = await client.chooseReportFolder();
       if (!settings.reportFolder) return;
@@ -37,7 +40,7 @@ export function stoneLaid(screen: HTMLElement, client: Client, meetingId: string
       cairn(large ? 3 : 1),
       extra,
       status,
-      h("div", { class: "actions" }, write.path ? null : choose, button("Back to the dashboard", () => onDone(), { icon: ArrowRight })),
+      h("div", { class: "actions" }, write.path ? null : choose, button(t("stone.back-to-dashboard"), () => onDone(), { icon: ArrowRight })),
     ),
   );
 }

@@ -5,16 +5,19 @@
  */
 import type { StyleConfig } from "../../../src/scoring/types.ts";
 import type { Category, GoalVersion, Priority } from "../data/types.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { PRIORITY_WORDS, whatHundredMeans } from "../logic/guided-goals.ts";
 import { latest } from "../logic/versions.ts";
 import { choiceOf, defaultConfig, STYLE_CHOICES, type StyleChoice } from "../logic/styles.ts";
 import { button, h, note } from "../ui/dom.ts";
 import { segmented } from "../ui/inputs.ts";
 
+const t = copyFrom("interface/shared.txt");
+
 export const PRIORITIES: readonly { value: Priority; text: string }[] = [
-  { value: "High", text: "High" },
-  { value: "Medium", text: "Medium" },
-  { value: "Low", text: "Low" },
+  { value: "High", get text() { return t("goal-form.priority-high"); } },
+  { value: "Medium", get text() { return t("goal-form.priority-medium"); } },
+  { value: "Low", get text() { return t("goal-form.priority-low"); } },
 ];
 
 export interface GoalFormResult {
@@ -56,7 +59,7 @@ function select<V extends string>(label: string, options: readonly V[], value: V
   );
 }
 
-const perWords = (per: string) => `a ${per}`;
+const perWords = (per: string) => t("goal-form.per", { per });
 
 /** The fields for one style's settings, read back through `current()`. */
 function configFields(start: StyleConfig): { element: HTMLElement; current: () => StyleConfig } {
@@ -68,19 +71,19 @@ function configFields(start: StyleConfig): { element: HTMLElement; current: () =
       element = h(
         "p",
         { class: "config" },
-        number("Times", start.times, 1, null, (times) => set({ ...(config as typeof start), times })),
-        " times ",
-        select("Per", ["day", "week", "month"] as const, start.per, (per) => set({ ...(config as typeof start), per }), perWords),
+        number(t("goal-form.times-label"), start.times, 1, null, (times) => set({ ...(config as typeof start), times })),
+        ` ${t("goal-form.times")} `,
+        select(t("goal-form.per-label"), ["day", "week", "month"] as const, start.per, (per) => set({ ...(config as typeof start), per }), perWords),
       );
       break;
     case "negative-frequency":
       element = h(
         "p",
         { class: "config" },
-        "At most ",
-        number("Limit", start.limit, 0, null, (limit) => set({ ...(config as typeof start), limit })),
+        `${t("goal-form.at-most")} `,
+        number(t("goal-form.limit-label"), start.limit, 0, null, (limit) => set({ ...(config as typeof start), limit })),
         " ",
-        select("Per", ["day", "week", "month", "quarter"] as const, start.per, (per) => set({ ...(config as typeof start), per }), perWords),
+        select(t("goal-form.per-label"), ["day", "week", "month", "quarter"] as const, start.per, (per) => set({ ...(config as typeof start), per }), perWords),
       );
       break;
     case "qualitative":
@@ -89,28 +92,28 @@ function configFields(start: StyleConfig): { element: HTMLElement; current: () =
         element = h(
           "p",
           { class: "config" },
-          number("Amount", start.target.amount, 1, null, (amount) => set({ ...c(), target: { ...c().target, amount } })),
+          number(t("goal-form.amount-label"), start.target.amount, 1, null, (amount) => set({ ...c(), target: { ...c().target, amount } })),
           " ",
           h("input", {
             type: "text",
             class: "unit",
-            "aria-label": "Unit",
-            placeholder: "words",
+            "aria-label": t("goal-form.unit-label"),
+            placeholder: t("goal-form.unit-placeholder"),
             value: start.unit ?? "",
             oninput: (e: Event) => set({ ...c(), unit: (e.target as HTMLInputElement).value.trim() }),
           }),
           " ",
-          select("Per", ["session", "week", "month", "year"] as const, start.target.per, (per) => set({ ...c(), target: { ...c().target, per } }), perWords),
-          ", over ",
-          number("Sessions a week", start.sessionsPerWeek, 1, 7, (sessionsPerWeek) => set({ ...c(), sessionsPerWeek })),
-          " sessions a week",
+          select(t("goal-form.per-label"), ["session", "week", "month", "year"] as const, start.target.per, (per) => set({ ...c(), target: { ...c().target, per } }), perWords),
+          `${t("goal-form.over")} `,
+          number(t("goal-form.sessions-label"), start.sessionsPerWeek, 1, 7, (sessionsPerWeek) => set({ ...c(), sessionsPerWeek })),
+          ` ${t("goal-form.sessions")}`,
         );
       } else {
         element = h(
           "p",
           { class: "config" },
-          number("Sessions a week", start.sessionsPerWeek, 1, 7, (sessionsPerWeek) => set({ ...(config as typeof start), sessionsPerWeek })),
-          " sessions a week, each rated 1 to 10",
+          number(t("goal-form.sessions-label"), start.sessionsPerWeek, 1, 7, (sessionsPerWeek) => set({ ...(config as typeof start), sessionsPerWeek })),
+          ` ${t("goal-form.sessions-rated")}`,
         );
       }
       break;
@@ -118,11 +121,11 @@ function configFields(start: StyleConfig): { element: HTMLElement; current: () =
       element = h(
         "p",
         { class: "config" },
-        "Rated ",
-        select("How often", ["daily", "weekly"] as const, start.cadence, (cadence) => set({ ...(config as typeof start), cadence })),
-        ", aiming for ",
-        number("Target rating", start.target, 1, 10, (target) => set({ ...(config as typeof start), target })),
-        " out of 10",
+        `${t("goal-form.rated")} `,
+        select(t("goal-form.cadence-label"), ["daily", "weekly"] as const, start.cadence, (cadence) => set({ ...(config as typeof start), cadence })),
+        `${t("goal-form.aiming")} `,
+        number(t("goal-form.target-label"), start.target, 1, 10, (target) => set({ ...(config as typeof start), target })),
+        ` ${t("goal-form.out-of")}`,
       );
       break;
   }
@@ -159,22 +162,22 @@ export function goalForm(options: {
   let priority: Priority = editing?.priority ?? "Medium";
   const problem = note();
 
-  const name = h("input", { type: "text", class: "wide", "aria-label": "Name", placeholder: "Name it", value: editing?.name ?? "" });
+  const name = h("input", { type: "text", class: "wide", "aria-label": t("goal-form.name"), placeholder: t("goal-form.name-placeholder"), value: editing?.name ?? "" });
   const category = h(
     "select",
-    { "aria-label": "Area" },
+    { "aria-label": t("goal-form.area") },
     options.categories.map((c) => {
       const v = latest(c);
       return h("option", { value: c.id, selected: c.id === (editing?.categoryId ?? options.categoryId) }, v?.name ?? "");
     }),
   );
-  const due = h("input", { type: "date", "aria-label": "Due (optional)" });
+  const due = h("input", { type: "date", "aria-label": t("goal-form.due") });
   const settings = h("div", { class: "config-slot" });
   let fields: ReturnType<typeof configFields> | undefined;
   const drawSettings = () => {
     if (choice === "task") {
       fields = undefined;
-      settings.replaceChildren(h("label", { class: "field" }, "Due (optional) ", due));
+      settings.replaceChildren(h("label", { class: "field" }, `${t("goal-form.due")} `, due));
     } else if (choice === "signal") {
       fields = undefined;
       settings.replaceChildren();
@@ -193,12 +196,12 @@ export function goalForm(options: {
     if (!options.showMeaning) return;
     const config = fields?.current();
     meaning.textContent =
-      choice === "signal" ? "Signals are rated daily and never scored." : whatHundredMeans(name.value, config ? { config } : { task: { dueOn: due.value || null } });
+      choice === "signal" ? t("goal-form.signal-meaning") : whatHundredMeans(name.value, config ? { config } : { task: { dueOn: due.value || null } });
   };
 
   const styles = h(
     "select",
-    { "aria-label": "How it's tracked", disabled: offered.length === 1 },
+    { "aria-label": t("goal-form.tracked-label"), disabled: offered.length === 1 },
     offered.map((c) => h("option", { value: c.key, selected: c.key === choice }, c.label)),
   );
   styles.addEventListener("change", () => {
@@ -206,31 +209,31 @@ export function goalForm(options: {
     drawSettings();
   });
 
-  const categoryRow = h("label", { class: "field" }, "Area ", category);
+  const categoryRow = h("label", { class: "field" }, `${t("goal-form.area")} `, category);
   const priorityRow = options.plainPriority
     ? h("div", { class: "field stacked" }, h("span", {}, options.plainPriority), segmented(options.plainPriority, PRIORITY_WORDS, priority, (p) => (priority = p)))
-    : h("div", { class: "field" }, "Priority ", segmented("Priority", PRIORITIES, priority, (p) => (priority = p)));
-  const elevated = h("input", { type: "checkbox", "aria-label": "Elevated", checked: editing?.elevated ?? false });
-  const elevatedRow = h("label", { class: "field check" }, elevated, " Elevated: also counts on its own in the overall score");
-  const effective = h("input", { type: "date", "aria-label": "From", value: options.dated?.today ?? "" });
-  const reason = h("input", { type: "text", class: "wide", "aria-label": "Why", placeholder: "Why? (it goes in the next report)" });
+    : h("div", { class: "field" }, `${t("goal-form.priority")} `, segmented(t("goal-form.priority"), PRIORITIES, priority, (p) => (priority = p)));
+  const elevated = h("input", { type: "checkbox", "aria-label": t("goal-form.elevated"), checked: editing?.elevated ?? false });
+  const elevatedRow = h("label", { class: "field check" }, elevated, ` ${t("goal-form.elevated-detail")}`);
+  const effective = h("input", { type: "date", "aria-label": t("goal-form.from"), value: options.dated?.today ?? "" });
+  const reason = h("input", { type: "text", class: "wide", "aria-label": t("goal-form.why"), placeholder: t("goal-form.why-placeholder") });
 
   const form = h(
     "form",
     { class: "goal-form" },
-    h("label", { class: "field" }, "Name ", name),
-    h("label", { class: "field" }, "Tracked as ", styles),
+    h("label", { class: "field" }, `${t("goal-form.name")} `, name),
+    h("label", { class: "field" }, `${t("goal-form.tracked-as")} `, styles),
     settings,
     options.showMeaning ? meaning : null,
     categoryRow,
     priorityRow,
     elevatedRow,
-    options.dated ? h("label", { class: "field" }, "From ", effective) : null,
-    (options.dated && editing) || options.whyRequired ? h("label", { class: "field" }, "Why ", reason) : null,
+    options.dated ? h("label", { class: "field" }, `${t("goal-form.from")} `, effective) : null,
+    (options.dated && editing) || options.whyRequired ? h("label", { class: "field" }, `${t("goal-form.why")} `, reason) : null,
     h(
       "div",
       { class: "actions" },
-      options.onCancel ? button("Cancel", () => options.onCancel!(), { className: "button quiet" }) : null,
+      options.onCancel ? button(t("goal-form.cancel"), () => options.onCancel!(), { className: "button quiet" }) : null,
       button(options.submitText, () => undefined, { type: "submit" }),
     ),
     problem.element,
@@ -239,9 +242,9 @@ export function goalForm(options: {
   form.addEventListener("change", drawMeaning);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!name.value.trim()) return problem.say("Give it a name.");
-    if (options.dated && !effective.value) return problem.say("Pick the day it starts.");
-    if (options.whyRequired && !reason.value.trim()) return problem.say("Say why, so the record shows it.");
+    if (!name.value.trim()) return problem.say(t("goal-form.no-name"));
+    if (options.dated && !effective.value) return problem.say(t("goal-form.no-start"));
+    if (options.whyRequired && !reason.value.trim()) return problem.say(t("goal-form.no-why"));
     try {
       await options.onSubmit({
         choice,

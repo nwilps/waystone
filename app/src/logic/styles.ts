@@ -5,17 +5,20 @@
  */
 import { concreteTargets } from "../../../src/scoring/styles/qualitative.ts";
 import type { StyleConfig } from "../../../src/scoring/types.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 export type StyleChoice = "frequency" | "negative-frequency" | "concrete" | "vague" | "rating" | "task" | "signal";
 
 export const STYLE_CHOICES: readonly { readonly key: StyleChoice; readonly label: string }[] = [
-  { key: "frequency", label: "A habit: so many times a day, week or month" },
-  { key: "negative-frequency", label: "A limit: no more than so many" },
-  { key: "concrete", label: "An amount: words, pages, minutes" },
-  { key: "vague", label: "Sessions, each rated for how it went" },
-  { key: "rating", label: "A 1–10 rating with a target" },
-  { key: "task", label: "A one-off task" },
-  { key: "signal", label: "A Signal: rated daily, never scored" },
+  { key: "frequency", get label() { return t("styles.choice-frequency"); } },
+  { key: "negative-frequency", get label() { return t("styles.choice-negative-frequency"); } },
+  { key: "concrete", get label() { return t("styles.choice-concrete"); } },
+  { key: "vague", get label() { return t("styles.choice-vague"); } },
+  { key: "rating", get label() { return t("styles.choice-rating"); } },
+  { key: "task", get label() { return t("styles.choice-task"); } },
+  { key: "signal", get label() { return t("styles.choice-signal"); } },
 ];
 
 /** Sensible starting settings for each goal style. */
@@ -38,25 +41,25 @@ export function choiceOf(config: StyleConfig): StyleChoice {
   return config.style === "qualitative" ? config.kind : config.style;
 }
 
-const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
-const a = (per: string) => `a ${per}`;
+const times = (n: number) => (n === 1 ? t("styles.once") : n === 2 ? t("styles.twice") : t("styles.times", { count: n }));
 const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
 /** "3 times a week", "at most 2 a week", "500 words a session, 3 sessions a week". */
 export function describeConfig(config: StyleConfig): string {
   switch (config.style) {
     case "frequency":
-      return `${times(config.times)} ${a(config.per)}`;
+      return t("styles.frequency", { times: times(config.times), per: config.per });
     case "negative-frequency":
-      return config.limit === 0 ? `none ${a(config.per)}` : `at most ${number(config.limit)} ${a(config.per)}`;
+      return config.limit === 0 ? t("styles.none", { per: config.per }) : t("styles.at-most", { limit: number(config.limit), per: config.per });
     case "qualitative": {
-      const sessions = `${number(config.sessionsPerWeek)} session${config.sessionsPerWeek === 1 ? "" : "s"} a week`;
-      if (config.kind === "vague") return `${sessions}, each rated`;
+      const count = number(config.sessionsPerWeek);
+      const sessions = config.sessionsPerWeek === 1 ? t("styles.sessions-one", { sessions: count }) : t("styles.sessions-many", { sessions: count });
+      if (config.kind === "vague") return t("styles.vague", { sessions });
       const unit = config.unit?.trim() || "";
-      return `${number(config.target.amount)}${unit ? ` ${unit}` : ""} ${a(config.target.per)}, ${sessions}`;
+      return t("styles.concrete", { amount: `${number(config.target.amount)}${unit ? ` ${unit}` : ""}`, per: config.target.per, sessions });
     }
     case "rating":
-      return `rated ${config.cadence}, aiming for ${config.target}`;
+      return t("styles.rating", { cadence: config.cadence, target: config.target });
   }
 }
 

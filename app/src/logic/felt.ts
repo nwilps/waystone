@@ -6,15 +6,18 @@
  * keys, and which drafts to commit. Pure: no DOM.
  */
 import type { Draft, FeltScope, FeltScore, FeltToCommit } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 export const FELT = {
   /** The word under the slider, by where it sits: each up to and including its number. */
   words: [
-    { upTo: 19, word: "rough" },
-    { upTo: 39, word: "mixed" },
-    { upTo: 59, word: "steady" },
-    { upTo: 79, word: "good" },
-    { upTo: 100, word: "bright" },
+    { upTo: 19, get word() { return t("felt-slider.word-rough"); } },
+    { upTo: 39, get word() { return t("felt-slider.word-mixed"); } },
+    { upTo: 59, get word() { return t("felt-slider.word-steady"); } },
+    { upTo: 79, get word() { return t("felt-slider.word-good"); } },
+    { upTo: 100, get word() { return t("felt-slider.word-bright"); } },
   ],
   /** A soft detent every this many… */
   detentEvery: 10,

@@ -7,21 +7,26 @@
  */
 import type { Faith, FaithPreference } from "../data/types.ts";
 import type { Prompt } from "./content.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 export type { Faith, FaithPreference };
 
-/** The question on the first screen, and its answers, in order. */
-export const FAITH_QUESTION = "Waystone shapes its questions to the way you live. Some of them can turn to spirituality, faith or God. How much of that would you like?";
+/** The question on the first screen, and its answers, in order. Read when asked, so the words are always the file's. */
+export const faithQuestion = () => t("faith.question");
+/** The question as it read when the app started; `faithQuestion()` reads it fresh. */
+export const FAITH_QUESTION = faithQuestion();
 export const FAITH_CHOICES: readonly { readonly value: Faith; readonly text: string; readonly detail: string }[] = [
-  { value: "none", text: "Leave it out", detail: "No spiritual questions." },
-  { value: "spiritual", text: "Spiritual, not religious", detail: "Gratitude, meaning, stillness, meditation." },
-  { value: "faith", text: "Include faith and God", detail: "Your relationship with God, prayer, your faith." },
+  { value: "none", get text() { return t("faith.none"); }, get detail() { return t("faith.none-detail"); } },
+  { value: "spiritual", get text() { return t("faith.spiritual"); }, get detail() { return t("faith.spiritual-detail"); } },
+  { value: "faith", get text() { return t("faith.faith"); }, get detail() { return t("faith.faith-detail"); } },
 ];
 
-export const TRADITION_QUESTION = "Would you like questions from a particular tradition?";
+export const traditionQuestion = () => t("faith.tradition-question");
 /** The tradition choice that means none in particular. */
 export const GENERAL = "";
-export const GENERAL_TEXT = "Keep it general";
+export const generalText = () => t("faith.general");
 
 /** Before anyone has answered (an install from before the question): nothing spiritual. */
 export const NO_PREFERENCE: FaithPreference = { faith: "none", tradition: null };
