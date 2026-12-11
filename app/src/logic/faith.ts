@@ -11,7 +11,7 @@ import type { Prompt } from "./content.ts";
 export type { Faith, FaithPreference };
 
 /** The question on the first screen, and its answers, in order. */
-export const FAITH_QUESTION = "Some reflections can touch on faith and spirituality. What would you like?";
+export const FAITH_QUESTION = "Waystone shapes its questions to the way you live. Some of them can turn to spirituality, faith or God. How much of that would you like?";
 export const FAITH_CHOICES: readonly { readonly value: Faith; readonly text: string; readonly detail: string }[] = [
   { value: "none", text: "Leave it out", detail: "No spiritual questions." },
   { value: "spiritual", text: "Spiritual, not religious", detail: "Gratitude, meaning, stillness, meditation." },
@@ -38,9 +38,11 @@ export function isFor(tags: readonly string[], preference: FaithPreference): boo
   });
 }
 
-/** The questions for this person, in their order. */
+/** The questions for this person, in their order, each with only the follow-ups they are asked. */
 export function forPreference(prompts: readonly Prompt[], preference: FaithPreference): Prompt[] {
-  return prompts.filter((p) => isFor(p.tags, preference));
+  return prompts
+    .filter((p) => isFor(p.tags, preference))
+    .map((p) => (p.followUps.every((f) => isFor(f.tags, preference)) ? p : { ...p, followUps: p.followUps.filter((f) => isFor(f.tags, preference)) }));
 }
 
 /**
@@ -49,7 +51,7 @@ export function forPreference(prompts: readonly Prompt[], preference: FaithPrefe
  * listed.
  */
 export function traditionsIn(prompts: readonly Prompt[]): string[] {
-  const found = prompts.flatMap((p) => p.tags.flatMap((t) => TRADITION_TAG.exec(t)?.[1] ?? []));
+  const found = prompts.flatMap((p) => [...p.tags, ...p.followUps.flatMap((f) => f.tags)].flatMap((t) => TRADITION_TAG.exec(t)?.[1] ?? []));
   return [...new Set(found)];
 }
 

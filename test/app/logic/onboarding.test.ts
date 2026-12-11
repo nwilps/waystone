@@ -1,45 +1,59 @@
 import { describe, expect, it } from "vitest";
 import {
-  dayOf,
-  dayOneMinutes,
   formatDuration,
-  goalsPageOf,
+  halfOf,
   nextStep,
   onboardingSteps,
   onboardingYears,
+  pageOf,
   previousStep,
   resumeStep,
 } from "../../../app/src/logic/onboarding.ts";
 
 const at = (step: string, reachedAt: string) => ({ step, reachedAt });
 
-describe("the onboarding's steps (ADR-0012)", () => {
-  const steps = onboardingSteps(3);
+describe("the onboarding's steps (ADR-0012, ADR-0026)", () => {
+  const steps = onboardingSteps(3, [0, 2]);
 
-  it("ask name and birthday first, then the opening, one step per prompt, Memories, the felt score and the send-off", () => {
-    expect(steps.slice(0, 8)).toEqual(["profile", "opening", "reflect:0", "reflect:1", "reflect:2", "memories", "felt", "send-off"]);
+  it("begin with who you are, the faith question on its own, the cairn and the opening", () => {
+    expect(steps.slice(0, 4)).toEqual(["profile", "faith", "cairn", "opening"]);
   });
 
-  it("go top-down on day two, from categories to the load check and the review (ADR-0018)", () => {
-    expect(steps.slice(8)).toEqual([
-      "day-two", "categories", "category-felt", "levels", "vision", "ten-year", "five-year",
-      "stepping-stones", "goals", "focus", "load", "review",
+  it("look back one reflection a step, with memory prompts after the drawn ones, then the felt score and the halfway point", () => {
+    expect(steps.slice(4, 11)).toEqual(["reflect:0", "memory:0", "reflect:1", "reflect:2", "memory:2", "felt", "halfway"]);
+    // No memory prompts drawn yet: just the reflections.
+    expect(onboardingSteps(2).slice(4, 8)).toEqual(["reflect:0", "reflect:1", "felt", "halfway"]);
+  });
+
+  it("look forward from the areas down to the review, teaching each piece on its own screen first", () => {
+    expect(steps.slice(11)).toEqual([
+      "second-half", "areas-intro", "categories", "category-felt", "levels-intro", "levels",
+      "direction", "vision", "toward-ten", "ten-year", "toward-five", "five-year",
+      "stones-intro", "stones-far", "stones-near", "goals-intro", "goals", "focus", "load", "review",
     ]);
-    expect(dayOf("goals:2")).toBe(2);
-    expect(dayOf("send-off")).toBe(1);
-    expect(dayOf("vision")).toBe(2);
+  });
+
+  it("say which half each step is in", () => {
+    expect(halfOf("profile")).toBe(0);
+    expect(halfOf("cairn")).toBe(0);
+    expect(halfOf("opening")).toBe(1);
+    expect(halfOf("memory:2")).toBe(1);
+    expect(halfOf("halfway")).toBe(1);
+    expect(halfOf("goals:3")).toBe(2);
+    expect(halfOf("category-felt:0")).toBe(2);
+    expect(halfOf("review")).toBe(2);
   });
 
   it("move forward and back, and stop at the ends", () => {
-    expect(nextStep(steps, "felt")).toBe("send-off");
-    expect(previousStep(steps, "opening")).toBe("profile");
+    expect(nextStep(steps, "felt")).toBe("halfway");
+    expect(previousStep(steps, "faith")).toBe("profile");
     expect(previousStep(steps, "profile")).toBeNull();
     expect(nextStep(steps, "review")).toBeNull();
   });
 });
 
 describe("resuming (ADR-0014)", () => {
-  const steps = onboardingSteps(3);
+  const steps = onboardingSteps(3, [1]);
 
   it("starts at the beginning when nothing was reached", () => {
     expect(resumeStep(steps, [])).toBe("profile");
@@ -48,43 +62,44 @@ describe("resuming (ADR-0014)", () => {
   it("reopens at the exact step last reached, even after going back", () => {
     const reached = [at("profile", "t1"), at("opening", "t2"), at("reflect:0", "t3"), at("reflect:1", "t4"), at("reflect:0", "t5")];
     expect(resumeStep(steps, reached)).toBe("reflect:0");
+    expect(resumeStep(steps, [...reached, at("memory:1", "t6")])).toBe("memory:1");
     expect(resumeStep(steps, [...reached, at("ten-year", "t6")])).toBe("ten-year");
   });
 
-  it("falls back to the last prompt when an update removed the one left on", () => {
+  it("reopens a paged step from any of its pages", () => {
+    expect(resumeStep(steps, [at("goals", "t1"), at("goals:5", "t2")])).toBe("goals");
+    expect(resumeStep(steps, [at("category-felt", "t1"), at("category-felt:2", "t2")])).toBe("category-felt");
+  });
+
+  it("falls back to the nearest reflection when the faith preference took the one left on away", () => {
     expect(resumeStep(steps, [at("reflect:7", "t1")])).toBe("reflect:2");
-    expect(resumeStep(onboardingSteps(0), [at("reflect:1", "t1")])).toBe("memories");
+    expect(resumeStep(steps, [at("memory:2", "t1")])).toBe("reflect:2");
+    expect(resumeStep(onboardingSteps(0), [at("reflect:1", "t1")])).toBe("felt");
     expect(resumeStep(steps, [at("a-step-from-the-future", "t1")])).toBe("profile");
-    // The reveal's place is now the review's.
+  });
+
+  it("carries on from a step of the onboarding before its redesign, at that step's new place", () => {
+    expect(resumeStep(steps, [at("send-off", "t1")])).toBe("halfway");
+    expect(resumeStep(steps, [at("day-two", "t1")])).toBe("second-half");
+    expect(resumeStep(steps, [at("memories", "t1")])).toBe("felt");
+    expect(resumeStep(steps, [at("stepping-stones", "t1")])).toBe("stones-far");
+    // The reveal's place is the review's (ADR-0018).
     expect(resumeStep(steps, [at("reveal", "t1")])).toBe("review");
   });
 
-  it("reopens the goals step on the very area it was left on", () => {
-    expect(resumeStep(steps, [at("goals", "t1"), at("goals:2", "t2")])).toBe("goals");
-    expect(goalsPageOf([at("goals", "t1"), at("goals:2", "t2")], 5)).toBe(2);
-    // Coming forward from the stepping stones: the first area.
-    expect(goalsPageOf([at("goals:4", "t0"), at("stepping-stones", "t1"), at("goals", "t2")], 5)).toBe(0);
-    // Coming back from the focus: the last page, the Signals.
-    expect(goalsPageOf([at("goals:1", "t0"), at("focus", "t1"), at("goals", "t2")], 5)).toBe(4);
-    // An area merged away since: the nearest page that is still there.
-    expect(goalsPageOf([at("goals:6", "t1")], 3)).toBe(2);
-    expect(goalsPageOf([], 3)).toBe(0);
-  });
-});
-
-describe("day one's duration", () => {
-  it("runs from the first step to the first send-off", () => {
-    const reached = [
-      at("profile", "2026-12-30T09:00:00.000Z"),
-      at("opening", "2026-12-30T09:02:00.000Z"),
-      at("send-off", "2026-12-30T09:48:20.000Z"),
-      at("send-off", "2026-12-31T08:00:00.000Z"),
-    ];
-    expect(dayOneMinutes(reached)).toBe(48);
-    expect(dayOneMinutes(reached.slice(0, 2))).toBeNull();
+  it("reopens a paged step on the very page it was left on", () => {
+    // Left on the third area's page, and came back to the step.
+    expect(pageOf(steps, [at("goals", "t1"), at("goals:2", "t2")], "goals", 5)).toBe(2);
+    // Coming forward from an earlier step: the first page.
+    expect(pageOf(steps, [at("goals:4", "t0"), at("stones-near", "t1"), at("goals", "t2")], "goals", 5)).toBe(0);
+    // Coming back from a later step: the last page.
+    expect(pageOf(steps, [at("goals:1", "t0"), at("focus", "t1"), at("goals", "t2")], "goals", 5)).toBe(4);
+    // A page that no longer exists (an area removed): the last there is.
+    expect(pageOf(steps, [at("goals:6", "t1")], "goals", 3)).toBe(2);
+    expect(pageOf(steps, [], "goals", 3)).toBe(0);
   });
 
-  it("reads as words", () => {
+  it("reads a duration as words", () => {
     expect(formatDuration(1)).toBe("1 minute");
     expect(formatDuration(48)).toBe("48 minutes");
     expect(formatDuration(60)).toBe("1 hour");

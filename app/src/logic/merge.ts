@@ -12,7 +12,7 @@ export interface MergeSide {
   readonly id: string;
   readonly name: string;
   readonly level: Level;
-  /** The felt score already locked in for it, if any. */
+  /** Its felt score so far, if it has one. */
   readonly felt: number | null;
 }
 

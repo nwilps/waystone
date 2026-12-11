@@ -1,22 +1,24 @@
 /**
- * The onboarding's guided goals (ADR-0018): the areas one at a time, each
- * with a short free-write, then one goal pulled out of it, or none: an area
- * can simply be watched for a quarter (ADR-0020). The
- * style is picked by a plain question, not by its name, and before a goal
- * is saved Waystone says what scoring 100 would take. Pure: no DOM.
+ * The onboarding's guided goals (ADR-0018, ADR-0026): the areas one at a
+ * time, each on two pages. First, picture it: one small field. Then pick one
+ * goal, or none: an area can simply be watched for a quarter (ADR-0020). The
+ * kind of goal is picked from cards, each with a short name and a real
+ * example, not by its tracking style's name; priority is a plain question;
+ * and before a goal is saved Waystone says what scoring 100 would take.
+ * Pure: no DOM.
  */
 import { concreteTargets } from "../../../src/scoring/styles/qualitative.ts";
 import type { StyleConfig } from "../../../src/scoring/types.ts";
-import type { Day } from "../data/types.ts";
+import type { Day, Priority } from "../data/types.ts";
 import { reportDay as longDay } from "./report.ts";
 import type { StyleChoice } from "./styles.ts";
 
 /** The free-write answers are kept under this bucket, so they go in the report with the rest. */
 export const AREA_BUCKET = "area-goals";
 
-/** The free-write that starts each area. */
+/** The one small field that starts each area: picture it. */
 export function areaPrompt(area: string, planYear: number | string): string {
-  return `What would make ${planYear} a great year for ${area}?`;
+  return `Picture the end of ${planYear}. What is one thing that would tell you ${area} went well?`;
 }
 
 /** "Area 2 of 5". */
@@ -28,27 +30,36 @@ export const areaProgress = (index: number, total: number) => `Area ${index + 1}
  */
 export const GOALS_PER_AREA = { suggested: 1 } as const;
 
-/** The button that moves on from an area with no goal, and how such an area is shown. */
-export const NO_GOAL_YET = "No goal here yet";
+/** The card that moves on from an area with no goal, and how such an area is shown. */
+export const NO_GOAL_YET = "Just watch it for now";
 export const WATCHING = "Watching this quarter";
 
 /** The quiet line under an area's goals, by how many it has. */
 export function goalCountWords(count: number): string {
-  if (count === 0) return "Pull one goal out of what you wrote, if one stands out. Or none yet: this area can simply be watched for a quarter.";
+  if (count === 0) return "One goal is plenty, if one stands out. Or none yet: this area can simply be watched for a quarter.";
   if (count === GOALS_PER_AREA.suggested) return "One is plenty to start. You can add more at any quarterly meeting.";
   return `That's ${count}. You can keep them all; starting with fewer tends to last, and more can come at each quarterly meeting.`;
 }
 
 /**
- * The plain question that picks a goal's style: each answer opens the goal
- * form with the styles that fit it. "Judged by feel" has two.
+ * The kinds of goal, as cards: a short name, a real example, and the
+ * tracking styles that fit, which the goal form then offers. "Judged by
+ * feel" has two. One-off tasks aren't here: they are added from the
+ * dashboard (ADR-0026). The icon is chosen by `key` on the screen.
  */
-export const GOAL_QUESTIONS: readonly { readonly question: string; readonly choices: readonly StyleChoice[] }[] = [
-  { question: "Something you do regularly?", choices: ["frequency"] },
-  { question: "Something to do less of?", choices: ["negative-frequency"] },
-  { question: "A finish line you can measure?", choices: ["concrete"] },
-  { question: "Hard to measure, judged by feel?", choices: ["vague", "rating"] },
-  { question: "A one-off job?", choices: ["task"] },
+export const GOAL_KINDS: readonly { readonly key: string; readonly name: string; readonly example: string; readonly choices: readonly StyleChoice[] }[] = [
+  { key: "regular", name: "Regular habit", example: "Run 3 times a week", choices: ["frequency"] },
+  { key: "less", name: "Do less of", example: "No more than 2 takeout meals a week", choices: ["negative-frequency"] },
+  { key: "finish", name: "Finish line", example: "Write 50,000 words", choices: ["concrete"] },
+  { key: "feel", name: "Judged by feel", example: "Feel calmer at work, rated daily", choices: ["rating", "vague"] },
+];
+
+/** Priority, asked plainly (ADR-0026). */
+export const priorityQuestion = (area: string) => `Within ${area}, how much does this one count?`;
+export const PRIORITY_WORDS: readonly { readonly value: Priority; readonly text: string }[] = [
+  { value: "Low", text: "A little" },
+  { value: "Medium", text: "Some" },
+  { value: "High", text: "A lot" },
 ];
 
 /** A goal as the form or the plan has it: a scored style, or a one-off task. */

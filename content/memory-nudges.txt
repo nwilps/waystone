@@ -1,0 +1,26 @@
+# DRAFT: placeholder nudges for Noah to replace. Nothing here is final.
+#
+# The kinds of memory a memory prompt nudges toward (ADR-0024). Every meeting
+# has at least three memory prompts at random spots between its questions;
+# each one carries a nudge drawn from this list, shown as "Perhaps a small
+# one." The nudge is drawn when the meeting starts and kept, so it stays the
+# same after a break. Memories of every kind are welcome: happy, hard,
+# ordinary, funny, turning points.
+#
+# Format: one nudge per line under [nudges], written to follow "Perhaps".
+# Lines starting with # are comments.
+
+[nudges]
+a small one
+a hard one
+one that made you laugh
+an ordinary day you'd like to keep
+a moment you were proud of
+one you'd rather forget, but shouldn't
+a turning point
+something you saw
+something someone said
+a happy one
+a sad one
+one that frightened you a little
+a quiet one

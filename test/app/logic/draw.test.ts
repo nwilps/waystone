@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawQuestions, type PastDraw } from "../../../app/src/logic/draw.ts";
+import { drawFields, drawQuestions, type PastDraw } from "../../../app/src/logic/draw.ts";
 
 // Invented questions, not the pool's.
 const pool = ["a1", "a2", "a3", "b1", "b2", "c1"].map((text) => ({ bucket: text[0]!, text }));
@@ -34,5 +34,23 @@ describe("the question draw", () => {
     const small = pool.slice(0, 3);
     const history = [...past("m1", "2027-03-24", "a2"), ...past("m2", "2027-06-23", "a3"), ...past("m3", "2027-09-23", "a1")];
     expect(drawQuestions(small, history, 2, seeded()).map((d) => d.text)).toEqual(["a2", "a3"]);
+  });
+});
+
+describe("a drawn screen's fields (ADR-0026)", () => {
+  const set = ["Joy?", "Worry?", "Laugh?", "Fright?", "Unsettles?", "Excites?", "Mood?", "Helped?"];
+  const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+  it("draws four of the eight, kept in the content's order", () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const drawn = drawFields(set, 4, seeded(seed));
+      expect(drawn).toHaveLength(4);
+      expect(drawn).toEqual(set.filter((s) => drawn.includes(s)));
+    }
+    expect(new Set(Array.from({ length: 20 }, (_, seed) => drawFields(set, 4, seeded(seed + 1)).join())).size).toBeGreaterThan(1);
+  });
+
+  it("takes them all when there are fewer than asked for", () => {
+    expect(drawFields(["One?", "Two?"], 4, seeded(1))).toEqual(["One?", "Two?"]);
   });
 });

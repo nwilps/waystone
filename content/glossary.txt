@@ -1,0 +1,56 @@
+# DRAFT: placeholder definitions for Noah to replace. Nothing here is final.
+#
+# The Waystone words, one line each (ADR-0026). Each word is taught on its
+# own screen the first time it comes up. After that, wherever it appears in a
+# meeting's words, it has a quiet underline, and hovering, focusing or
+# tapping it shows the line here, as a reminder. A word is never underlined
+# before the screen that teaches it.
+#
+# Format: the word, singular and lowercase, as a [section]; its one-line
+# reminder under it. A word is also found with an "s" on the end.
+# Lines starting with # are comments.
+
+[meeting]
+A time you set aside to look back and to look ahead. After the first come quarterly and yearly ones.
+
+[cairn]
+A pile of stones walkers leave to mark the way. Every meeting you finish adds a stone to yours.
+
+[reflection]
+A question to answer slowly, in writing, from memory. There are no right answers and nothing is graded.
+
+[memory]
+One moment, in one sentence, kept so you can find it again.
+
+[felt score]
+How something felt, set by instinct on a slider. Later it sits beside what you tracked, never replaced by it.
+
+[area]
+A part of your life you want to look after, such as your health, your work or the people close to you.
+
+[level]
+How much an area counts in your overall picture right now: Core counts most, then Important, then Light.
+
+[vision]
+Your picture of a good life thirty years from now. Rough is fine.
+
+[year mark]
+Where you would like to be at ten years, and at five: each one nearer and clearer than the last.
+
+[stepping stone]
+A large piece of work on the way to a mark: up to three between now and five years, and three between five and ten.
+
+[goal]
+Something you will do this year that Waystone keeps count of, and turns into a score at each meeting.
+
+[score]
+How a quarter went against what you set out to do. 100 means you did all of it.
+
+[priority]
+How much a goal counts within its area.
+
+[focus]
+One area you choose to lead with for a quarter. It is optional.
+
+[signal]
+Something you rate each day, 1 to 10, to see how life is going. It is never scored.

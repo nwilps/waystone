@@ -4,6 +4,12 @@
 # each meeting, avoiding recent repeats. One question per line, grouped under
 # a [bucket] line; bucket names are never shown.
 #
+# Follow-ups (ADR-0026): a line starting with "+ " directly under a question
+# is a follow-up, shown on the same screen as its own field and saved as its
+# own answer under the same bucket. A question drawn from the pool brings its
+# follow-ups with it. A hard question is used sparingly: as a gentle
+# follow-up, and never as the first question of a meeting.
+#
 # Tags (ADR-0021): a question can end with quiet @tags, and a [bucket] line
 # can too, tagging every question under it. Tags are never shown. Untagged
 # questions are for everyone, gratitude included. @spiritual is for
@@ -14,16 +20,21 @@
 
 [looking-back]
 What was the best day of the year?
-What was the hardest week?
++ What made it so good?
 What changed without you noticing?
+What was the hardest week?
++ What carried you through it?
 
 [people]
 Who mattered most this year?
++ Did you tell them?
 Who did you lose touch with?
++ Is there someone you would like to find your way back to?
 
 [self]
 What do you believe now that you didn't a year ago?
 What habit would you keep for life?
++ When did it start?
 
 [ahead]
 What do you want more of next year?

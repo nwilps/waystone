@@ -1,39 +1,47 @@
 # DRAFT: placeholder wording for Noah to replace. Nothing here is final.
 #
-# What Waystone says at each scripted moment of the yearly meeting, over two
-# days like the onboarding (ADR-0012): day one looks back, day two looks
-# forward. Each [section] is one moment; each line under it is one paragraph.
-# {name}, {year} and {next-year} are filled in.
+# What Waystone says at each scripted moment of the yearly meeting, in two halves
+# like the onboarding (ADR-0012, ADR-0026): the first looks back, the second
+# looks forward. Each [section] is one moment; each line under it is one paragraph.
+# A first line starting with "= " is the screen's heading. {name}, {year}
+# and {next-year} are filled in.
 
 [opening]
-Welcome, {name}. This is the yearly meeting for {year}, over two days.
-Today you look back: a few questions, your scores as they felt, then what was tracked.
-Tomorrow you look forward to {next-year}.
+Welcome, {name}. This is the yearly meeting for {year}. It has two halves.
+First you look back: a few questions, how things felt, then what was tracked.
+Then you look forward to {next-year}. Halfway is a good place to rest, if you would like to split it over two days.
 
 [questions]
 Answer in your own words. Nothing here is graded.
 
+[memory]
+= A memory
+Describe one memory from {year} in a single sentence.
+
 [felt-overall]
-Before any numbers: how did {year} feel, overall, from 0 to 100? Once it's in, it stays.
+Before any numbers: how did {year} feel, overall? Go with your gut.
 
 [felt-categories]
 Now each area, the same way.
 
 [felt-goals]
-And each goal.
+And each goal in it.
+
+[commit]
+= Before the reveal
+Take a breath. Your felt scores are as you left them, and you can still go back and change any of them.
+When you go on, they are set for good, and Waystone shows what you tracked beside them.
 
 [reveal]
-Your scores are locked. Here is what was tracked.
-
-[memories]
-The moments from {year} worth keeping. One line each.
+Here is what was tracked.
 
 [send-off]
-That's day one. Rest on it.
-Tomorrow you'll turn it into a plan for {next-year}.
+= Halfway
+That is the first half done: the looking back.
+This is a good place to pause. Come back tomorrow, or after a short walk, and you will pick up right here. Or, if you feel ready, carry on now.
 
 [day-two]
-Welcome back, {name}. Today is about {next-year} and beyond.
+Welcome back, {name}. Now we turn to {next-year} and beyond.
 
 [tasks]
 Some tasks are still open. Carry each one into the new year, or drop it. Either way, say why.
@@ -50,8 +58,13 @@ Then your 10-year mark, working back from the vision.
 [five-year]
 And your 5-year mark.
 
-[stepping-stones]
-The big things between here and there.
+[stones-far]
+= Five to ten years
+The stepping stones from your 5-year mark to your 10-year mark. Up to three; fewer is fine.
+
+[stones-near]
+= Now to five years
+The stepping stones from today to your 5-year mark. Up to three; fewer is fine.
 
 [focus]
 Pick one area to lead the first quarter of {next-year}, if one should.

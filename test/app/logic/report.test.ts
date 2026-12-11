@@ -51,7 +51,7 @@ describe("a report", () => {
       "## Reflection", "## Memories", "## Changes",
       "## The plan going forward", "### Q2 2027", "### The trajectory",
     ]);
-    expect(md.split("\n")[2]).toBe("*Quarterly meeting · Wednesday 24 March 2027 · age 36 · took 52 minutes*");
+    expect(md.split("\n")[2]).toBe("*Quarterly meeting · Wednesday 24 March 2027 · age 36 · took about an hour*");
   });
 
   it("sets felt beside tracked, with the gaps and overflow called out", () => {
@@ -123,7 +123,7 @@ describe("the changes since the last meeting", () => {
     { id: "tv1", title: "Book the dentist", categoryId: "c1", priority: "High", quarter: "2027-Q1", dueOn: null, status: "open", doneOn: null, reason: null, meetingId: null, recordedAt: "2027-01-05T00:00:00.000Z" },
     { id: "tv2", title: "Book the dentist", categoryId: "c1", priority: "High", quarter: "2027-Q2", dueOn: null, status: "open", doneOn: null, reason: "Busy month", meetingId: "m1", recordedAt: T(3) },
   ] };
-  const vision: TrajectoryItem = { id: "v", kind: "vision", createdAt: T(0), versions: [
+  const vision: TrajectoryItem = { id: "v", kind: "vision", categoryId: null, stage: null, createdAt: T(0), versions: [
     { ...stamp("vv1", "2026-12-31T00:00:00.000Z"), text: "A quiet house", position: 0 },
     { ...stamp("vv2", T(4)), text: "A quiet house by the sea", position: 0, reason: "Clearer now" },
   ] };

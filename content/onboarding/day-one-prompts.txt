@@ -1,55 +1,95 @@
 # DRAFT: placeholder prompts for Noah to replace. Nothing here is final.
 #
-# The guided reflection on day one of the onboarding (ADR-0012): free writing
-# about the year that is ending, one prompt per screen, in this order. They
-# look back by feeling, memory and gratitude, and between them touch the
-# areas most lives have (ADR-0018), so day two's area suggestions have
-# something to work from: health, work, money, relationships and people,
-# creativity and play, home, learning, and inner life. Generic only.
+# The reflections in the first half of the onboarding (ADR-0012, ADR-0026):
+# writing about the year that is ending, one screen per question, in this
+# order. They look back by feeling, memory and gratitude, and between them
+# touch the areas most lives have, so the second half's area suggestions have
+# something to work from. Each question is small and specific; a question in
+# several parts is split into follow-ups, one field each. Generic only.
 #
 # Format (ADR-0004): one question per line, grouped under a [bucket] line.
 # Bucket names are internal labels and are never shown. Lines starting with #
 # are comments.
 #
-# Tags (ADR-0021): a question can end with quiet @tags, and a [bucket] line
-# can too, tagging every question under it. Tags are never shown. Untagged
-# questions are for everyone, gratitude included. @spiritual is for
-# "Spiritual, not religious" and "Include faith and God"; @faith for "Include
-# faith and God"; @faith:christian (or another tradition's name) for that
-# tradition, on top of the faith questions. A tradition is offered only while
-# some question carries its tag.
+# Follow-ups (ADR-0026): a line starting with "+ " directly under a question
+# is a follow-up, shown on the same screen as its own field and saved as its
+# own answer under the same bucket. Every field can be left empty; a hard
+# question is best kept as a gentle follow-up, never as the opener.
+#
+# Drawn fields (ADR-0026): a bucket line ending in "draw 4" makes one screen
+# whose first line is its heading (not a field), and whose follow-ups are
+# the set its fields are drawn from: four, chosen when the screen is first
+# reached and saved, so they stay the same after a break.
+#
+# Tags (ADR-0021): a question or follow-up can end with quiet @tags, and a
+# [bucket] line can too, tagging every question under it. Tags are never
+# shown. Untagged questions are for everyone, gratitude included. @spiritual
+# is for "Spiritual, not religious" and "Include faith and God"; @faith for
+# "Include faith and God"; @faith:christian (or another tradition's name) for
+# that tradition, on top of the faith questions. A tradition is offered only
+# while some question carries its tag.
 
 [looking-back]
-What happened this year? Write whatever comes to mind first.
+Think of one moment from this year that has stayed with you. It can be any kind of moment. What happened?
++ Of all the moments in the year, why do you think this is the one that stayed?
 
 [body]
-How did your body feel this year: sleep, energy, moving, eating? When did you feel most well?
+Think back to a day this year when your body felt really alive. What were you doing?
++ How did you feel as that day came to an end?
++ Only if you'd like: was there a day your body needed more care than it got? What might have helped?
 
-[work-and-money]
-How did your work feel, day to day? What are you proud of, and what wore you down?
-How did money sit with you this year: comfortable, tight, a worry, a relief?
+[work]
+How has your day-to-day work changed over the year, if it has changed at all?
++ What is one piece of work you are proud of?
++ What wore you down?
+
+[money]
+Looking back on the year, how well did you look after your money?
++ When you think about money now, what do you feel: calm, unsure, stretched, hopeful, or something else?
++ What is one thing you learned about money this year?
 
 [people]
-Who mattered most to you this year? Who did you miss?
+What did you learn this year about someone close to you?
++ Did anything about them surprise you?
++ Who did you miss?
++ What do you miss about them?
 
-[home-and-play]
-Where did you feel most at home this year, and what made it feel that way?
-When did you lose track of time: making something, playing, learning something new?
+[home]
+Where did you feel most at home this year?
++ What made it feel that way?
++ Was there somewhere other than your home that gave you that feeling, even for an afternoon? What was it about that place?
 
-[inner-life]
-What went on inside you: the moods, the worries, and what brought you some peace?
+[play]
+When did you lose track of time this year: making something, playing, or learning something new?
++ What were you doing, exactly?
+
+[inner-life] draw 4
+Now a few quieter questions, about what went on inside you.
++ What small thing brought you joy?
++ What worry kept coming back?
++ What made you laugh every time you thought of it?
++ What frightened you, even a little?
++ When you wonder about the future, what quietly unsettles you?
++ What idea about the future excites you?
++ What mood did you find yourself in most often?
++ What helped when you felt low?
 
 [stillness] @spiritual
-When did you feel most still, or most at peace, this year? What brought you there?
+When did you feel most still, or most at peace, this year?
++ What brought you there?
++ How might you find your way back there?
 
 [faith] @faith
-How did your faith sit with you this year? When did God feel close, and when far?
+When did you feel closest to God this year?
++ When did you feel furthest away?
 
 [faith-christian] @faith:christian
-Which words of Scripture, or which prayers, stayed with you this year?
+Did a prayer or a passage of Scripture stay with you this year? Which one?
++ What was it about those words that stayed with you?
 
 [gratitude]
 What are you grateful for from this year, big or small?
 
 [carry-forward]
-What do you want to carry into next year, and what do you want to leave behind?
+What do you want to carry with you into next year?
++ What would you like to leave behind?

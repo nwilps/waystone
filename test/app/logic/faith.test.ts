@@ -25,7 +25,7 @@ const texts = (preference: Parameters<typeof forPreference>[1]) => forPreference
 
 describe("the faith and spirituality preference (ADR-0021)", () => {
   it("asks the question in plain words, with three answers", () => {
-    expect(FAITH_QUESTION).toBe("Some reflections can touch on faith and spirituality. What would you like?");
+    expect(FAITH_QUESTION).toBe("Waystone shapes its questions to the way you live. Some of them can turn to spirituality, faith or God. How much of that would you like?");
     expect(FAITH_CHOICES.map((c) => c.text)).toEqual(["Leave it out", "Spiritual, not religious", "Include faith and God"]);
   });
 

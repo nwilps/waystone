@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parsePrompts, parseScript } from "../../../app/src/logic/content.ts";
+import { fieldsOf, headed, parsePrompts, parseScript } from "../../../app/src/logic/content.ts";
 import { meetingSteps, questionIndex } from "../../../app/src/logic/meetings.ts";
-import { DAY_ONE_END, DAY_TWO } from "../../../app/src/logic/onboarding.ts";
+import { BEFORE, FIRST_HALF_END, SECOND_HALF } from "../../../app/src/logic/onboarding.ts";
 
 describe("content files (ADR-0004)", () => {
   it("read buckets of prompts and skip comments", () => {
     const text = "# a comment\n[year]\nWhat happened?\n\n  What surprised you?  \n[people]\nWho mattered?\n";
     expect(parsePrompts(text)).toEqual([
-      { bucket: "year", text: "What happened?", tags: [] },
-      { bucket: "year", text: "What surprised you?", tags: [] },
-      { bucket: "people", text: "Who mattered?", tags: [] },
+      { bucket: "year", text: "What happened?", tags: [], followUps: [], draw: null },
+      { bucket: "year", text: "What surprised you?", tags: [], followUps: [], draw: null },
+      { bucket: "people", text: "Who mattered?", tags: [], followUps: [], draw: null },
     ]);
   });
 
@@ -24,20 +24,65 @@ describe("content files (ADR-0004)", () => {
       "Which Psalm stayed with you?  @faith:christian",
       "Email me @ noon, or @Sam?",
     ].join("\n");
+    const bare = { followUps: [], draw: null };
     expect(parsePrompts(text)).toEqual([
-      { bucket: "gratitude", text: "What are you grateful for?", tags: [] },
-      { bucket: "gratitude", text: "Where did you find peace?", tags: ["spiritual"] },
-      { bucket: "faith", text: "Where did God feel close?", tags: ["faith"] },
-      { bucket: "faith", text: "Which Psalm stayed with you?", tags: ["faith", "faith:christian"] },
+      { bucket: "gratitude", text: "What are you grateful for?", tags: [], ...bare },
+      { bucket: "gratitude", text: "Where did you find peace?", tags: ["spiritual"], ...bare },
+      { bucket: "faith", text: "Where did God feel close?", tags: ["faith"], ...bare },
+      { bucket: "faith", text: "Which Psalm stayed with you?", tags: ["faith", "faith:christian"], ...bare },
       // Not tags: an @ on its own, or a capital.
-      { bucket: "faith", text: "Email me @ noon, or @Sam?", tags: ["faith"] },
+      { bucket: "faith", text: "Email me @ noon, or @Sam?", tags: ["faith"], ...bare },
     ]);
+  });
+
+  it("read a line starting with + as a follow-up on its question's screen, tags and all (ADR-0026)", () => {
+    const text = ["[home]", "Where did you feel at home?", "+ What made it feel that way?", "+ And somewhere else? @spiritual", "Who did you miss?"].join("\n");
+    const [home, miss] = parsePrompts(text);
+    expect(home!.followUps).toEqual([
+      { text: "What made it feel that way?", tags: [] },
+      { text: "And somewhere else?", tags: ["spiritual"] },
+    ]);
+    expect(fieldsOf(home!)).toEqual(["Where did you feel at home?", "What made it feel that way?", "And somewhere else?"]);
+    expect(miss).toEqual({ bucket: "home", text: "Who did you miss?", tags: [], followUps: [], draw: null });
+    // A follow-up with no question above it is read as a question.
+    expect(parsePrompts("[a]\n+ Alone?")).toEqual([{ bucket: "a", text: "Alone?", tags: [], followUps: [], draw: null }]);
+  });
+
+  it("read a drawn screen: its heading, and the follow-ups its fields are drawn from", () => {
+    const [inner] = parsePrompts("[inner] draw 2 @spiritual\nA few quiet questions.\n+ One?\n+ Two?\n+ Three?");
+    expect(inner).toMatchObject({ bucket: "inner", text: "A few quiet questions.", tags: ["spiritual"], draw: 2 });
+    // The heading isn't a field.
+    expect(fieldsOf(inner!)).toEqual(["One?", "Two?", "Three?"]);
+  });
+
+  it("take a script's first line as the heading when it starts with =", () => {
+    expect(headed(["= The cairn", "A pile of stones."])).toEqual({ heading: "The cairn", lines: ["A pile of stones."] });
+    expect(headed(["No heading here."])).toEqual({ heading: undefined, lines: ["No heading here."] });
+  });
+
+  it("split every question in several parts into follow-ups, and keep every question small", () => {
+    for (const file of ["onboarding/day-one-prompts", "meetings/quarterly-questionnaire", "meetings/quarterly-pool", "meetings/yearly-questionnaire", "meetings/yearly-pool"]) {
+      for (const p of parsePrompts(readFileSync(`content/${file}.txt`, "utf8"))) {
+        // One question to a field: at most one question mark, bar a clause after a colon.
+        for (const field of fieldsOf(p)) expect(field.split("?").length - 1, `${file}: ${field}`).toBeLessThanOrEqual(2);
+      }
+    }
+    const inner = parsePrompts(readFileSync("content/onboarding/day-one-prompts.txt", "utf8")).find((p) => p.bucket === "inner-life")!;
+    expect(inner.draw).toBe(4);
+    expect(inner.followUps.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it("never open a meeting on a hard question (ADR-0026)", () => {
+    for (const file of ["onboarding/day-one-prompts", "meetings/quarterly-questionnaire", "meetings/yearly-questionnaire"]) {
+      const first = parsePrompts(readFileSync(`content/${file}.txt`, "utf8"))[0]!;
+      expect(first.text, file).not.toMatch(/hard|worst|frighten|shame|too much/i);
+    }
   });
 
   it("show no tag anywhere a person reads", () => {
     for (const file of ["onboarding/day-one-prompts", "meetings/quarterly-questionnaire", "meetings/quarterly-pool", "meetings/yearly-questionnaire", "meetings/yearly-pool"]) {
       const prompts = parsePrompts(readFileSync(`content/${file}.txt`, "utf8"));
-      for (const p of prompts) expect(p.text, file).not.toMatch(/@[a-z]/);
+      for (const p of prompts) for (const field of [p.text, ...p.followUps.map((f) => f.text)]) expect(field, file).not.toMatch(/@[a-z]/);
       expect(prompts.map((p) => p.bucket).join(" "), file).not.toMatch(/@/);
     }
     for (const file of ["onboarding/script", "meetings/quarterly-script", "meetings/yearly-script"]) {
@@ -50,6 +95,12 @@ describe("content files (ADR-0004)", () => {
     expect(script.get("opening")).toEqual(["Welcome, Sam.", "This is 2026, not {other}."]);
   });
 
+  it("never ask to lock anything in (ADR-0023)", () => {
+    for (const file of ["onboarding/script", "meetings/quarterly-script", "meetings/yearly-script"]) {
+      expect(readFileSync(`content/${file}.txt`, "utf8"), file).not.toMatch(/\block|locked|once it's in, it stays/i);
+    }
+  });
+
   it("are drafts, and the onboarding script has a section for every step that speaks", () => {
     const prompts = readFileSync("content/onboarding/day-one-prompts.txt", "utf8");
     const script = readFileSync("content/onboarding/script.txt", "utf8");
@@ -57,7 +108,12 @@ describe("content files (ADR-0004)", () => {
     expect(script).toMatch(/^# DRAFT/);
     expect(parsePrompts(prompts).length).toBeGreaterThan(0);
     const sections = parseScript(script);
-    for (const step of ["opening", "reflect", ...DAY_ONE_END, ...DAY_TWO]) expect(sections.has(step), step).toBe(true);
+    const silent = ["category-felt", "goals"];
+    for (const step of [...BEFORE, "reflect", "memory", ...FIRST_HALF_END, ...SECOND_HALF, "review-felt", "reveal"]) expect(sections.has(step) || silent.includes(step), step).toBe(true);
+    // Every screen that explains something has a heading of its own.
+    for (const step of ["cairn", "opening", "halfway", "second-half", "areas-intro", "levels-intro", "direction", "toward-ten", "toward-five", "stones-intro", "goals-intro"]) {
+      expect(headed(sections.get(step)!).heading, step).toBeTruthy();
+    }
   });
 
   it.each(["quarterly", "yearly"] as const)("for the %s meeting are drafts, with a section for every step and questions in each file", (kind) => {
@@ -66,8 +122,8 @@ describe("content files (ADR-0004)", () => {
     expect(parsePrompts(files[1]!).length).toBeGreaterThan(0);
     expect(parsePrompts(files[2]!).length).toBeGreaterThan(5);
     const sections = parseScript(files[0]!);
-    for (const step of meetingSteps(kind, 1)) {
-      if (questionIndex(step) === null) expect(sections.has(step), step).toBe(true);
+    for (const step of meetingSteps(kind, 1, [0])) {
+      if (questionIndex(step) === null) expect(sections.has(step.replace(/:\d+$/, "")), step).toBe(true);
     }
     // A question is either always asked or drawn at random, never both.
     const always = new Set(parsePrompts(files[1]!).map((p) => p.text));
