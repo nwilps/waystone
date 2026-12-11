@@ -26,7 +26,8 @@ Don't build ahead of the design.
   0005 (dated history), 0014 (saving, crashes and backups), 0024 (memories, with or without a
   meeting), 0025 (the trajectory by area, stones by stage).
 - Content: 0004 (meeting scripts and the question pool), 0021 (the faith preference and the
-  content files' quiet tags), 0026 (follow-up lines and drawn screens, the glossary).
+  content files' quiet tags), 0026 (follow-up lines and drawn screens, the glossary), 0027 (the
+  interface's words in `content/interface/`, the wording editor and the change list for Claude).
 - Scoring: 0005, 0006 (the rollup tree), 0007 (frequency, negative frequency, calendar weeks,
   missing days), 0008 (qualitative), 0009 (1–10 goals and Signals), 0011 (tasks).
 - What the user sees, and when: 0010 (the blind felt score), 0023 (felt scores set at one calm
@@ -54,7 +55,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 
 - `npm run app` — the app, through `tauri dev`.
 - `npm run app:dev` — the same with the temporary dev tools on (DEV-TOOLS, ADR-0022): reset a
-  meeting, wipe everything, the flow map. Don't build on them; they are to be deleted.
+  meeting, wipe everything, the flow map, the wording editor (ADR-0027). Don't build on them;
+  they are to be deleted.
 - `npm test` — every TypeScript test (`vitest run`).
 - `npm run typecheck` — `tsc --noEmit`.
 - `cd src-tauri && cargo test` — the shell: migrations, the data commands' logic, backups.
@@ -88,6 +90,11 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   fields from its follow-ups (ADR-0026). A script's first line starting `= ` is the screen's
   heading. `glossary.txt` holds each Waystone word's reminder, `memory-nudges.txt` the memory
   prompts' nudges.
+  `interface/` holds the interface's own words, `[key]` and one line each, read with
+  `copyFrom` (`app/src/logic/copy.ts`): never write a user-facing string in a screen; add a key.
+  `editor-changes.md` is Noah's change list for Claude (ADR-0027): screens flagged to delete,
+  merge, move or change, and mockup cards. Work through it when asked. The syntax of every file
+  is in `docs/content-syntax.md`.
   `meetings/` holds, per meeting type, its script, its questionnaire
   (always asked) and its pool (drawn at random). All of it is drafts, marked `# DRAFT`, for Noah to
   replace. `brand/` holds Noah's ASCII title, kept byte for byte (not a draft).

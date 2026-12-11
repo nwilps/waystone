@@ -14,12 +14,15 @@ import type { CheckInValue } from "../../../src/scoring/types.ts";
 import type { Client } from "../data/client.ts";
 import type { Goal, GoalVersion, Task } from "../data/types.ts";
 import { amountFrom, inputKind, quarterKey, sessionDone, stepCount, tasksFor } from "../logic/check-in.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { describeConfig } from "../logic/styles.ts";
 import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
 import { onContextMenu } from "../ui/context-menu.ts";
 import { button, fill, h, longDay, note } from "../ui/dom.ts";
 import { counter, ratingPicker, segmented } from "../ui/inputs.ts";
+
+const t = copyFrom("interface/everyday.txt");
 
 export interface CheckInPanel {
   readonly element: HTMLElement;
@@ -41,8 +44,8 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     if (options.onboarded === false) {
       fill(
         element,
-        h("p", { class: "quiet" }, "Nothing to log yet. Your goals are set at your first meeting."),
-        h("section", { class: "area" }, h("h3", {}, "Signals"), h("p", { class: "quiet" }, "No Signals yet.")),
+        h("p", { class: "quiet" }, t("check-in.nothing-yet")),
+        h("section", { class: "area" }, h("h3", {}, t("check-in.signals")), h("p", { class: "quiet" }, t("check-in.no-signals"))),
       );
       return;
     }
@@ -86,12 +89,12 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
             inputMode: "decimal",
             class: "amount",
             "aria-label": version.name,
-            placeholder: config.style === "qualitative" && config.kind === "concrete" ? config.unit || "amount" : "amount",
+            placeholder: config.style === "qualitative" && config.kind === "concrete" ? config.unit || t("check-in.amount") : t("check-in.amount"),
             value: value && "amount" in value ? String(value.amount) : "",
           });
           field.addEventListener("change", () => {
             const next = amountFrom(field.value);
-            if (next === undefined) problem.say("That needs to be a number.");
+            if (next === undefined) problem.say(t("check-in.not-a-number"));
             else void log(next);
           });
           input = field;
@@ -103,10 +106,10 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
           input = h(
             "div",
             { class: "session" },
-            segmented("Did a session", [{ value: "yes", text: "Did it" }, { value: "no", text: "Not today" }] as const, done === undefined ? undefined : done ? "yes" : "no", (v) =>
+            segmented(t("check-in.session-label"), [{ value: "yes", text: t("check-in.session-done") }, { value: "no", text: t("check-in.session-not-done") }] as const, done === undefined ? undefined : done ? "yes" : "no", (v) =>
               log(sessionDone(v === "yes", rating)),
             ),
-            done ? ratingPicker(`How ${version.name} went`, rating, (r) => log(sessionDone(true, r))) : null,
+            done ? ratingPicker(t("check-in.session-rating", { goal: version.name }), rating, (r) => log(sessionDone(true, r))) : null,
           );
           break;
         }
@@ -125,11 +128,11 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       const row = h(
         "li",
         { class: value ? "entry logged" : "entry" },
-        h("div", { class: "entry-name" }, h("span", {}, version.name), h("span", { class: "entry-detail" }, weekly ? "this week" : describeConfig(config))),
+        h("div", { class: "entry-name" }, h("span", {}, version.name), h("span", { class: "entry-detail" }, weekly ? t("check-in.this-week") : describeConfig(config))),
         input,
         count ? h("span", { class: "entry-count" }, count) : null,
       );
-      onContextMenu(row, () => (value ? [{ label: "Clear this entry", action: () => void log(null) }] : []));
+      onContextMenu(row, () => (value ? [{ label: t("check-in.clear-entry"), action: () => void log(null) }] : []));
       return row;
     };
 
@@ -151,7 +154,7 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
           }),
         ),
       );
-      return h("li", { class: done ? "entry logged" : "entry" }, h("label", { class: "task" }, box, h("span", {}, version.title)), version.dueOn ? h("span", { class: "entry-detail" }, `due ${version.dueOn}`) : null);
+      return h("li", { class: done ? "entry logged" : "entry" }, h("label", { class: "task" }, box, h("span", {}, version.title)), version.dueOn ? h("span", { class: "entry-detail" }, t("check-in.due", { date: version.dueOn })) : null);
     };
 
     const activeGoals = activeItems(goals, day);
@@ -179,7 +182,7 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
         h("div", { class: "entry-name" }, h("span", {}, version.name)),
         ratingPicker(version.name, rating, (r) => changed(() => client.rateSignal(item.id, day, r))),
       );
-      onContextMenu(row, () => (rating ? [{ label: "Clear this rating", action: () => void changed(() => client.rateSignal(item.id, day, null)) }] : []));
+      onContextMenu(row, () => (rating ? [{ label: t("check-in.clear-rating"), action: () => void changed(() => client.rateSignal(item.id, day, null)) }] : []));
       return row;
     });
 
@@ -190,12 +193,12 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     fill(
       element,
       activeGoals.length === 0 && firstStart
-        ? h("p", { class: "quiet" }, `Your goals start on ${longDay(firstStart)}.`)
+        ? h("p", { class: "quiet" }, t("check-in.goals-start", { date: longDay(firstStart) }))
         : nothing
-          ? h("p", { class: "quiet" }, "Nothing to log on this day.")
+          ? h("p", { class: "quiet" }, t("check-in.nothing-today"))
           : null,
       sections,
-      signalRows.length > 0 ? h("section", { class: "area" }, h("h3", {}, "Signals"), h("ul", { class: "entries" }, signalRows)) : null,
+      signalRows.length > 0 ? h("section", { class: "area" }, h("h3", {}, t("check-in.signals")), h("ul", { class: "entries" }, signalRows)) : null,
       offer,
       problem.element,
     );
@@ -216,7 +219,7 @@ export const SUGGESTED_SIGNALS = ["Energy", "Mood", "Sleep"] as const;
 function signalOffer(client: Client, day: Day, onDone: () => void): HTMLElement {
   const picked = new Set<string>();
   const problem = note();
-  const own = h("input", { type: "text", "aria-label": "A Signal of your own", placeholder: "One of your own" });
+  const own = h("input", { type: "text", "aria-label": t("check-in.own-signal-label"), placeholder: t("check-in.own-signal-placeholder") });
   const tiles = SUGGESTED_SIGNALS.map((name) => {
     const tile = h("button", { type: "button", class: "segment choice", "aria-pressed": "false" }, h("span", { class: "choice-text" }, name));
     tile.addEventListener("click", () => {
@@ -229,7 +232,7 @@ function signalOffer(client: Client, day: Day, onDone: () => void): HTMLElement 
   const finish = async (add: boolean) => {
     try {
       const names = add ? [...picked, ...(own.value.trim() ? [own.value.trim()] : [])] : [];
-      if (add && names.length === 0) return problem.say("Pick one, or name your own.");
+      if (add && names.length === 0) return problem.say(t("check-in.pick-one"));
       for (const name of names) await client.saveSignalVersion({ signalId: null, name, effectiveOn: day });
       await client.setSignalsOffered(true);
       onDone();
@@ -240,12 +243,12 @@ function signalOffer(client: Client, day: Day, onDone: () => void): HTMLElement 
   return h(
     "section",
     { class: "area signal-offer" },
-    h("h3", {}, "Signals"),
-    h("p", { class: "script" }, "A Signal is something you notice each day and rate from 1 to 10 at your check-in. It is never scored: it shows the weather of your life, not how well you did."),
-    h("p", { class: "quiet" }, "One or two is plenty. Would you like to start with any of these?"),
-    h("div", { class: "segmented", role: "group", "aria-label": "Suggested Signals" }, tiles),
+    h("h3", {}, t("check-in.signals")),
+    h("p", { class: "script" }, t("check-in.signal-explained")),
+    h("p", { class: "quiet" }, t("check-in.signal-offer")),
+    h("div", { class: "segmented", role: "group", "aria-label": t("check-in.suggested-label") }, tiles),
     own,
-    h("div", { class: "actions" }, button("Start rating these", () => void finish(true), { className: "button" }), button("Not now", () => void finish(false), { className: "button quiet" })),
+    h("div", { class: "actions" }, button(t("check-in.start-rating"), () => void finish(true), { className: "button" }), button(t("check-in.not-now"), () => void finish(false), { className: "button quiet" })),
     problem.element,
   );
 }

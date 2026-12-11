@@ -2,7 +2,10 @@
  * Small inputs shared by the onboarding and the dashboard.
  */
 import { Minus, Plus } from "lucide";
+import { copyFrom } from "../logic/copy.ts";
 import { button, h } from "./dom.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 /** A row of choices, one pressed. */
 export function segmented<V extends string | number>(
@@ -48,9 +51,9 @@ export function counter(label: string, current: number | undefined, onStep: (by:
   return h(
     "div",
     { class: "counter" },
-    button(`One less ${label}`, () => onStep(-1), { icon: Minus, iconOnly: true, className: "icon-button" }),
+    button(t("inputs.one-less", { label }), () => onStep(-1), { icon: Minus, iconOnly: true, className: "icon-button" }),
     shown,
-    button(`One more ${label}`, () => onStep(1), { icon: Plus, iconOnly: true, className: "icon-button" }),
+    button(t("inputs.one-more", { label }), () => onStep(1), { icon: Plus, iconOnly: true, className: "icon-button" }),
   );
 }
 

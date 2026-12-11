@@ -4,15 +4,17 @@
  * here once, on lines marked DEV-TOOLS.
  *
  * The menu resets the current meeting or wipes everything (a backup is made
- * first, by the shell), opens the flow map, and leaves a scratch run. The
+ * first, by the shell), opens the flow map or the wording editor (ADR-0027),
+ * and leaves a scratch run. The
  * shell refuses every one of these outside dev mode, whatever the page shows.
  */
-import { Map as MapIcon, RotateCcw, Trash2, Wrench } from "lucide";
+import { Map as MapIcon, PenLine, RotateCcw, Trash2, Wrench } from "lucide";
 import type { Client } from "../data/client.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { renderFlowMap } from "./flow-screen.ts";
 import { closeOthers, scratchBanner } from "./scratch.ts";
+import { renderWordingEditor, reopenWanted } from "./wording-screen.ts";
 import type { DevOutcome, DevStatus } from "./types.ts";
 import "./dev.css";
 
@@ -46,6 +48,9 @@ export function devButton(root: HTMLElement, client: Client, restart: () => void
     if (!found) return;
     scratchBanner(found.scratch, client, restart);
     slot.append(button("Dev", () => void openDevMenu(), { icon: Wrench, className: "button quiet" }));
+    // Saving in the wording editor makes the dev server load the paper again: open it where it was (ADR-0027).
+    const reopen = reopenWanted();
+    if (reopen) void renderWordingEditor(root, client, restart, reopen);
   });
   return slot;
 }
@@ -130,6 +135,15 @@ async function openDevMenu(): Promise<void> {
             closeOthers();
             if (context) void renderFlowMap(context.root, client, context.restart);
           }, { icon: MapIcon, className: "button quiet" }),
+        ),
+        h(
+          "li",
+          { class: "plan-item" },
+          h("span", {}, "Wording editor", h("span", { class: "entry-detail" }, " Every word Waystone says, to change and save, with the screen beside it.")),
+          button("Open", () => {
+            closeOthers();
+            if (context) void renderWordingEditor(context.root, client, context.restart);
+          }, { icon: PenLine, className: "button quiet" }),
         ),
       ),
       confirm,

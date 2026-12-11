@@ -4,6 +4,9 @@
  * yearly meeting takes December 30 and 31.
  */
 import { daysBetween, type Day } from "../../../src/scoring/days.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/everyday.txt");
 
 export interface MeetingDate {
   readonly kind: "quarterly" | "yearly";
@@ -38,24 +41,24 @@ export function nextMeeting(today: Day): Countdown {
   throw new Error("unreachable: every year has meetings");
 }
 
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+const months = () => [
+  t("countdown.january"), t("countdown.february"), t("countdown.march"), t("countdown.april"), t("countdown.may"), t("countdown.june"),
+  t("countdown.july"), t("countdown.august"), t("countdown.september"), t("countdown.october"), t("countdown.november"), t("countdown.december"),
 ];
 
 /** "24 March", "30–31 December". */
 export function formatMeetingDays(meeting: MeetingDate): string {
-  const month = MONTHS[Number(meeting.start.slice(5, 7)) - 1]!;
+  const month = months()[Number(meeting.start.slice(5, 7)) - 1]!;
   const first = Number(meeting.start.slice(8));
   const last = Number(meeting.end.slice(8));
-  return first === last ? `${first} ${month}` : `${first}–${last} ${month}`;
+  return first === last ? t("countdown.one-day", { day: first, month }) : t("countdown.day-range", { first, last, month });
 }
 
 /** "Quarterly meeting in 12 days, on 24 March." */
 export function describeCountdown(countdown: Countdown): string {
-  const what = countdown.kind === "yearly" ? "Yearly meeting" : "Quarterly meeting";
+  const what = countdown.kind === "yearly" ? t("countdown.yearly") : t("countdown.quarterly");
   const when = formatMeetingDays(countdown);
-  if (countdown.daysUntil === 0) return `${what} today.`;
-  if (countdown.daysUntil === 1) return `${what} tomorrow, ${when}.`;
-  return `${what} in ${countdown.daysUntil} days, on ${when}.`;
+  if (countdown.daysUntil === 0) return t("countdown.today", { what });
+  if (countdown.daysUntil === 1) return t("countdown.tomorrow", { what, when });
+  return t("countdown.days", { what, days: countdown.daysUntil, when });
 }

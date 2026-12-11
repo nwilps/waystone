@@ -8,7 +8,10 @@
  * the one `REVEAL` object below: change a pause or an order here and nothing
  * else. Pure: the screen plays the beats; this only decides them.
  */
+import { copyFrom } from "./copy.ts";
 import { isWatched, type TrackedScores } from "./period-scores.ts";
+
+const t = copyFrom("interface/meetings.txt");
 
 export const REVEAL = {
   /** Milliseconds of quiet before each kind of beat. */
@@ -63,18 +66,21 @@ export interface FeltLookup {
 const round = (n: number | null) => (n === null ? null : Math.round(n));
 
 /** An area with no goals, in place of its gap (ADR-0020). */
-export const WATCHED_WORDS = "Watched, with no goals: nothing to track, and that's fine.";
+export const watchedWords = () => t("reveal.watched");
 /** The overall line when every area was only watched. */
-export const ALL_WATCHED_WORDS = "Every area was watched, with no goals: nothing to track yet.";
+export const allWatchedWords = () => t("reveal.all-watched");
+/** The same two, as the words stood when this module loaded. */
+export const WATCHED_WORDS = watchedWords();
+export const ALL_WATCHED_WORDS = allWatchedWords();
 
 /** "Close to how it felt.", "12 points better than it felt.", "12 points below how it felt." */
 export function gapWords(felt: number | null, tracked: number | null, closeGap: number = REVEAL.closeGap): string {
-  if (tracked === null) return "Nothing was logged, so there is no tracked score.";
-  if (felt === null) return "No felt score to set it against.";
+  if (tracked === null) return t("reveal.nothing-logged");
+  if (felt === null) return t("reveal.no-felt");
   const gap = tracked - felt;
-  if (Math.abs(gap) < closeGap) return "Close to how it felt.";
-  const points = `${Math.abs(gap)} point${Math.abs(gap) === 1 ? "" : "s"}`;
-  return gap > 0 ? `${points} better than it felt.` : `${points} below how it felt.`;
+  if (Math.abs(gap) < closeGap) return t("reveal.close");
+  const points = Math.abs(gap) === 1 ? t("reveal.point", { count: Math.abs(gap) }) : t("reveal.points", { count: Math.abs(gap) });
+  return gap > 0 ? t("reveal.better", { points }) : t("reveal.below", { points });
 }
 
 function beat(kind: Beat["kind"], id: string | null, name: string, felt: number | null, trackedRaw: number | null, config: RevealConfig, extra: Partial<Beat> = {}): Beat {
@@ -101,9 +107,9 @@ function ordered<T extends { gap: number | null }>(items: readonly T[], order: R
 
 /** The beats of the reveal, in order. */
 export function revealBeats(scores: TrackedScores, felt: FeltLookup, config: RevealConfig = REVEAL): Beat[] {
-  const areas = scores.areas.map((a) => ({ source: a, ...beat("area", a.id, a.name, felt.area(a.id), a.tracked, config, isWatched(a) ? { words: WATCHED_WORDS } : {}) }));
+  const areas = scores.areas.map((a) => ({ source: a, ...beat("area", a.id, a.name, felt.area(a.id), a.tracked, config, isWatched(a) ? { words: watchedWords() } : {}) }));
   const allWatched = scores.areas.length > 0 && scores.areas.every(isWatched);
-  const beats: Beat[] = [beat("overall", null, "Overall", felt.overall, scores.overall, config, allWatched ? { words: ALL_WATCHED_WORDS } : {})];
+  const beats: Beat[] = [beat("overall", null, t("reveal.overall"), felt.overall, scores.overall, config, allWatched ? { words: allWatchedWords() } : {})];
   const areaOrder = ordered(areas, config.areaOrder);
   beats.push(...areaOrder.map(({ source: _, ...b }) => b));
   if (config.goals) {
@@ -124,7 +130,7 @@ export function revealBeats(scores: TrackedScores, felt: FeltLookup, config: Rev
         ...biggest,
         kind: "summary",
         pause: config.pause.summary,
-        words: `The biggest gap: ${biggest.name}, ${biggest.words.charAt(0).toLowerCase()}${biggest.words.slice(1)}`,
+        words: t("reveal.biggest", { name: biggest.name, gap: `${biggest.words.charAt(0).toLowerCase()}${biggest.words.slice(1)}` }),
         overflow: null,
       });
     }
@@ -134,5 +140,5 @@ export function revealBeats(scores: TrackedScores, felt: FeltLookup, config: Rev
 
 /** "Over the top: 130. It counts as 100 in the scores." */
 export function overflowWords(overflow: number): string {
-  return `Over the top: ${overflow}. It counts as 100 in the scores; maybe the target can rise.`;
+  return t("reveal.overflow", { overflow });
 }

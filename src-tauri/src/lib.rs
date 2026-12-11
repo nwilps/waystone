@@ -11,6 +11,8 @@ pub mod commands;
 pub mod database;
 // DEV-TOOLS (ADR-0022): temporary; remove with src/dev.rs.
 pub mod dev;
+// DEV-TOOLS (ADR-0027): the wording editor; remove with src/dev_wording.rs.
+pub mod dev_wording;
 pub mod reports;
 pub mod store;
 pub mod styles;
@@ -113,6 +115,9 @@ pub fn run() {
             dev::dev_begin_scratch,
             dev::dev_end_scratch,
             dev::dev_save_flow_map,
+            // DEV-TOOLS (ADR-0027): the wording editor; remove with src/dev_wording.rs.
+            dev_wording::dev_read_content,
+            dev_wording::dev_write_content,
         ])
         .run(tauri::generate_context!())
         .expect("Waystone could not start");

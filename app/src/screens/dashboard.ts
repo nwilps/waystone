@@ -13,6 +13,7 @@ import { ArrowRight, CalendarDays, History, ListTodo, Settings, SkipForward } fr
 import type { Client } from "../data/client.ts";
 import { devButton } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import type { Meeting, Onboarding } from "../data/types.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { meetingStatus, meetingWords, type MeetingSlot, type MeetingStatus } from "../logic/meetings.ts";
 import { backupWords } from "../logic/notices.ts";
 import { localDay } from "../logic/today.ts";
@@ -27,6 +28,8 @@ import { renderOnboarding } from "./onboarding.ts";
 import { memoryOfTheDayCard } from "./memories.ts";
 import { pastDialog } from "./past.ts";
 import { settingsDialog } from "./settings.ts";
+
+const t = copyFrom("interface/everyday.txt");
 
 let shownDay: string | undefined;
 
@@ -103,13 +106,13 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
           "nav",
           { class: "tools" },
           // Tasks belong to areas, which the first meeting sets up.
-          onboarded ? button("Add task", () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "button quiet" }) : null,
-          button("Past", () => pastDialog(client), { icon: History, className: "button quiet" }),
-          button("Settings", () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "button quiet" }),
+          onboarded ? button(t("dashboard.add-task"), () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "button quiet" }) : null,
+          button(t("dashboard.past"), () => pastDialog(client), { icon: History, className: "button quiet" }),
+          button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "button quiet" }),
           devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
         ),
       ),
-      h("h1", { class: "welcome" }, onboarded ? `Welcome, ${profile.name ?? "friend"}!` : "Welcome!"),
+      h("h1", { class: "welcome" }, onboarded ? t("dashboard.welcome-name", { name: profile.name ?? t("dashboard.friend") }) : t("dashboard.welcome")),
       h("div", { class: "meeting-call" }, call, problem.element),
       // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
       backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
@@ -118,7 +121,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
       h(
         "div",
         { class: "columns" },
-        h("section", { class: "today-panel", "aria-label": "Today's check-in" }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element),
+        h("section", { class: "today-panel", "aria-label": t("dashboard.today-label") }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element),
         calendar.element,
       ),
     ),
@@ -128,7 +131,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
 /** The first meeting is the onboarding: started from here, and carried on where it was left. */
 function firstMeetingButton(onboarding: Onboarding, onClick: () => void): HTMLElement {
   const started = onboarding.meeting !== null && onboarding.steps.length > 0;
-  return button(started ? "Carry on with your first meeting" : "Start your first meeting", onClick, { icon: ArrowRight });
+  return button(started ? t("dashboard.first-meeting-carry-on") : t("dashboard.first-meeting-start"), onClick, { icon: ArrowRight });
 }
 
 /**
@@ -137,16 +140,16 @@ function firstMeetingButton(onboarding: Onboarding, onClick: () => void): HTMLEl
  */
 function skipForm(client: Client, slot: MeetingSlot, onSkipped: () => void): HTMLElement {
   const problem = note();
-  const why = h("input", { type: "text", class: "wide", "aria-label": "Why skip it", placeholder: "Why skip it? (it's kept with your history)" });
+  const why = h("input", { type: "text", class: "wide", "aria-label": t("dashboard.skip-why-label"), placeholder: t("dashboard.skip-why-placeholder") });
   const form = h(
     "form",
     { class: "inline-form skip-form", hidden: true },
     why,
-    button(`Skip the ${slot.label} meeting`, () => undefined, { icon: SkipForward, type: "submit", className: "button quiet" }),
+    button(t("dashboard.skip-meeting", { meeting: slot.label }), () => undefined, { icon: SkipForward, type: "submit", className: "button quiet" }),
   );
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!why.value.trim()) return problem.say("Say why, so the record shows it.");
+    if (!why.value.trim()) return problem.say(t("dashboard.skip-needs-reason"));
     try {
       await client.skipMeeting(slot.kind, slot.periodStart, slot.periodEnd, why.value);
       onSkipped();
@@ -154,7 +157,7 @@ function skipForm(client: Client, slot: MeetingSlot, onSkipped: () => void): HTM
       problem.say(String(error));
     }
   });
-  const open = button("Skip it", () => {
+  const open = button(t("dashboard.skip-it"), () => {
     form.hidden = false;
     open.remove();
     why.focus();
@@ -163,9 +166,9 @@ function skipForm(client: Client, slot: MeetingSlot, onSkipped: () => void): HTM
 }
 
 function meetingButton(status: MeetingStatus, onClick: () => void): HTMLElement | null {
-  if (status.state === "resume") return button("Carry on with the meeting", onClick, { icon: ArrowRight });
-  if (status.state === "missed") return button("Hold it now", onClick, { icon: ArrowRight });
-  if (status.state === "due") return button("Start the meeting", onClick, { icon: ArrowRight });
+  if (status.state === "resume") return button(t("dashboard.meeting-carry-on"), onClick, { icon: ArrowRight });
+  if (status.state === "missed") return button(t("dashboard.meeting-hold"), onClick, { icon: ArrowRight });
+  if (status.state === "due") return button(t("dashboard.meeting-start"), onClick, { icon: ArrowRight });
   // Settings can let the next meeting start before its days, for trying it out.
-  return status.earlyAllowed ? button(`Start the ${status.slot.label} meeting early`, onClick, { icon: ArrowRight, className: "button quiet" }) : null;
+  return status.earlyAllowed ? button(t("dashboard.meeting-start-early", { meeting: status.slot.label }), onClick, { icon: ArrowRight, className: "button quiet" }) : null;
 }

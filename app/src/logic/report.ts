@@ -13,9 +13,12 @@
  */
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Category, Goal, Signal, Task, TrajectoryItem } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
 import { aboutDuration } from "./time.ts";
-import { ALL_WATCHED_WORDS, WATCHED_WORDS, gapWords, overflowWords } from "./reveal.ts";
+import { allWatchedWords, gapWords, overflowWords, watchedWords } from "./reveal.ts";
 import { describeConfig } from "./styles.ts";
+
+const t = copyFrom("interface/meetings.txt");
 
 export interface ScorePair {
   readonly felt: number | null;
@@ -87,9 +90,8 @@ export function shortDay(day: Day): string {
 }
 
 export function reportFileName(input: Pick<ReportInput, "kind" | "label" | "date">): string {
-  return input.kind === "yearly"
-    ? `${input.date} Waystone, this year's stone (${input.label}).md`
-    : `${input.date} Waystone, a small stone (${input.label}).md`;
+  const fill = { date: input.date, label: input.label };
+  return `${input.kind === "yearly" ? t("report.file-yearly", fill) : t("report.file-quarterly", fill)}.md`;
 }
 
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
@@ -97,29 +99,33 @@ const num = (n: number | null) => (n === null ? "–" : String(Math.round(n)));
 
 function scoresSection(input: ReportInput): string[] {
   const { overall, areas } = input.scores;
-  const out = ["## Scores", ""];
+  const felt = t("report.col-felt");
+  const tracked = t("report.col-tracked");
+  const gap = t("report.col-gap");
+  const out = [`## ${t("report.scores")}`, ""];
   if (input.first) {
-    out.push("Felt scores only: this was the first meeting, before anything was tracked.", "");
-    out.push("| | Felt | Why |", "|---|---:|---|", `| **Overall** | ${num(overall.felt)} | |`);
+    out.push(t("report.felt-only"), "");
+    out.push(`| | ${felt} | ${t("report.col-why")} |`, "|---|---:|---|", `| **${t("report.overall")}** | ${num(overall.felt)} | |`);
     for (const a of areas) out.push(`| ${cell(a.name)} | ${num(a.felt)} | ${cell(a.note ?? "")} |`);
     return [...out, ""];
   }
   const row = (name: string, p: ScorePair & { readonly watched?: boolean }, extra = "") =>
-    `| ${name} | ${num(p.felt)} | ${num(p.tracked)} | ${cell(p.watched ? WATCHED_WORDS : gapWords(p.felt, p.tracked === null ? null : Math.round(p.tracked)))}${extra} |`;
-  out.push("Felt first, blind; then what was tracked.", "");
+    `| ${name} | ${num(p.felt)} | ${num(p.tracked)} | ${cell(p.watched ? watchedWords() : gapWords(p.felt, p.tracked === null ? null : Math.round(p.tracked)))}${extra} |`;
+  out.push(t("report.felt-first"), "");
   const allWatched = areas.length > 0 && areas.every((a) => a.watched);
-  out.push("| | Felt | Tracked | The gap |", "|---|---:|---:|---|", allWatched ? `| **Overall** | ${num(overall.felt)} | ${num(overall.tracked)} | ${ALL_WATCHED_WORDS} |` : row("**Overall**", overall));
+  const overallName = `**${t("report.overall")}**`;
+  out.push(`| | ${felt} | ${tracked} | ${gap} |`, "|---|---:|---:|---|", allWatched ? `| ${overallName} | ${num(overall.felt)} | ${num(overall.tracked)} | ${allWatchedWords()} |` : row(overallName, overall));
   if (areas.length > 0) {
-    out.push("", "### By area", "", "| Area | Felt | Tracked | The gap |", "|---|---:|---:|---|");
+    out.push("", `### ${t("report.by-area")}`, "", `| ${t("report.col-area")} | ${felt} | ${tracked} | ${gap} |`, "|---|---:|---:|---|");
     for (const a of areas) out.push(row(cell(a.name), a));
     const notes = areas.filter((a) => a.note);
-    if (notes.length > 0) out.push("", ...notes.map((a) => `- ${a.name}, felt: ${a.note}`));
+    if (notes.length > 0) out.push("", ...notes.map((a) => `- ${t("report.area-note", { name: a.name, note: a.note! })}`));
   }
   const withGoals = areas.filter((a) => a.goals.length > 0);
   if (withGoals.length > 0) {
-    out.push("", "### By goal", "");
+    out.push("", `### ${t("report.by-goal")}`, "");
     for (const a of withGoals) {
-      out.push(`**${a.name}**`, "", "| Goal | Felt | Tracked | The gap |", "|---|---:|---:|---|");
+      out.push(`**${a.name}**`, "", `| ${t("report.col-goal")} | ${felt} | ${tracked} | ${gap} |`, "|---|---:|---:|---|");
       for (const g of a.goals) out.push(row(cell(g.name), g, g.overflow !== null ? ` ${overflowWords(g.overflow)}` : ""));
       out.push("");
     }
@@ -130,37 +136,42 @@ function scoresSection(input: ReportInput): string[] {
 
 function planSection(input: ReportInput): string[] {
   const { plan } = input;
-  const out = ["## The plan going forward", "", `### ${plan.label}`, ""];
-  out.push(plan.focus ? `The focus: **${plan.focus}**.` : "No single focus.", "");
+  const out = [`## ${t("report.plan")}`, "", `### ${plan.label}`, ""];
+  out.push(plan.focus ? t("report.focus", { focus: `**${plan.focus}**` }) : t("report.no-focus"), "");
   for (const area of plan.areas) {
     out.push(`**${area.name}** (${area.level})`, "");
-    if (area.goals.length === 0 && area.tasks.length === 0) out.push("- No goals yet: watching it this quarter.");
-    for (const g of area.goals) out.push(`- ${g.name}: ${g.target}, ${g.priority.toLowerCase()} priority${g.elevated ? ", Elevated" : ""}`);
-    for (const t of area.tasks) {
-      const notes = [t.dueOn ? `due ${shortDay(t.dueOn)}` : null, t.carried ? "carried forward" : null, t.addedOn ? `added ${shortDay(t.addedOn)}` : null].filter(Boolean);
-      out.push(`- [ ] ${t.title}${notes.length > 0 ? ` (${notes.join(", ")})` : ""}`);
+    if (area.goals.length === 0 && area.tasks.length === 0) out.push(`- ${t("report.watching")}`);
+    for (const g of area.goals) out.push(`- ${t("report.goal", { name: g.name, target: g.target, priority: g.priority.toLowerCase() })}${g.elevated ? t("report.elevated") : ""}`);
+    for (const task of area.tasks) {
+      const notes = [
+        task.dueOn ? t("report.due", { date: shortDay(task.dueOn) }) : null,
+        task.carried ? t("report.carried") : null,
+        task.addedOn ? t("report.added", { date: shortDay(task.addedOn) }) : null,
+      ].filter(Boolean);
+      out.push(`- [ ] ${task.title}${notes.length > 0 ? ` (${notes.join(", ")})` : ""}`);
     }
     out.push("");
   }
-  const t = plan.trajectory;
+  const tr = plan.trajectory;
   const areaLines = (key: "vision" | "tenYear" | "fiveYear") =>
-    (t.areas ?? []).flatMap((a) => (a[key] ? [`  - ${a.name}: ${a[key]}`] : []));
-  out.push("### The trajectory", "");
-  out.push(`- **30-year vision:** ${t.vision ?? "still to come"}`, ...areaLines("vision"));
-  out.push(`- **10-year mark:** ${t.tenYear ?? "still to come"}`, ...areaLines("tenYear"));
-  if ((t.farStones ?? []).length > 0) out.push("- **Stepping stones, five to ten years:**", ...t.farStones!.map((s) => `  - ${s}`));
-  out.push(`- **5-year mark:** ${t.fiveYear ?? "still to come"}`, ...areaLines("fiveYear"));
-  if (t.stones.length > 0) out.push(t.farStones === undefined ? "- **Stepping stones:**" : "- **Stepping stones, now to five years:**", ...t.stones.map((s) => `  - ${s}`));
+    (tr.areas ?? []).flatMap((a) => (a[key] ? [`  - ${a.name}: ${a[key]}`] : []));
+  const toCome = t("report.still-to-come");
+  out.push(`### ${t("report.trajectory")}`, "");
+  out.push(`- **${t("report.vision")}** ${tr.vision ?? toCome}`, ...areaLines("vision"));
+  out.push(`- **${t("report.ten-year")}** ${tr.tenYear ?? toCome}`, ...areaLines("tenYear"));
+  if ((tr.farStones ?? []).length > 0) out.push(`- **${t("report.stones-far")}**`, ...tr.farStones!.map((s) => `  - ${s}`));
+  out.push(`- **${t("report.five-year")}** ${tr.fiveYear ?? toCome}`, ...areaLines("fiveYear"));
+  if (tr.stones.length > 0) out.push(`- **${tr.farStones === undefined ? t("report.stones") : t("report.stones-near")}**`, ...tr.stones.map((s) => `  - ${s}`));
   return [...out, ""];
 }
 
 export function buildReport(input: ReportInput): string {
-  const title = input.kind === "yearly" ? `# This year's stone: ${input.label}` : `# A small stone: ${input.label}`;
+  const title = `# ${input.kind === "yearly" ? t("report.title-yearly", { label: input.label }) : t("report.title-quarterly", { label: input.label })}`;
   const header = [
-    input.kind === "yearly" ? (input.first ? "The first yearly meeting" : "Yearly meeting") : "Quarterly meeting",
+    input.kind === "yearly" ? (input.first ? t("report.kind-first") : t("report.kind-yearly")) : t("report.kind-quarterly"),
     reportDay(input.date),
-    input.age === null ? null : `age ${input.age}`,
-    input.minutes === null ? null : `took ${aboutDuration(input.minutes)}`,
+    input.age === null ? null : t("report.age", { age: input.age }),
+    input.minutes === null ? null : t("report.took", { duration: aboutDuration(input.minutes) }),
   ].filter(Boolean);
   const answered = input.answers.filter((a) => a.answer.trim() !== "");
   const lines = [
@@ -169,19 +180,19 @@ export function buildReport(input: ReportInput): string {
     `*${header.join(" · ")}*`,
     "",
     ...scoresSection(input),
-    "## Reflection",
+    `## ${t("report.reflection")}`,
     "",
-    ...(answered.length === 0 ? ["Nothing written this time.", ""] : answered.flatMap((a) => [`**${a.prompt}**`, "", a.answer.trim(), ""])),
-    "## Memories",
+    ...(answered.length === 0 ? [t("report.nothing-written"), ""] : answered.flatMap((a) => [`**${a.prompt}**`, "", a.answer.trim(), ""])),
+    `## ${t("report.memories")}`,
     "",
-    ...(input.memories.length === 0 ? ["None this time."] : input.memories.map((m) => `- ${m}`)),
+    ...(input.memories.length === 0 ? [t("report.no-memories")] : input.memories.map((m) => `- ${m}`)),
     "",
-    "## Changes",
+    `## ${t("report.changes")}`,
     "",
     ...(input.first
-      ? ["This is the first stone, so nothing has changed yet."]
+      ? [t("report.first-changes")]
       : input.changes.length === 0
-        ? ["Nothing changed since the last meeting."]
+        ? [t("report.no-changes")]
         : input.changes.map((c) => `- ${c}`)),
     "",
     ...planSection(input),
@@ -199,7 +210,8 @@ export interface ChangeSources {
   readonly trajectory: readonly TrajectoryItem[];
 }
 
-const TRAJECTORY_WORDS = { vision: "Your 30-year vision", "ten-year": "Your 10-year mark", "five-year": "Your 5-year mark" } as const;
+const trajectoryWords = (kind: "vision" | "ten-year" | "five-year") =>
+  kind === "vision" ? t("report.your-vision") : kind === "ten-year" ? t("report.your-ten-year") : t("report.your-five-year");
 
 /**
  * Every change recorded after `since` (the last meeting's end) up to `until`,
@@ -214,7 +226,7 @@ export function describeChanges(sources: ChangeSources, since: string, until: st
     [...versions].sort((a, b) => (a.recordedAt === b.recordedAt ? (a.id < b.id ? -1 : 1) : a.recordedAt < b.recordedAt ? -1 : 1));
   const areaName = (id: string) => {
     const c = sources.categories.find((x) => x.id === id);
-    return c ? byRecorded(c.versions).at(-1)!.name : "another area";
+    return c ? byRecorded(c.versions).at(-1)!.name : t("report.another-area");
   };
 
   for (const c of sources.categories) {
@@ -223,13 +235,13 @@ export function describeChanges(sources: ChangeSources, since: string, until: st
       if (!inWindow(v.recordedAt)) return;
       const before = versions[i - 1];
       const on = shortDay(v.effectiveOn);
-      if (!before) return say(v.recordedAt, `Added the area ${v.name} (${v.level}) ${on}`, v.reason);
-      if (v.retired && !before.retired) return say(v.recordedAt, `Retired the area ${before.name} ${on}`, v.reason);
+      if (!before) return say(v.recordedAt, t("report.area-added", { name: v.name, level: v.level, on }), v.reason);
+      if (v.retired && !before.retired) return say(v.recordedAt, t("report.area-retired", { name: before.name, on }), v.reason);
       const parts: string[] = [];
-      if (v.name !== before.name) parts.push(`renamed to ${v.name}`);
-      if (v.level !== before.level) parts.push(`from ${before.level} to ${v.level}`);
-      if (v.tasksPriority !== before.tasksPriority) parts.push(`its tasks from ${before.tasksPriority} to ${v.tasksPriority} priority`);
-      if (parts.length > 0) say(v.recordedAt, `${before.name} changed ${on}: ${parts.join("; ")}`, v.reason);
+      if (v.name !== before.name) parts.push(t("report.renamed", { name: v.name }));
+      if (v.level !== before.level) parts.push(t("report.from-to", { before: before.level, after: v.level }));
+      if (v.tasksPriority !== before.tasksPriority) parts.push(t("report.area-tasks", { before: before.tasksPriority, after: v.tasksPriority }));
+      if (parts.length > 0) say(v.recordedAt, t("report.changed", { name: before.name, on, parts: parts.join("; ") }), v.reason);
     });
   }
   for (const g of sources.goals) {
@@ -238,17 +250,17 @@ export function describeChanges(sources: ChangeSources, since: string, until: st
       if (!inWindow(v.recordedAt)) return;
       const before = versions[i - 1];
       const on = shortDay(v.effectiveOn);
-      if (!before) return say(v.recordedAt, `Added the goal ${v.name} to ${areaName(v.categoryId)} ${on}, ${describeConfig(v.config)}`, v.reason);
-      if (v.retired && !before.retired) return say(v.recordedAt, `Stopped tracking ${before.name} ${on}`, v.reason);
+      if (!before) return say(v.recordedAt, t("report.goal-added", { name: v.name, area: areaName(v.categoryId), on, style: describeConfig(v.config) }), v.reason);
+      if (v.retired && !before.retired) return say(v.recordedAt, t("report.goal-stopped", { name: before.name, on }), v.reason);
       const parts: string[] = [];
-      if (v.name !== before.name) parts.push(`renamed to ${v.name}`);
+      if (v.name !== before.name) parts.push(t("report.renamed", { name: v.name }));
       const was = describeConfig(before.config);
       const now = describeConfig(v.config);
-      if (was !== now) parts.push(`from ${was} to ${now}`);
-      if (v.priority !== before.priority) parts.push(`from ${before.priority.toLowerCase()} to ${v.priority.toLowerCase()} priority`);
-      if (!!v.elevated !== !!before.elevated) parts.push(v.elevated ? "marked Elevated" : "no longer Elevated");
-      if (v.categoryId !== before.categoryId) parts.push(`moved to ${areaName(v.categoryId)}`);
-      if (parts.length > 0) say(v.recordedAt, `${before.name} changed ${on}: ${parts.join("; ")}`, v.reason);
+      if (was !== now) parts.push(t("report.from-to", { before: was, after: now }));
+      if (v.priority !== before.priority) parts.push(t("report.priority", { before: before.priority.toLowerCase(), after: v.priority.toLowerCase() }));
+      if (!!v.elevated !== !!before.elevated) parts.push(v.elevated ? t("report.elevated-on") : t("report.elevated-off"));
+      if (v.categoryId !== before.categoryId) parts.push(t("report.moved", { area: areaName(v.categoryId) }));
+      if (parts.length > 0) say(v.recordedAt, t("report.changed", { name: before.name, on, parts: parts.join("; ") }), v.reason);
     });
   }
   for (const s of sources.signals) {
@@ -257,18 +269,18 @@ export function describeChanges(sources: ChangeSources, since: string, until: st
       if (!inWindow(v.recordedAt)) return;
       const before = versions[i - 1];
       const on = shortDay(v.effectiveOn);
-      if (!before) say(v.recordedAt, `Started rating the Signal ${v.name} ${on}`, v.reason);
-      else if (v.retired && !before.retired) say(v.recordedAt, `Stopped rating ${before.name} ${on}`, v.reason);
-      else if (v.name !== before.name) say(v.recordedAt, `${before.name} renamed ${on} to ${v.name}`, v.reason);
+      if (!before) say(v.recordedAt, t("report.signal-added", { name: v.name, on }), v.reason);
+      else if (v.retired && !before.retired) say(v.recordedAt, t("report.signal-stopped", { name: before.name, on }), v.reason);
+      else if (v.name !== before.name) say(v.recordedAt, t("report.signal-renamed", { name: before.name, on, "new-name": v.name }), v.reason);
     });
   }
-  for (const t of sources.tasks) {
-    const versions = byRecorded(t.versions);
+  for (const task of sources.tasks) {
+    const versions = byRecorded(task.versions);
     versions.forEach((v, i) => {
       const before = versions[i - 1];
       if (!before || !inWindow(v.recordedAt)) return;
-      if (v.status === "dropped" && before.status !== "dropped") say(v.recordedAt, `Dropped the task ${v.title}`, v.reason);
-      else if (v.status === "open" && v.quarter !== before.quarter) say(v.recordedAt, `Carried the task ${v.title} forward to ${v.quarter.slice(5)} ${v.quarter.slice(0, 4)}`, v.reason);
+      if (v.status === "dropped" && before.status !== "dropped") say(v.recordedAt, t("report.task-dropped", { title: v.title }), v.reason);
+      else if (v.status === "open" && v.quarter !== before.quarter) say(v.recordedAt, t("report.task-carried", { title: v.title, quarter: `${v.quarter.slice(5)} ${v.quarter.slice(0, 4)}` }), v.reason);
     });
   }
   for (const item of sources.trajectory) {
@@ -277,14 +289,14 @@ export function describeChanges(sources: ChangeSources, since: string, until: st
       if (!inWindow(v.recordedAt)) return;
       const before = versions[i - 1];
       if (item.kind === "stepping-stone") {
-        if (!before) say(v.recordedAt, `Added the stepping stone "${v.text}"${item.stage === "far" ? ", five to ten years out" : ""}`, v.reason);
-        else if (v.retired && !before.retired) say(v.recordedAt, `Set aside the stepping stone "${before.text}"`, v.reason);
-        else if (v.text !== before.text) say(v.recordedAt, `Reworded the stepping stone "${before.text}" to "${v.text}"`, v.reason);
+        if (!before) say(v.recordedAt, `${t("report.stone-added", { text: v.text })}${item.stage === "far" ? t("report.stone-far-out") : ""}`, v.reason);
+        else if (v.retired && !before.retired) say(v.recordedAt, t("report.stone-aside", { text: before.text }), v.reason);
+        else if (v.text !== before.text) say(v.recordedAt, t("report.stone-reworded", { before: before.text, after: v.text }), v.reason);
         return;
       }
       const area = item.categoryId ? sources.categories.find((c) => c.id === item.categoryId) : undefined;
-      const what = `${TRAJECTORY_WORDS[item.kind]}${area ? ` for ${byRecorded(area.versions).at(-1)!.name}` : ""}`;
-      if (!before || v.text !== before.text) say(v.recordedAt, `${what} ${before ? "changed" : "was written"}: "${v.text}"`, v.reason);
+      const what = `${trajectoryWords(item.kind)}${area ? ` ${t("report.for-area", { name: byRecorded(area.versions).at(-1)!.name })}` : ""}`;
+      if (!before || v.text !== before.text) say(v.recordedAt, before ? t("report.trajectory-changed", { what, text: v.text }) : t("report.trajectory-written", { what, text: v.text }), v.reason);
     });
   }
   return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((c) => c.text);

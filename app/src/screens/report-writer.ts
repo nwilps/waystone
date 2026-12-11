@@ -8,6 +8,7 @@ import type { Client } from "../data/client.ts";
 import type { Category, Goal, Meeting, ReportWrite, StepReached, Task } from "../data/types.ts";
 import { ageOn } from "../logic/ages.ts";
 import { currentTask } from "../logic/check-in.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { quarterLabel, scoredUpTo, slotOf } from "../logic/meetings.ts";
 import { activeMinutes } from "../logic/time.ts";
 import { FIELD_ORDER } from "./questions.ts";
@@ -18,6 +19,8 @@ import { buildReport, describeChanges, reportFileName, type ReportInput } from "
 import { describeConfig } from "../logic/styles.ts";
 import { localDay } from "../logic/today.ts";
 import { activeItems, latest } from "../logic/versions.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 /** What a meeting reviews and plans, whether the onboarding or a later meeting. */
 interface Frame {
@@ -138,7 +141,7 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
   });
   const areas = activeItems(categories, frame.planStart).map(({ item, version }) => ({
     name: version.name,
-    level: focus?.categoryId === item.id ? `${version.level}, the focus` : version.level,
+    level: focus?.categoryId === item.id ? t("report.focus-level", { level: version.level }) : version.level,
     goals: planGoals
       .filter((g) => g.version.categoryId === item.id)
       .map((g) => ({ name: g.version.name, target: describeConfig(g.version.config), priority: g.version.priority, elevated: g.version.elevated })),

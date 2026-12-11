@@ -6,8 +6,11 @@
 import { ArrowLeft, ArrowRight } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { StepReached } from "../data/types.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { linked } from "../ui/term.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 /** What a step gives the page: its content, and what happens on leaving it. */
 export interface Page {
@@ -114,13 +117,13 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
         h(
           "footer",
           { class: "step-footer" },
-          back ? button("Back", () => void leave(back, false), { icon: ArrowLeft, className: "button quiet" }) : h("span", {}),
+          back ? button(t("stepper.back"), () => void leave(back, false), { icon: ArrowLeft, className: "button quiet" }) : h("span", {}),
           h(
             "span",
             { class: "step-onward" },
             page.aside ?? null,
             page.skip ? button(page.skip.text, () => void leave(next, false, false, true), { className: "button quiet" }) : null,
-            button(page.nextText ?? (page.nextStep ? "Back to the review" : "Continue"), () => void leave(next, true), { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" }),
+            button(page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : t("stepper.continue")), () => void leave(next, true), { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" }),
           ),
         ),
         problem.element,

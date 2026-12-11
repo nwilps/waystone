@@ -8,8 +8,11 @@
  *
  * A score already set for good shows where it was set, and can't be moved.
  */
+import { copyFrom } from "../logic/copy.ts";
 import { FELT, feltWord, keyStep, settle } from "../logic/felt.ts";
 import { h } from "./dom.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 export interface FeltSlider {
   readonly element: HTMLElement;
@@ -54,10 +57,10 @@ export function feltSlider(options: {
     element.classList.toggle("felt-unset", at === null);
     element.classList.toggle("felt-moving", !settled);
     if (at === null) {
-      word.textContent = options.fixed ? "" : "Move it to where it felt";
+      word.textContent = options.fixed ? "" : t("felt-slider.unset");
       number.textContent = "";
       track.removeAttribute("aria-valuenow");
-      track.setAttribute("aria-valuetext", "Not set yet");
+      track.setAttribute("aria-valuetext", t("felt-slider.not-set"));
       return;
     }
     thumb.style.setProperty("--at", String(at / 100));
@@ -65,7 +68,7 @@ export function feltSlider(options: {
     word.textContent = feltWord(rounded);
     number.textContent = settled ? String(rounded) : "";
     track.setAttribute("aria-valuenow", String(rounded));
-    track.setAttribute("aria-valuetext", `${feltWord(rounded)}, ${rounded}`);
+    track.setAttribute("aria-valuetext", t("felt-slider.reading", { word: feltWord(rounded), score: rounded }));
   };
 
   const commit = (next: number) => {
@@ -117,7 +120,7 @@ export function feltMark(score: number | null, label: string): HTMLElement {
   if (score !== null) dot.style.setProperty("--at", String(score / 100));
   return h(
     "span",
-    { class: "felt-mark", role: "img", "aria-label": score === null ? `${label}: not set yet` : `${label}: ${feltWord(score)}, ${score}` },
+    { class: "felt-mark", role: "img", "aria-label": score === null ? t("felt-slider.mark-unset", { label }) : t("felt-slider.mark", { label, word: feltWord(score), score }) },
     h("span", { class: "felt-mark-line" }, score === null ? null : dot),
     h("span", { class: "felt-mark-number" }, score === null ? "–" : String(score)),
   );

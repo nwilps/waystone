@@ -6,9 +6,12 @@
  * DOM.
  *
  * Every number that decides when it suggests starting smaller is in `LOAD`,
- * to tune.
+ * to tune. The words are in `content/interface/onboarding.txt`.
  */
 import type { Level } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/onboarding.txt");
 
 export interface LoadWeights {
   readonly levelWeight: Readonly<Record<Level, number>>;
@@ -52,29 +55,39 @@ export interface LoadCheck {
   readonly notes: readonly string[];
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const LATER = "You can add more at each quarterly meeting.";
+const goalCount = (count: number) => (count === 1 ? t("common.goals-one", { count }) : t("common.goals-many", { count }));
+const taskCount = (count: number) => (count === 1 ? t("load.tasks-one", { count }) : t("load.tasks-many", { count }));
+/** "1 area", "3 areas". */
+export const areaCount = (count: number) => (count === 1 ? t("common.areas-one", { count }) : t("common.areas-many", { count }));
+
+/** "4 goals and 1 one-off task across 3 areas". */
+export function goalsAcross(goals: number, tasks: number, areas: number): string {
+  const fill = { goals: goalCount(goals), tasks: taskCount(tasks), areas: areaCount(areas) };
+  return tasks > 0 ? t("load.set-with-tasks", fill) : t("load.set", fill);
+}
 
 export function loadCheck(areas: readonly AreaLoad[], weights: LoadWeights = LOAD): LoadCheck {
   const goals = areas.reduce((n, a) => n + a.goals, 0);
   const tasks = areas.reduce((n, a) => n + a.tasks, 0);
   const load = areas.reduce((n, a) => n + weights.levelWeight[a.level] * (a.goals + weights.taskWeight * a.tasks), 0);
   const notes = areas.flatMap((a) => {
-    if (a.goals > weights.perArea) return [`${a.name} has ${a.goals} goals. One or two is plenty to start there; the rest can wait for a quarterly.`];
-    if (a.level === "Light" && a.goals > weights.light) return [`${a.name} is Light and has ${a.goals} goals. One is plenty for a Light area to start.`];
+    if (a.goals > weights.perArea) return [t("load.note-full", { area: a.name, count: a.goals })];
+    if (a.level === "Light" && a.goals > weights.light) return [t("load.note-light", { area: a.name, count: a.goals })];
     return [];
   });
   const heavy = load >= weights.aLot || notes.length > 0;
   const watched = areas.filter((a) => a.goals + a.tasks === 0).length;
-  const set = `${plural(goals, "goal")}${tasks > 0 ? ` and ${plural(tasks, "one-off task")}` : ""} across ${plural(areas.length, "area")}`;
-  const watching = watched === 0 ? "" : ` ${watched === areas.length ? "Every area" : watched === 1 ? "One area" : `${watched} areas`} will simply be watched this quarter, and that's fine.`;
+  const set = goalsAcross(goals, tasks, areas.length);
+  const who = watched === areas.length ? t("load.watched-every") : watched === 1 ? t("load.watched-one") : t("load.watched-many", { count: watched });
+  const watching = watched === 0 ? "" : ` ${t("load.watched", { who })}`;
+  const later = t("load.later");
   const headline =
     goals + tasks === 0
-      ? `No goals yet, across ${plural(areas.length, "area")}. That's a real start: watch how this quarter goes, and add goals at the next quarterly meeting.`
+      ? t("load.headline-none", { areas: areaCount(areas.length) })
       : load >= weights.aLot
-        ? `You've set ${set}. That's a lot to start with. Plans that start small tend to last: you could keep the few that matter most now. ${LATER}`
+        ? `${t("load.headline-a-lot", { set })} ${later}`
         : notes.length > 0
-          ? `You've set ${set}. A good start, with one area fuller than it needs to be. ${LATER}`
-          : `You've set ${set}. That's a good size to start with: let it build over time.${watching} ${LATER}`;
+          ? `${t("load.headline-fuller", { set })} ${later}`
+          : `${t("load.headline-good", { set })}${watching} ${later}`;
   return { goals, tasks, areas: areas.length, load, heavy, headline, notes };
 }

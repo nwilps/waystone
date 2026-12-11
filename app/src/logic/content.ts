@@ -96,8 +96,15 @@ export function headed(lines: readonly string[]): { heading: string | undefined;
   return { heading: undefined, lines: [...lines] };
 }
 
+/** `{placeholders}`: lowercase letters and `-` between braces. */
+export const PLACEHOLDER = /\{([a-z-]+)\}/g;
+
+/** A line with its `{placeholders}` filled in; one with no value stays as written. */
+export function fillPlaceholders(line: string, fill: Readonly<Record<string, string>>): string {
+  return line.replace(PLACEHOLDER, (whole, key: string) => fill[key] ?? whole);
+}
+
 /** A script's moments by name, with `{placeholders}` filled in. */
 export function parseScript(text: string, fill: Readonly<Record<string, string>> = {}): Map<string, string[]> {
-  const put = (line: string) => line.replace(/\{([a-z-]+)\}/g, (whole, key: string) => fill[key] ?? whole);
-  return new Map(parseSections(text).map((s) => [s.name, s.lines.map(put)]));
+  return new Map(parseSections(text).map((s) => [s.name, s.lines.map((line) => fillPlaceholders(line, fill))]));
 }

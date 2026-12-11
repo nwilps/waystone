@@ -5,7 +5,7 @@
  * has questions for. Tags never reach the screen: only these plain choices.
  */
 import type { FaithPreference } from "../data/types.ts";
-import { FAITH_CHOICES, FAITH_QUESTION, GENERAL, GENERAL_TEXT, TRADITION_QUESTION, traditionName } from "../logic/faith.ts";
+import { FAITH_CHOICES, faithQuestion, GENERAL, generalText, traditionName, traditionQuestion } from "../logic/faith.ts";
 import { h } from "../ui/dom.ts";
 import { choices } from "../ui/inputs.ts";
 import { TRADITIONS } from "./questions.ts";
@@ -21,21 +21,23 @@ export function faithPicker(current: FaithPreference | null, onPick: (preference
   const drawFollow = () => {
     follow.replaceChildren();
     if (preference?.faith !== "faith" || traditions.length === 0) return;
-    const options = [{ value: GENERAL, text: GENERAL_TEXT }, ...traditions.map((t) => ({ value: t, text: traditionName(t) }))];
+    const options = [{ value: GENERAL, text: generalText() }, ...traditions.map((t) => ({ value: t, text: traditionName(t) }))];
+    const question = traditionQuestion();
     follow.append(
-      h("p", {}, TRADITION_QUESTION),
-      choices(TRADITION_QUESTION, options, preference.tradition ?? GENERAL, (t) => {
+      h("p", {}, question),
+      choices(question, options, preference.tradition ?? GENERAL, (t) => {
         preference = { faith: "faith", tradition: t === GENERAL ? null : t };
         onPick(preference);
       }),
     );
   };
   drawFollow();
+  const question = faithQuestion();
   return h(
     "div",
     { class: "faith" },
-    h("p", {}, FAITH_QUESTION),
-    choices(FAITH_QUESTION, FAITH_CHOICES, current?.faith, (faith) => {
+    h("p", {}, question),
+    choices(question, FAITH_CHOICES, current?.faith, (faith) => {
       if (preference?.faith === faith) return;
       preference = { faith, tradition: null };
       onPick(preference);

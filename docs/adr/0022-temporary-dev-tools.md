@@ -13,6 +13,8 @@ never turn it on: `cfg!(debug_assertions)` is the constant `false` there. The de
 compiled into a release build (the commands must exist to be registered), but it is unreachable,
 and the optimiser drops what it can.
 
+*Added to by ADR-0027: a third dev tool, the wording editor, with its own removal list.*
+
 ## Reset the current meeting
 
 Removes the open meeting, or with none open the newest, and everything it wrote: answers, felt
@@ -97,6 +99,7 @@ Delete:
 - `src-tauri/src/dev.rs`.
 - `test/app/dev/` (the whole folder).
 - This ADR, or mark it superseded.
+- The wording editor too: ADR-0027 lists its files and lines.
 
 Then remove every line marked `DEV-TOOLS` (`git grep -n DEV-TOOLS` lists them):
 

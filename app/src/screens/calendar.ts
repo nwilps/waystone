@@ -8,21 +8,24 @@ import { ChevronLeft, ChevronRight } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { dayState, gridSpan, logged, monthGrid, shiftMonth, type DayState } from "../logic/calendar.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { button, fill, h, longDay, monthName } from "../ui/dom.ts";
 
-const STATE_WORDS: Readonly<Record<DayState, string>> = {
-  full: "fully logged",
-  partial: "partly logged",
-  empty: "nothing logged",
-  "nothing-to-log": "nothing to log",
-  future: "still to come",
-};
+const t = copyFrom("interface/everyday.txt");
+
+const stateWords = (): Readonly<Record<DayState, string>> => ({
+  full: t("calendar.full"),
+  partial: t("calendar.partial"),
+  empty: t("calendar.empty"),
+  "nothing-to-log": t("calendar.nothing-to-log"),
+  future: t("calendar.future"),
+});
 
 export function checkInCalendar(options: { client: Client; today: Day; onboarded: boolean; onPick: (day: Day) => void }) {
   const { client, today } = options;
   let year = Number(today.slice(0, 4));
   let month = Number(today.slice(5, 7));
-  const element = h("section", { class: "calendar", "aria-label": "Check-in calendar" });
+  const element = h("section", { class: "calendar", "aria-label": t("calendar.label") });
 
   const refresh = async () => {
     const span = gridSpan(year, month);
@@ -34,10 +37,11 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
       [year, month] = shiftMonth(year, month, by);
       void refresh();
     };
+    const words = stateWords();
     const cell = (day: Day | null) => {
       if (day === null) return h("span", { class: "day blank" });
       const state = dayState(day, today, goals, signals, log);
-      const label = `${longDay(day)}: ${STATE_WORDS[state]}`;
+      const label = t("calendar.day-label", { day: longDay(day), state: words[state] });
       return h(
         "button",
         {
@@ -56,14 +60,14 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
       h(
         "header",
         { class: "calendar-header" },
-        button("Earlier month", () => move(-1), { icon: ChevronLeft, iconOnly: true, className: "icon-button" }),
+        button(t("calendar.earlier"), () => move(-1), { icon: ChevronLeft, iconOnly: true, className: "icon-button" }),
         h("h2", {}, `${monthName(month)} ${year}`),
-        button("Later month", () => move(1), { icon: ChevronRight, iconOnly: true, className: "icon-button" }),
+        button(t("calendar.later"), () => move(1), { icon: ChevronRight, iconOnly: true, className: "icon-button" }),
       ),
       h(
         "div",
         { class: "calendar-grid", role: "grid" },
-        ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => h("span", { class: "weekday" }, d)),
+        [t("calendar.mon"), t("calendar.tue"), t("calendar.wed"), t("calendar.thu"), t("calendar.fri"), t("calendar.sat"), t("calendar.sun")].map((d) => h("span", { class: "weekday" }, d)),
         monthGrid(year, month).flat().map(cell),
       ),
     );

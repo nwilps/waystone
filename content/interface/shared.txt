@@ -1,0 +1,393 @@
+# DRAFT: placeholder wording for Noah to replace. Nothing here is final.
+#
+# The words of the pieces the onboarding and the meetings share (ADR-0027):
+# the step frame, the writing and memory steps, the trajectory and stepping
+# stones, the stone being laid, the faith question, the goal form, the
+# felt-score slider, and the small words for durations and tracking styles.
+#
+# Format: a [key] line, then the words on ONE line under it. A key names
+# where the words are used. {placeholders} are filled in by the app. Lines
+# starting with # are comments.
+
+# ---- stepper
+
+[stepper.back]
+Back
+
+[stepper.back-to-review]
+Back to the review
+
+[stepper.continue]
+Continue
+
+# ---- memory
+
+[memory.field-label]
+One memory, in a sentence
+
+[memory.not-on-dashboard]
+Not on the dashboard
+
+[memory.skip]
+Skip this one
+
+[memory.perhaps]
+Perhaps {nudge}.
+
+[memory.count-full]
+That's a whole sentence.
+
+[memory.count-one]
+{left} character left.
+
+[memory.count-many]
+{left} characters left.
+
+# ---- trajectory
+
+[trajectory.vision]
+Your 30-year vision
+
+[trajectory.ten-year]
+Your 10-year mark
+
+[trajectory.five-year]
+Your 5-year mark
+
+[trajectory.why-label]
+Why it changed
+
+[trajectory.why-placeholder]
+Why it changed (it goes in the report)
+
+[trajectory.area-label]
+{mark}, for {area}
+
+[trajectory.lighter]
+A line, if one comes to mind
+
+[trajectory.add-line]
+Add a line for {area}?
+
+[trajectory.each-area]
+And, if you like, a line for each area.
+
+[trajectory.why]
+Why
+
+[trajectory.say-why]
+Say why it changed, so the record shows it.
+
+# ---- path
+
+[path.label]
+Today, three stepping stones, the 5-year mark, three more, the 10-year mark, and the 30-year vision beyond
+
+[path.today]
+Today
+
+[path.five-years]
+5 years
+
+[path.ten-years]
+10 years
+
+[path.thirty-years]
+30 years
+
+# ---- stones
+
+[stones.label]
+Stepping stone {number}
+
+[stones.placeholder]
+A milestone on the way
+
+[stones.say-why]
+Say why first, so the record shows it.
+
+[stones.today]
+Today
+
+[stones.why]
+Why
+
+[stones.none]
+None yet.
+
+# ---- stone
+
+[stone.report-written]
+Your report is written: {path}
+
+[stone.report-problem]
+{problem} Waystone keeps its own copy, so nothing is lost.
+
+[stone.report-kept]
+Waystone keeps a copy of your report. Choose a folder to write it to.
+
+[stone.choose-folder]
+Choose a folder for reports
+
+[stone.back-to-dashboard]
+Back to the dashboard
+
+# ---- faith
+
+[faith.question]
+Waystone shapes its questions to the way you live. Some of them can turn to spirituality, faith or God. How much of that would you like?
+
+[faith.none]
+Leave it out
+
+[faith.none-detail]
+No spiritual questions.
+
+[faith.spiritual]
+Spiritual, not religious
+
+[faith.spiritual-detail]
+Gratitude, meaning, stillness, meditation.
+
+[faith.faith]
+Include faith and God
+
+[faith.faith-detail]
+Your relationship with God, prayer, your faith.
+
+[faith.tradition-question]
+Would you like questions from a particular tradition?
+
+[faith.general]
+Keep it general
+
+# ---- goal-form
+
+[goal-form.priority-high]
+High
+
+[goal-form.priority-medium]
+Medium
+
+[goal-form.priority-low]
+Low
+
+[goal-form.per]
+a {per}
+
+[goal-form.times-label]
+Times
+
+[goal-form.times]
+times
+
+[goal-form.per-label]
+Per
+
+[goal-form.at-most]
+At most
+
+[goal-form.limit-label]
+Limit
+
+[goal-form.amount-label]
+Amount
+
+[goal-form.unit-label]
+Unit
+
+[goal-form.unit-placeholder]
+words
+
+[goal-form.over]
+, over
+
+[goal-form.sessions-label]
+Sessions a week
+
+[goal-form.sessions]
+sessions a week
+
+[goal-form.sessions-rated]
+sessions a week, each rated 1 to 10
+
+[goal-form.rated]
+Rated
+
+[goal-form.cadence-label]
+How often
+
+[goal-form.aiming]
+, aiming for
+
+[goal-form.target-label]
+Target rating
+
+[goal-form.out-of]
+out of 10
+
+[goal-form.name]
+Name
+
+[goal-form.name-placeholder]
+Name it
+
+[goal-form.area]
+Area
+
+[goal-form.due]
+Due (optional)
+
+[goal-form.signal-meaning]
+Signals are rated daily and never scored.
+
+[goal-form.tracked-label]
+How it's tracked
+
+[goal-form.tracked-as]
+Tracked as
+
+[goal-form.priority]
+Priority
+
+[goal-form.elevated]
+Elevated
+
+[goal-form.elevated-detail]
+Elevated: also counts on its own in the overall score
+
+[goal-form.from]
+From
+
+[goal-form.why]
+Why
+
+[goal-form.why-placeholder]
+Why? (it goes in the next report)
+
+[goal-form.cancel]
+Cancel
+
+[goal-form.no-name]
+Give it a name.
+
+[goal-form.no-start]
+Pick the day it starts.
+
+[goal-form.no-why]
+Say why, so the record shows it.
+
+# ---- report
+
+[report.focus-level]
+{level}, the focus
+
+# ---- felt-slider
+
+[felt-slider.word-rough]
+rough
+
+[felt-slider.word-mixed]
+mixed
+
+[felt-slider.word-steady]
+steady
+
+[felt-slider.word-good]
+good
+
+[felt-slider.word-bright]
+bright
+
+[felt-slider.unset]
+Move it to where it felt
+
+[felt-slider.not-set]
+Not set yet
+
+[felt-slider.reading]
+{word}, {score}
+
+[felt-slider.mark-unset]
+{label}: not set yet
+
+[felt-slider.mark]
+{label}: {word}, {score}
+
+# ---- time
+
+[time.few-minutes]
+a few minutes
+
+[time.minutes]
+about {minutes} minutes
+
+[time.an-hour]
+about an hour
+
+[time.hours]
+about {hours} hours
+
+# ---- styles
+
+[styles.choice-frequency]
+A habit: so many times a day, week or month
+
+[styles.choice-negative-frequency]
+A limit: no more than so many
+
+[styles.choice-concrete]
+An amount: words, pages, minutes
+
+[styles.choice-vague]
+Sessions, each rated for how it went
+
+[styles.choice-rating]
+A 1–10 rating with a target
+
+[styles.choice-task]
+A one-off task
+
+[styles.choice-signal]
+A Signal: rated daily, never scored
+
+[styles.once]
+once
+
+[styles.twice]
+twice
+
+[styles.times]
+{count} times
+
+[styles.frequency]
+{times} a {per}
+
+[styles.none]
+none a {per}
+
+[styles.at-most]
+at most {limit} a {per}
+
+[styles.sessions-one]
+{sessions} session a week
+
+[styles.sessions-many]
+{sessions} sessions a week
+
+[styles.vague]
+{sessions}, each rated
+
+[styles.concrete]
+{amount} a {per}, {sessions}
+
+[styles.rating]
+rated {cadence}, aiming for {target}
+
+# ---- inputs
+
+[inputs.one-less]
+One less {label}
+
+[inputs.one-more]
+One more {label}

@@ -5,13 +5,16 @@
  * kind of goal is picked from cards, each with a short name and a real
  * example, not by its tracking style's name; priority is a plain question;
  * and before a goal is saved Waystone says what scoring 100 would take.
- * Pure: no DOM.
+ * The words are in `content/interface/onboarding.txt`. Pure: no DOM.
  */
 import { concreteTargets } from "../../../src/scoring/styles/qualitative.ts";
 import type { StyleConfig } from "../../../src/scoring/types.ts";
 import type { Day, Priority } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
 import { reportDay as longDay } from "./report.ts";
 import type { StyleChoice } from "./styles.ts";
+
+const t = copyFrom("interface/onboarding.txt");
 
 /** The free-write answers are kept under this bucket, so they go in the report with the rest. */
 export const AREA_BUCKET = "area-goals";
@@ -22,7 +25,7 @@ export function areaPrompt(area: string, planYear: number | string): string {
 }
 
 /** "Area 2 of 5". */
-export const areaProgress = (index: number, total: number) => `Area ${index + 1} of ${total}`;
+export const areaProgress = (index: number, total: number) => t("common.area-progress", { number: index + 1, total });
 
 /**
  * How many goals an area is nudged towards to start (ADR-0020): one. None is
@@ -30,44 +33,45 @@ export const areaProgress = (index: number, total: number) => `Area ${index + 1}
  */
 export const GOALS_PER_AREA = { suggested: 1 } as const;
 
-/** The card that moves on from an area with no goal, and how such an area is shown. */
-export const NO_GOAL_YET = "Just watch it for now";
-export const WATCHING = "Watching this quarter";
+/** The card that moves on from an area with no goal, and how such an area is shown. Read once; screens ask as they draw. */
+export const NO_GOAL_YET = t("goals.no-goal-yet");
+export const WATCHING = t("goals.watching");
 
 /** The quiet line under an area's goals, by how many it has. */
 export function goalCountWords(count: number): string {
-  if (count === 0) return "One goal is plenty, if one stands out. Or none yet: this area can simply be watched for a quarter.";
-  if (count === GOALS_PER_AREA.suggested) return "One is plenty to start. You can add more at any quarterly meeting.";
-  return `That's ${count}. You can keep them all; starting with fewer tends to last, and more can come at each quarterly meeting.`;
+  if (count === 0) return t("goals.count-none");
+  if (count === GOALS_PER_AREA.suggested) return t("goals.count-one");
+  return t("goals.count-many", { count });
 }
 
 /**
  * The kinds of goal, as cards: a short name, a real example, and the
  * tracking styles that fit, which the goal form then offers. "Judged by
  * feel" has two. One-off tasks aren't here: they are added from the
- * dashboard (ADR-0026). The icon is chosen by `key` on the screen.
+ * dashboard (ADR-0026). The icon is chosen by `key` on the screen. The
+ * words are read when they are used.
  */
 export const GOAL_KINDS: readonly { readonly key: string; readonly name: string; readonly example: string; readonly choices: readonly StyleChoice[] }[] = [
-  { key: "regular", name: "Regular habit", example: "Run 3 times a week", choices: ["frequency"] },
-  { key: "less", name: "Do less of", example: "No more than 2 takeout meals a week", choices: ["negative-frequency"] },
-  { key: "finish", name: "Finish line", example: "Write 50,000 words", choices: ["concrete"] },
-  { key: "feel", name: "Judged by feel", example: "Feel calmer at work, rated daily", choices: ["rating", "vague"] },
+  { key: "regular", get name() { return t("goals.kind-regular"); }, get example() { return t("goals.kind-regular-example"); }, choices: ["frequency"] },
+  { key: "less", get name() { return t("goals.kind-less"); }, get example() { return t("goals.kind-less-example"); }, choices: ["negative-frequency"] },
+  { key: "finish", get name() { return t("goals.kind-finish"); }, get example() { return t("goals.kind-finish-example"); }, choices: ["concrete"] },
+  { key: "feel", get name() { return t("goals.kind-feel"); }, get example() { return t("goals.kind-feel-example"); }, choices: ["rating", "vague"] },
 ];
 
 /** Priority, asked plainly (ADR-0026). */
-export const priorityQuestion = (area: string) => `Within ${area}, how much does this one count?`;
+export const priorityQuestion = (area: string) => t("goals.priority-question", { area });
 export const PRIORITY_WORDS: readonly { readonly value: Priority; readonly text: string }[] = [
-  { value: "Low", text: "A little" },
-  { value: "Medium", text: "Some" },
-  { value: "High", text: "A lot" },
+  { value: "Low", get text() { return t("goals.priority-low"); } },
+  { value: "Medium", get text() { return t("goals.priority-medium"); } },
+  { value: "High", get text() { return t("goals.priority-high"); } },
 ];
 
 /** A goal as the form or the plan has it: a scored style, or a one-off task. */
 export type Scored = { readonly config: StyleConfig } | { readonly task: { readonly dueOn: Day | null } };
 
-const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${number(n)} times`);
+const times = (n: number) => (n === 1 ? t("goals.times-once") : n === 2 ? t("goals.times-twice") : t("goals.times-many", { count: number(n) }));
 const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
-const every = (per: string) => (per === "quarter" ? "across the quarter" : `every ${per} of the quarter`);
+const every = (per: string) => (per === "quarter" ? t("goals.every-quarter") : t("goals.every-per", { per }));
 
 /**
  * What scoring 100 means for a goal, in plain words:
@@ -75,27 +79,29 @@ const every = (per: string) => (per === "quarter" ? "across the quarter" : `ever
  * Follows the scoring rules (ADR-0007, ADR-0008, ADR-0009, ADR-0011).
  */
 export function whatHundredMeans(name: string, goal: Scored): string {
-  const what = name.trim() || "it";
+  const what = name.trim() || t("goals.hundred-it");
   if ("task" in goal) {
-    const by = goal.task.dueOn ? longDay(goal.task.dueOn) : "the end of the quarter";
-    return `100 = ${what} done by ${by}. A few days late still earns 75.`;
+    const by = goal.task.dueOn ? longDay(goal.task.dueOn) : t("goals.hundred-quarter-end");
+    return t("goals.hundred-task", { what, by });
   }
   const config = goal.config;
   switch (config.style) {
     case "frequency":
-      return `100 = ${what} ${times(config.times)} a ${config.per}, ${every(config.per)}.`;
+      return t("goals.hundred-frequency", { what, times: times(config.times), per: config.per, every: every(config.per) });
     case "negative-frequency":
-      if (config.limit === 0) return `100 = no ${what} at all, ${every(config.per)}. One slip in a ${config.per} scores 0 for it.`;
-      return `100 = ${what} no more than ${times(config.limit)} a ${config.per}, ${every(config.per)}. Twice the limit scores 0.`;
+      if (config.limit === 0) return t("goals.hundred-none-at-all", { what, every: every(config.per), per: config.per });
+      return t("goals.hundred-no-more-than", { what, times: times(config.limit), per: config.per, every: every(config.per) });
     case "qualitative": {
-      const sessions = `${number(config.sessionsPerWeek)} session${config.sessionsPerWeek === 1 ? "" : "s"} a week`;
-      if (config.kind === "vague") return `100 = ${sessions} of ${what}, every week of the quarter, each one rated 10 out of 10.`;
+      const count = number(config.sessionsPerWeek);
+      const sessions = config.sessionsPerWeek === 1 ? t("goals.sessions-one", { count }) : t("goals.sessions-many", { count });
+      if (config.kind === "vague") return t("goals.hundred-vague", { sessions, what });
       const unit = config.unit?.trim() ? ` ${config.unit.trim()}` : "";
-      const target = `${number(config.target.amount)}${unit} a ${config.target.per}`;
-      const weekly = config.target.per === "week" ? "" : `, about ${number(Math.round(concreteTargets(config).weekly))}${unit} a week`;
-      return `100 = ${target} over ${sessions}${weekly}, every week of the quarter.`;
+      const target = t("goals.amount-a", { amount: `${number(config.target.amount)}${unit}`, per: config.target.per });
+      const weekly = config.target.per === "week" ? "" : `, ${t("goals.about-weekly", { amount: `${number(Math.round(concreteTargets(config).weekly))}${unit}` })}`;
+      return t("goals.hundred-concrete", { target, sessions, weekly });
     }
     case "rating":
-      return `100 = ${what} rated ${config.target} or more on average, rated every ${config.cadence === "daily" ? "day" : "week"} of the quarter.`;
+      // The cadence as the unit it repeats in, like a frequency's `per`.
+      return t("goals.hundred-rating", { what, target: config.target, cadence: config.cadence === "daily" ? "day" : "week" });
   }
 }

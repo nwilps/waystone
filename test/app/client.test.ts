@@ -6,7 +6,7 @@ import { createClient } from "../../app/src/data/client.ts";
 // missing on either side fails only at run time.
 describe("the data client", () => {
   it("calls exactly the commands the shell registers", () => {
-    const shell = [...readFileSync("src-tauri/src/lib.rs", "utf8").matchAll(/(?:commands|dev)::(\w+),/g)].map((m) => m[1]).sort();
+    const shell = [...readFileSync("src-tauri/src/lib.rs", "utf8").matchAll(/(?:commands|dev|dev_wording)::(\w+),/g)].map((m) => m[1]).sort();
     const page = [...readFileSync("app/src/data/client.ts", "utf8").matchAll(/invoke<[^>]*>\("(\w+)"/g)].map((m) => m[1]).sort();
     expect(page).toEqual(shell);
   });

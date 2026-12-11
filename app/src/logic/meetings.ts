@@ -6,8 +6,11 @@
  */
 import { addDays, daysBetween, quarterSpan, yearSpan, type Day, type Span } from "../../../src/scoring/days.ts";
 import type { Meeting, MeetingSkip, StepReached } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
 import { MEETING_DATES, describeCountdown } from "./countdown.ts";
 import { memoryIndex, memoryStep } from "./onboarding.ts";
+
+const t = copyFrom("interface/meetings.txt");
 
 export type MeetingKind = Meeting["kind"];
 
@@ -228,10 +231,10 @@ export const daysUntil = (today: Day, slot: MeetingSlot) => Math.max(0, daysBetw
 
 /** The countdown, or the meeting that is open now (ADR-0015). */
 export function meetingWords(status: MeetingStatus, today: Day): string {
-  if (status.state === "resume") return "Your meeting is waiting where you left it.";
+  if (status.state === "resume") return t("common.status-resume");
   const { slot } = status;
-  if (status.state === "due") return `Your ${slot.label} meeting is ready.`;
-  if (status.state === "missed") return `Your ${slot.label} meeting is waiting. Its days have passed, but it can still be held.`;
+  if (status.state === "due") return t("common.status-due", { label: slot.label });
+  if (status.state === "missed") return t("common.status-missed", { label: slot.label });
   const end = slot.kind === "yearly" ? addDays(slot.date, 1) : slot.date;
   return describeCountdown({ kind: slot.kind, start: slot.date, end, daysUntil: daysUntil(today, slot) });
 }

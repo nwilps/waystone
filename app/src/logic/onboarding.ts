@@ -5,6 +5,9 @@
  */
 import { addDays, quarterOf, type Day } from "../../../src/scoring/days.ts";
 import type { StepReached } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/onboarding.txt");
 
 /** Before the looking back: who you are, the faith question, the cairn, the opening (ADR-0026). */
 export const BEFORE = ["profile", "faith", "cairn", "opening"] as const;
@@ -96,8 +99,10 @@ export function halfOf(step: string): 0 | 1 | 2 {
   return (BEFORE as readonly string[]).slice(0, 3).includes(name) ? 0 : 1;
 }
 
-/** The small line above each step. */
-export const HALF_WORDS = ["Before we begin", "First half: looking back", "Second half: looking forward"] as const;
+/** The small line above each step, from `content/interface/onboarding.txt`. */
+export function halfWords(half: 0 | 1 | 2): string {
+  return half === 0 ? t("common.half-before") : half === 1 ? t("common.half-first") : t("common.half-second");
+}
 
 /** Steps of the onboarding before this redesign, and where each one now carries on. */
 const RENAMED: Readonly<Record<string, string>> = {

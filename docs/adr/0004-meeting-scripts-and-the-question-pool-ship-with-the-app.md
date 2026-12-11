@@ -6,6 +6,9 @@
 
 *Added to by ADR-0026: follow-up lines (`+ `) and drawn screens (`draw N`) in the question files.*
 
+*Added to by ADR-0027: the interface's own words live in `content/interface/`, and the wording
+editor (dev only) edits every content file.*
+
 The meeting scripts and the question pool are part of the app, kept in this repository as simple
 text files: one question per line, grouped by bucket, with internal labels never shown to users. An
 author adds a question by adding a line; users get it in the next update. The database remembers

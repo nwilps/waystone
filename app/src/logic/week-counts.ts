@@ -5,7 +5,10 @@
 import { daysOf, type Day, type Span } from "../../../src/scoring/days.ts";
 import { field } from "../../../src/scoring/styles/shared.ts";
 import type { CheckInValue, StyleConfig } from "../../../src/scoring/types.ts";
+import { copyFrom } from "./copy.ts";
 import { weeklyAmount } from "./styles.ts";
+
+const t = copyFrom("interface/everyday.txt");
 
 export interface WeekCount {
   readonly done: number;
@@ -41,7 +44,7 @@ export function weekCount(
           const value = values.get(day);
           return value !== undefined && "done" in value && value.done;
         }).length;
-        return { done: sessions, target: config.sessionsPerWeek, kind: "of", unit: "sessions" };
+        return { done: sessions, target: config.sessionsPerWeek, kind: "of", unit: t("week-counts.sessions") };
       }
     case "rating": {
       const rated = days.filter((day) => field(values.get(day), "rating") !== undefined).length;
@@ -58,11 +61,11 @@ const n = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 1 })
 export function formatWeekCount(count: WeekCount): string {
   const unit = count.unit ? ` ${count.unit}` : "";
   if (count.kind === "rated") {
-    if (count.unit === "week") return count.done > 0 ? "rated this week" : "not rated yet this week";
-    return `rated ${count.done} of ${count.target} days`;
+    if (count.unit === "week") return count.done > 0 ? t("week-counts.rated-this-week") : t("week-counts.not-rated-this-week");
+    return t("week-counts.rated-days", { done: count.done, target: String(count.target) });
   }
   if (count.kind === "limit") {
-    return count.target === null ? `${n(count.done)} this week` : `${n(count.done)}, limit ${n(count.target)}`;
+    return count.target === null ? t("week-counts.limit-this-week", { done: n(count.done) }) : t("week-counts.limit", { done: n(count.done), target: n(count.target) });
   }
-  return count.target === null ? `${n(count.done)}${unit} this week` : `${n(count.done)} of ${n(count.target)}${unit}`;
+  return count.target === null ? t("week-counts.this-week", { done: n(count.done), unit }) : t("week-counts.of", { done: n(count.done), target: n(count.target), unit });
 }

@@ -9,6 +9,7 @@ import { Flag, Mountain, Plus, Stone, Sunrise } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Level, MemorySpot, StoneStage, TrajectoryItem } from "../data/types.ts";
 import { fieldsOf, type Prompt } from "../logic/content.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { MEMORY, memoryCount, memoryText, nudgeWords } from "../logic/memories.ts";
 import { ABOVE, STAGE_ENDS, STONES_PER_STAGE, areaLineShown, markText, stonesOf, type Mark } from "../logic/trajectory.ts";
 import { latest } from "../logic/versions.ts";
@@ -17,10 +18,12 @@ import type { Page } from "./stepper.ts";
 
 export type { Mark };
 
+const t = copyFrom("interface/shared.txt");
+
 export const MARK_WORDS: Readonly<Record<Mark, string>> = {
-  vision: "Your 30-year vision",
-  "ten-year": "Your 10-year mark",
-  "five-year": "Your 5-year mark",
+  get vision() { return t("trajectory.vision"); },
+  get "ten-year"() { return t("trajectory.ten-year"); },
+  get "five-year"() { return t("trajectory.five-year"); },
 };
 
 /** The whole-life words of a vision or mark. */
@@ -49,7 +52,7 @@ export interface AreaLine {
 
 /** A "why" line for a meeting's changes; null outside a meeting. */
 function whyField(where: Where): HTMLInputElement | null {
-  return where.meetingId ? h("input", { type: "text", class: "wide", "aria-label": "Why it changed", placeholder: "Why it changed (it goes in the report)" }) : null;
+  return where.meetingId ? h("input", { type: "text", class: "wide", "aria-label": t("trajectory.why-label"), placeholder: t("trajectory.why-placeholder") }) : null;
 }
 
 /**
@@ -88,7 +91,7 @@ export async function writingStep(client: Client, meetingId: string, prompt: Pro
 export async function memoryStep(client: Client, meetingId: string, spot: MemorySpot, heading: string | undefined, lines: readonly string[]): Promise<Page> {
   const mine = () => client.listMemories(meetingId).then((all) => all.find((m) => m.spotId === spot.id) ?? null);
   let saved = await mine();
-  const field = h("textarea", { class: "writing memory-field", rows: 3, maxLength: MEMORY.maxLength, "aria-label": "One memory, in a sentence", value: saved?.text ?? "" });
+  const field = h("textarea", { class: "writing memory-field", rows: 3, maxLength: MEMORY.maxLength, "aria-label": t("memory.field-label"), value: saved?.text ?? "" });
   const count = h("p", { class: "quiet memory-count", "aria-live": "polite" });
   const showCount = () => (count.textContent = memoryCount(field.value.length) ?? "");
   field.addEventListener("input", () => {
@@ -116,10 +119,10 @@ export async function memoryStep(client: Client, meetingId: string, spot: Memory
   return {
     heading,
     lines: [...lines, nudgeWords(spot.nudge)].filter(Boolean),
-    body: [field, count, h("label", { class: "field check quiet" }, hidden, " Not on the dashboard")],
+    body: [field, count, h("label", { class: "field check quiet" }, hidden, ` ${t("memory.not-on-dashboard")}`)],
     save: keep,
     skip: {
-      text: "Skip this one",
+      text: t("memory.skip"),
       run: async () => {
         field.value = "";
       },
@@ -162,14 +165,14 @@ export async function trajectoryStep(client: Client, kind: Mark, where: Where, h
   const areaRows = await Promise.all(
     areas.map(async (area) => {
       const shown = areaLineShown(area.level);
-      const text = await field(area.id, `${MARK_WORDS[kind]}, for ${area.name}`, shown === "lighter" ? "A line, if one comes to mind" : null);
+      const text = await field(area.id, t("trajectory.area-label", { mark: MARK_WORDS[kind], area: area.name }), shown === "lighter" ? t("trajectory.lighter") : null);
       const aboveLine = above ? markText(items, above, area.id) : "";
       const row = h("label", { class: "field stacked area-line" }, h("span", {}, area.name), aboveLine ? h("span", { class: "quiet" }, aboveLine) : null, text);
       if (shown !== "folded" || text.value.trim()) return row;
       // A Light area's line is folded until asked for.
       const slot = h("div", { class: "area-line-folded" });
       slot.append(
-        button(`Add a line for ${area.name}?`, () => {
+        button(t("trajectory.add-line", { area: area.name }), () => {
           slot.replaceWith(row);
           text.focus();
         }, { icon: Plus, className: "button quiet" }),
@@ -190,8 +193,8 @@ export async function trajectoryStep(client: Client, kind: Mark, where: Where, h
       above ? quoted(MARK_WORDS[above], markText(items, above)) : null,
       ageLine ? h("p", { class: "age" }, ageLine) : null,
       whole,
-      areas.length > 0 ? h("div", { class: "area-lines" }, h("p", { class: "quiet" }, "And, if you like, a line for each area."), areaRows) : null,
-      why ? h("label", { class: "field" }, "Why ", why) : null,
+      areas.length > 0 ? h("div", { class: "area-lines" }, h("p", { class: "quiet" }, t("trajectory.each-area")), areaRows) : null,
+      why ? h("label", { class: "field" }, `${t("trajectory.why")} `, why) : null,
     ],
     save: async () => {
       await Promise.all(fields.map((f) => f.draft.flush()));
@@ -211,7 +214,7 @@ export async function trajectoryStep(client: Client, kind: Mark, where: Where, h
       }
       for (const f of fields) await client.saveDraft(f.key, null);
     },
-    ready: async () => (why && changes().length > 0 && !why.value.trim() ? "Say why it changed, so the record shows it." : null),
+    ready: async () => (why && changes().length > 0 && !why.value.trim() ? t("trajectory.say-why") : null),
   };
 }
 
@@ -225,17 +228,17 @@ export function pathDiagram(): HTMLElement {
   const mark = (label: string, node: Parameters<typeof icon>[0]) => h("li", { class: "path-diagram-mark" }, icon(node), h("span", {}, label));
   return h(
     "ol",
-    { class: "path-diagram", "aria-label": "Today, three stepping stones, the 5-year mark, three more, the 10-year mark, and the 30-year vision beyond" },
-    mark("Today", Flag),
+    { class: "path-diagram", "aria-label": t("path.label") },
+    mark(t("path.today"), Flag),
     stone(false),
     stone(false),
     stone(false),
-    mark("5 years", Mountain),
+    mark(t("path.five-years"), Mountain),
     stone(true),
     stone(true),
     stone(true),
-    mark("10 years", Mountain),
-    mark("30 years", Sunrise),
+    mark(t("path.ten-years"), Mountain),
+    mark(t("path.thirty-years"), Sunrise),
   );
 }
 
@@ -261,13 +264,13 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
   let chain: Promise<unknown> = Promise.resolve();
   const fields = Array.from({ length: slots }, (_, i) => {
     let stone: TrajectoryItem | null = live[i] ?? null;
-    const input = h("input", { type: "text", class: "wide stone-field", "aria-label": `Stepping stone ${i + 1}`, placeholder: "A milestone on the way", value: stone ? latest(stone)!.text : "" });
+    const input = h("input", { type: "text", class: "wide stone-field", "aria-label": t("stones.label", { number: i + 1 }), placeholder: t("stones.placeholder"), value: stone ? latest(stone)!.text : "" });
     const apply = async () => {
       const text = input.value.trim();
       const was = stone ? latest(stone)!.text : "";
       if (text === was) return;
       const why = reason();
-      if (why === false) return problem.say("Say why first, so the record shows it.");
+      if (why === false) return problem.say(t("stones.say-why"));
       if (text) {
         stone = await client.saveTrajectoryVersion({ itemId: stone?.id ?? null, kind: "stepping-stone", stage, text, position: stone ? latest(stone)!.position : i, effectiveOn: where.effectiveOn, reason: why, meetingId: where.meetingId ?? null });
       } else if (stone) {
@@ -281,7 +284,7 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
     return { input, run };
   });
   items = await client.listTrajectory();
-  const endQuote = (mark: Mark | null) => (mark ? quoted(MARK_WORDS[mark], markText(items, mark)) ?? h("p", { class: "quiet path-end" }, MARK_WORDS[mark]) : h("p", { class: "quiet path-end" }, "Today"));
+  const endQuote = (mark: Mark | null) => (mark ? quoted(MARK_WORDS[mark], markText(items, mark)) ?? h("p", { class: "quiet path-end" }, MARK_WORDS[mark]) : h("p", { class: "quiet path-end" }, t("stones.today")));
   return {
     heading,
     lines: hint ? [...lines, hint] : lines,
@@ -294,7 +297,7 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
         h("ol", { class: "stones", reversed: true }, [...fields].reverse().map((f) => h("li", { class: "stone-slot" }, icon(Stone), f.input))),
         endQuote(ends.from),
       ),
-      why ? h("label", { class: "field" }, "Why ", why) : null,
+      why ? h("label", { class: "field" }, `${t("stones.why")} `, why) : null,
       problem.element,
     ],
     save: async () => {
@@ -309,6 +312,6 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
 export function stoneList(items: readonly TrajectoryItem[], stage: StoneStage): HTMLElement {
   const stones = stonesOf(items, stage);
   const list = h("ul", { class: "plan-list" });
-  fill(list, stones.length === 0 ? h("li", { class: "quiet" }, "None yet.") : stones.map((s) => h("li", {}, latest(s)!.text)));
+  fill(list, stones.length === 0 ? h("li", { class: "quiet" }, t("stones.none")) : stones.map((s) => h("li", {}, latest(s)!.text)));
   return list;
 }

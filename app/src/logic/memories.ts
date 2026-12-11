@@ -7,6 +7,9 @@
  * random source is passed in.
  */
 import type { Memory, MemorySpot, NewMemorySpot } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 /** Every number that shapes the memory prompts, to tune. */
 export const MEMORY = {
@@ -68,7 +71,7 @@ export function spotsFor(saved: readonly MemorySpot[], questions: number): Memor
 }
 
 /** "Perhaps a small one." */
-export const nudgeWords = (nudge: string) => (nudge.trim() ? `Perhaps ${nudge.trim().replace(/[.!]$/, "")}.` : "");
+export const nudgeWords = (nudge: string) => (nudge.trim() ? t("memory.perhaps", { nudge: nudge.trim().replace(/[.!]$/, "") }) : "");
 
 /** A memory as it is kept: one line, no longer than a sentence. Corrected quietly. */
 export function memoryText(text: string): string {
@@ -79,7 +82,8 @@ export function memoryText(text: string): string {
 export function memoryCount(length: number): string | null {
   if (length < MEMORY.countFrom) return null;
   const left = Math.max(0, MEMORY.maxLength - length);
-  return left === 0 ? "That's a whole sentence." : `${left} character${left === 1 ? "" : "s"} left.`;
+  if (left === 0) return t("memory.count-full");
+  return left === 1 ? t("memory.count-one", { left }) : t("memory.count-many", { left });
 }
 
 /** A year typed for a memory, corrected quietly into a sensible one. */
