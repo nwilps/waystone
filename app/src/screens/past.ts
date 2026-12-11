@@ -10,6 +10,7 @@ import { FileText } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Meeting, ReportCopy } from "../data/types.ts";
 import { slotOf } from "../logic/meetings.ts";
+import { localDay } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, fill, h, longDay, note } from "../ui/dom.ts";
 import { writeMissingReport } from "./report-writer.ts";
@@ -63,6 +64,6 @@ export async function pastDialog(client: Client): Promise<void> {
         ? null
         : h("p", { class: "quiet" }, "Each meeting lays a stone here, starting with your first quarterly meeting."),
     h("h3", {}, "Memories"),
-    await memoriesPool(client),
+    await memoriesPool(client, localDay()),
   );
 }

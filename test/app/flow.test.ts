@@ -665,6 +665,12 @@ describe("the interface, end to end", () => {
     expect(pool).toContain("First snow on the hills 2027 · Added on the dashboard");
     expect(pool).toContain("A long lunch by the lake 2026 · From the first meeting");
     expect(pool).toContain("not on the dashboard");
+    // One added from the dashboard can be changed: its words and its year.
+    await clickText('Change "First snow on the hills"');
+    type($$("dialog[open]").at(-1)!.querySelector("input[aria-label='The year it belongs to']") as HTMLInputElement, "2026");
+    await submit($$("dialog[open]").at(-1)!.querySelector(".memory-form") as HTMLFormElement);
+    expect(db.memories.at(-1)).toMatchObject({ text: "First snow on the hills", year: 2026 });
+    expect($("dialog[open] .memories-pool").textContent).toContain("First snow on the hills 2026 · Added on the dashboard");
     await clickText("Write it again");
     expect($("dialog[open] .past-stone .note").textContent).toMatch(/No folder is chosen/);
     await clickText("Close");

@@ -5,7 +5,7 @@
  * kept off the dashboard, so a hard one is still kept without appearing
  * uninvited.
  */
-import { ArrowRight, Eye, EyeOff, Plus } from "lucide";
+import { ArrowRight, Eye, EyeOff, Pencil, Plus } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Meeting, Memory } from "../data/types.ts";
 import { MEMORY, memoryCount, memoryOfTheDay, memoryText, memoryYear } from "../logic/memories.ts";
@@ -53,13 +53,17 @@ function sentenceField(value = ""): { field: HTMLTextAreaElement; count: HTMLEle
   return { field, count };
 }
 
-/** Adding a memory from the dashboard: one sentence, and the year it belongs to, this year to start. */
-export function addMemoryDialog(client: Client, today: string, onAdded: () => void): void {
+/**
+ * Adding a memory from the dashboard: one sentence, and the year it belongs
+ * to, this year to start. With `editing`, changing one added that way: its
+ * words and its year.
+ */
+export function addMemoryDialog(client: Client, today: string, onAdded: () => void, editing?: Memory): void {
   const dialog = openDialog("A memory");
   const thisYear = Number(today.slice(0, 4));
-  const { field, count } = sentenceField();
-  const year = h("input", { type: "text", inputMode: "numeric", class: "number", maxLength: 4, "aria-label": "The year it belongs to", value: String(thisYear) });
-  const hidden = h("input", { type: "checkbox" });
+  const { field, count } = sentenceField(editing?.text);
+  const year = h("input", { type: "text", inputMode: "numeric", class: "number", maxLength: 4, "aria-label": "The year it belongs to", value: String(editing?.year ?? thisYear) });
+  const hidden = h("input", { type: "checkbox", checked: editing ? !editing.onDashboard : false });
   const problem = note();
   const form = h(
     "form",
@@ -69,7 +73,7 @@ export function addMemoryDialog(client: Client, today: string, onAdded: () => vo
     count,
     h("label", { class: "field" }, "From ", year),
     h("label", { class: "field check quiet" }, hidden, " Not on the dashboard"),
-    h("div", { class: "actions" }, button("Keep it", () => undefined, { icon: Plus, type: "submit" })),
+    h("div", { class: "actions" }, button(editing ? "Keep the change" : "Keep it", () => undefined, { icon: editing ? Pencil : Plus, type: "submit" })),
     problem.element,
   );
   form.addEventListener("submit", async (e) => {
@@ -77,7 +81,10 @@ export function addMemoryDialog(client: Client, today: string, onAdded: () => vo
     const text = memoryText(field.value);
     if (!text) return problem.say("A memory needs a few words.");
     try {
-      await client.addMemory({ text, year: memoryYear(year.value, thisYear), onDashboard: !hidden.checked });
+      if (editing) {
+        await client.editMemory(editing.id, text, memoryYear(year.value, thisYear));
+        if (editing.onDashboard === hidden.checked) await client.setMemoryOnDashboard(editing.id, !hidden.checked);
+      } else await client.addMemory({ text, year: memoryYear(year.value, thisYear), onDashboard: !hidden.checked });
       dialog.close();
       onAdded();
     } catch (error) {
@@ -96,8 +103,8 @@ function sourceOf(memory: Memory, meetings: readonly Meeting[]): string {
   return `From ${stoneName(meeting, meeting.id === meetings.find((m) => m.kind === "yearly")?.id).replace(/^The /, "the ")}`;
 }
 
-/** Every memory, newest first, with its year and where it came from (the pool, in Past). */
-export async function memoriesPool(client: Client): Promise<HTMLElement> {
+/** Every memory, newest first, with its year and where it came from (the pool, in Past). One added from the dashboard can be changed. */
+export async function memoriesPool(client: Client, today: string): Promise<HTMLElement> {
   const list = h("ul", { class: "plan-list memories-pool" });
   const draw = async () => {
     const [memories, meetings] = await Promise.all([client.listAllMemories(), client.listMeetings()]);
@@ -110,6 +117,7 @@ export async function memoriesPool(client: Client): Promise<HTMLElement> {
               "li",
               { class: "plan-item" },
               h("span", {}, m.text, h("span", { class: "entry-detail" }, ` ${m.year} · ${sourceOf(m, meetings)}${m.onDashboard ? "" : " · not on the dashboard"}`)),
+              m.meetingId === null ? button(`Change "${m.text}"`, () => addMemoryDialog(client, today, () => void draw(), m), { icon: Pencil, iconOnly: true, className: "icon-button" }) : null,
               m.onDashboard
                 ? button("Not on the dashboard", async () => (await client.setMemoryOnDashboard(m.id, false), draw()), { icon: EyeOff, iconOnly: true, className: "icon-button" })
                 : button("Back on the dashboard", async () => (await client.setMemoryOnDashboard(m.id, true), draw()), { icon: Eye, iconOnly: true, className: "icon-button" }),
