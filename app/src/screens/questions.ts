@@ -10,7 +10,8 @@ import quarterlyQuestionnaire from "../../../content/meetings/quarterly-question
 import yearlyPool from "../../../content/meetings/yearly-pool.txt?raw";
 import yearlyQuestionnaire from "../../../content/meetings/yearly-questionnaire.txt?raw";
 import type { Meeting, Profile } from "../data/types.ts";
-import { parsePrompts, type Prompt } from "../logic/content.ts";
+import nudgesText from "../../../content/memory-nudges.txt?raw";
+import { fieldsOf, parsePrompts, parseSections, type Prompt } from "../logic/content.ts";
 import { forPreference, preferenceOf, traditionsIn, type FaithPreference } from "../logic/faith.ts";
 
 const ONBOARDING = parsePrompts(promptsText);
@@ -33,3 +34,19 @@ export const meetingQuestions = (kind: Meeting["kind"], preference: FaithPrefere
   questionnaire: forPreference(MEETINGS[kind].questionnaire, preference),
   pool: forPreference(MEETINGS[kind].pool, preference),
 });
+
+/** The kinds of memory a memory prompt can nudge toward (ADR-0024). */
+export const NUDGES: readonly string[] = parseSections(nudgesText).flatMap((s) => s.lines);
+
+/** A drawn question as the content has it now, follow-ups included; as it was saved, if the content lost it. */
+export function asInContent(kind: Meeting["kind"], bucket: string, text: string): Prompt {
+  const found = [...MEETINGS[kind].pool, ...MEETINGS[kind].questionnaire].find((p) => p.text === text);
+  return found ?? { bucket, text, tags: [], followUps: [], draw: null };
+}
+
+/**
+ * Every field the content asks, in the order the files hold them: the
+ * report puts each answer in this order, so a follow-up sits with its
+ * question (ADR-0026).
+ */
+export const FIELD_ORDER: readonly string[] = [ONBOARDING, ...Object.values(MEETINGS).flatMap((m) => [m.questionnaire, m.pool])].flat().flatMap((p) => (p.draw === null ? fieldsOf(p) : [p.text, ...p.followUps.map((f) => f.text)]));

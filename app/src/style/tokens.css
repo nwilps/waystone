@@ -76,6 +76,23 @@
 
   --duration-reveal: 900ms;
 
+  /* The felt-score slider (ADR-0023): a radio dial, tuned by feel. */
+  --height-felt-track: 44px;
+  --width-felt-needle: 3px;
+  --height-felt-detent: 10px;
+  --height-felt-detent-ten: 18px;
+  --duration-felt: 160ms;
+  --width-felt-mark: 96px;
+  --size-felt-mark-dot: 8px;
+
+  /* Typed birth date boxes, the glossary reminder, the load card's dots. */
+  --width-date-part: 52px;
+  --width-date-year: 76px;
+  --width-term-tip: 280px;
+  --size-dot: 10px;
+  /* What lies further off is drawn fainter: the far stage of stepping stones. */
+  --opacity-distant: 0.65;
+
   --size-stone-small: 36px;
   --size-stone-medium: 52px;
   --size-stone-large: 72px;

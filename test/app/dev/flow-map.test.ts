@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowMap, flowMarkdown, previews, type Preview } from "../../../app/src/dev/flow-map.ts";
+import { exampleSpots, flowMap, flowMarkdown, previewIndex, previews, type Preview } from "../../../app/src/dev/flow-map.ts";
 import { refusal } from "../../../app/src/dev/scratch.ts";
 import { DRAW } from "../../../app/src/logic/draw.ts";
 import { meetingSteps } from "../../../app/src/logic/meetings.ts";
@@ -16,12 +16,15 @@ describe("the flow map", () => {
   it.each(ALL.filter((p): p is FaithPreference => p !== "every"))("lists every step in the app's own order, for %o", (preference) => {
     const [onboarding, quarterly, yearly] = flowMap(preference);
     const prompts = onboardingPrompts(preference);
-    expect(onboarding!.steps.map((s) => s.step)).toEqual(onboardingSteps(prompts.length));
+    expect(onboarding!.steps.map((s) => s.step)).toEqual(onboardingSteps(prompts.length, exampleSpots(prompts.length)));
+    // Memory prompts, three at least, at the example spots.
+    expect(onboarding!.steps.filter((s) => s.step.startsWith("memory:")).length).toBeGreaterThanOrEqual(3);
     // Each reflection asks the very prompt the onboarding would.
     expect(onboarding!.steps.flatMap((s) => s.questions)).toEqual(prompts);
     for (const [section, kind] of [[quarterly, "quarterly"], [yearly, "yearly"]] as const) {
       const { questionnaire } = meetingQuestions(kind, preference);
-      expect(section!.steps.map((s) => s.step)).toEqual(meetingSteps(kind, questionnaire.length + DRAW.count[kind]));
+      const count = questionnaire.length + DRAW.count[kind];
+      expect(section!.steps.map((s) => s.step)).toEqual(meetingSteps(kind, count, exampleSpots(count)));
       expect(section!.steps.flatMap((s) => s.questions)).toEqual(questionnaire);
       expect(section!.steps.filter((s) => s.pool)).toHaveLength(DRAW.count[kind]);
       expect(section!.steps.find((s) => s.pool)!.pool).toEqual(meetingQuestions(kind, preference).pool);
@@ -35,19 +38,25 @@ describe("the flow map", () => {
           expect(step.name, step.step).not.toBe(step.step);
           expect(step.enters, step.step).not.toBe("");
           if (section.kind === "quarterly") expect(step.day).toBeNull();
-          else expect([1, 2]).toContain(step.day);
+          else if (section.kind === "yearly") expect([1, 2]).toContain(step.day);
+          else expect([0, 1, 2]).toContain(step.day);
         }
       }
     }
     const [onboarding] = flowMap(none);
-    expect(onboarding!.steps.find((s) => s.step === "profile")!.day).toBe(1);
+    expect(onboarding!.steps.find((s) => s.step === "profile")!.day).toBe(0);
+    expect(onboarding!.steps.find((s) => s.step === "opening")!.day).toBe(1);
     expect(onboarding!.steps.find((s) => s.step === "review")!.day).toBe(2);
+    // Every new step of the redesign is on the map (ADR-0026).
+    const names = onboarding!.steps.map((s) => s.step);
+    for (const step of ["faith", "cairn", "halfway", "second-half", "areas-intro", "levels-intro", "direction", "toward-ten", "toward-five", "stones-intro", "stones-far", "stones-near", "goals-intro"]) expect(names).toContain(step);
+    expect(flowMap(none)[1]!.steps.map((s) => s.step)).toContain("commit");
   });
 
   it("fills the script's placeholders with example values", () => {
     const [onboarding] = flowMap(none);
     const opening = onboarding!.steps.find((s) => s.step === "opening")!;
-    expect(opening.script[0]).toContain("Sam");
+    expect(opening.script.join(" ")).toContain("Welcome, Sam.");
     expect(flowMap(none).flatMap((s) => s.steps.flatMap((t) => t.script)).join("\n")).not.toMatch(/\{[a-z-]+\}/);
   });
 
@@ -74,6 +83,21 @@ describe("the flow map", () => {
       });
     }
     expect(markdown).toContain("@faith:christian");
+  });
+
+  it("opens on the questions the person is asked, or every question before they have answered", () => {
+    const options = previews(TRADITIONS);
+    const label = (i: number) => options[i]!.label;
+    expect(label(previewIndex(options, null, null, TRADITIONS))).toBe("Every question, with its tags");
+    expect(label(previewIndex(options, "none", null, TRADITIONS))).toBe("Leave it out");
+    expect(label(previewIndex(options, "faith", "christian", TRADITIONS))).toBe("Include faith and God, Christian");
+    expect(label(previewIndex(options, "faith", "a-tradition-with-no-questions", TRADITIONS))).toBe("Include faith and God, kept general");
+  });
+
+  it("shows each question's follow-ups, and a drawn screen's set", () => {
+    const markdown = flowMarkdown(flowMap(christian), "Include faith and God, Christian");
+    expect(markdown).toContain("  - + Of all the moments in the year, why do you think this is the one that stayed?");
+    expect(markdown).toMatch(/with 4 fields drawn from the follow-ups/);
   });
 
   it("refuses a jump that has nothing to stand on, in plain words", () => {

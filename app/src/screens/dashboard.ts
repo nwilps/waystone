@@ -1,7 +1,7 @@
 /**
  * The home screen (ADR-0015): a greeting, today's check-in with this week's
- * plain counts (ADR-0010), the countdown to the next meeting, and the
- * check-in calendar. Settings, the Past view and Add task open as dialogs.
+ * plain counts (ADR-0010), the countdown to the next meeting, a memory of
+ * the day (ADR-0024), and the check-in calendar. Settings, the Past view and Add task open as dialogs.
  *
  * A fresh install opens here too (ADR-0017). Until the first meeting (the
  * onboarding, ADR-0012) is finished, the greeting has no name, the check-in
@@ -24,6 +24,7 @@ import { checkInCalendar } from "./calendar.ts";
 import { checkInPanel } from "./check-in.ts";
 import { renderMeeting, startMeeting } from "./meeting.ts";
 import { renderOnboarding } from "./onboarding.ts";
+import { memoryOfTheDayCard } from "./memories.ts";
 import { pastDialog } from "./past.ts";
 import { settingsDialog } from "./settings.ts";
 
@@ -112,6 +113,8 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
       h("div", { class: "meeting-call" }, call, problem.element),
       // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
       backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
+      // One memory a day, and a way to add one any time (ADR-0024).
+      memoryOfTheDayCard(client, today),
       h(
         "div",
         { class: "columns" },

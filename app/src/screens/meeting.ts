@@ -3,15 +3,18 @@
  * (ADR-0010, ADR-0016).
  *
  * The questionnaire comes first, then the random questions drawn when the
- * meeting started, then felt scores (overall, each area, each goal), which
- * lock once entered. Only then does Waystone, as dungeon master, reveal the
- * tracked scores beside them (`logic/reveal.ts` holds the staging). Then
- * Memories, the open tasks carried forward or dropped (ADR-0011), changes
- * with their reasons (ADR-0005), and the next quarter's focus (ADR-0006).
+ * meeting started, each with its follow-ups, and memory prompts at spots
+ * drawn then too (ADR-0024). Then felt scores on the slider (overall, each
+ * area, each area's goals), kept as drafts and changeable until a calm
+ * screen sets them for good (ADR-0023). Only then does Waystone, as dungeon
+ * master, reveal the tracked scores beside them (`logic/reveal.ts` holds the
+ * staging). Then the open tasks carried forward or dropped (ADR-0011),
+ * changes with their reasons (ADR-0005), and the next quarter's focus
+ * (ADR-0006).
  *
- * The yearly meeting runs over two days like the onboarding (ADR-0012): day
- * one looks back, day two looks forward and sharpens the trajectory, with the
- * onboarding's own steps.
+ * The yearly meeting runs in two halves like the onboarding (ADR-0012,
+ * ADR-0026): the first looks back, the second looks forward and sharpens the
+ * trajectory, by area and with stepping stones in two stages (ADR-0025).
  *
  * Everything saves as it is entered, and every step reached is recorded, so
  * a meeting reopens at the exact step it was left on (ADR-0014). The steps
@@ -21,34 +24,30 @@ import { ArrowRight, FastForward, Pause, X } from "lucide";
 import quarterlyScript from "../../../content/meetings/quarterly-script.txt?raw";
 import yearlyScript from "../../../content/meetings/yearly-script.txt?raw";
 import type { Client } from "../data/client.ts";
-import type { Category, FeltScore, Meeting, MeetingState, Profile, StepReached } from "../data/types.ts";
+import type { Category, FeltScore, Meeting, MeetingState, MemorySpot, Profile, StepReached } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
-import { parseScript, type Prompt } from "../logic/content.ts";
+import { headed, parseScript, type Prompt } from "../logic/content.ts";
 import { DRAW, drawQuestions } from "../logic/draw.ts";
-import {
-  meetingDayOf,
-  meetingMinutes,
-  meetingSteps,
-  questionIndex,
-  quarterLabel,
-  resumeMeeting,
-  slotOf,
-  type MeetingKind,
-  type MeetingSlot,
-} from "../logic/meetings.ts";
-import { formatDuration } from "../logic/onboarding.ts";
+import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
+import { meetingDayOf, meetingSteps, questionIndex, quarterLabel, resumeMeeting, slotOf, type MeetingKind, type MeetingSlot } from "../logic/meetings.ts";
+import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
+import { memoryIndex, nextStep } from "../logic/onboarding.ts";
+import { aboutDuration, activeMinutes } from "../logic/time.ts";
 import { reviewedAreas, type ReviewedArea } from "../logic/period-scores.ts";
 import { overflowWords, revealBeats, type Beat } from "../logic/reveal.ts";
 import { allDecided, carryForward, dropTask, tasksToReview, type ReviewedTask } from "../logic/task-review.ts";
 import { localDay } from "../logic/today.ts";
 import { activeItems, latest } from "../logic/versions.ts";
 import { cairn } from "../ui/cairn.ts";
-import { button, fill, h, note } from "../ui/dom.ts";
-import { feltScore, segmented } from "../ui/inputs.ts";
+import { autosave, button, fill, h, note } from "../ui/dom.ts";
+import { feltSlider } from "../ui/felt-slider.ts";
+import { segmented } from "../ui/inputs.ts";
+import { ALL_WORDS } from "../ui/term.ts";
+import { pagedStep } from "./paged.ts";
 import { planEditor } from "./plan-editor.ts";
 import { finishWithReport, trackedAt } from "./report-writer.ts";
-import { meetingQuestions, preferenceIn } from "./questions.ts";
-import { memoriesStep, steppingStonesStep, trajectoryStep, writingStep } from "./shared-steps.ts";
+import { NUDGES, asInContent, meetingQuestions, preferenceIn } from "./questions.ts";
+import { memoryStep, stonesStep, trajectoryStep, writingStep, type AreaLine } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
@@ -67,13 +66,22 @@ async function questionDraw(client: Client, meeting: Meeting): Promise<Prompt[]>
     const picked = drawQuestions(pool, all, DRAW.count[meeting.kind]);
     own = await client.saveQuestionDraw(meeting.id, picked.map((p) => ({ bucket: p.bucket, prompt: p.text })));
   }
-  return [...own].sort((a, b) => a.position - b.position).map((d) => ({ bucket: d.bucket, text: d.prompt, tags: [] }));
+  // A drawn question brings its follow-ups, as the content has them now.
+  return [...own].sort((a, b) => a.position - b.position).map((d) => asInContent(meeting.kind, d.bucket, d.prompt));
 }
 
-/** Starts a meeting (or finds the one already started) and saves its draw. */
+/** Where the meeting's memory prompts fall, drawn once with the questions and kept (ADR-0024). */
+async function memorySpots(client: Client, meeting: Meeting, questions: number): Promise<MemorySpot[]> {
+  const saved = await client.listMemorySpots(meeting.id);
+  if (saved.length > 0) return saved;
+  return client.saveMemorySpots(meeting.id, drawMemorySpots(questions, NUDGES));
+}
+
+/** Starts a meeting (or finds the one already started) and saves its draw and its memory prompts. */
 export async function startMeeting(client: Client, slot: MeetingSlot): Promise<MeetingState> {
   const state = await client.beginMeeting(slot.kind, slot.periodStart, slot.periodEnd);
-  await questionDraw(client, state.meeting);
+  const [drawn, profile] = await Promise.all([questionDraw(client, state.meeting), client.getProfile()]);
+  await memorySpots(client, state.meeting, meetingQuestions(slot.kind, preferenceIn(profile)).questionnaire.length + drawn.length);
   return state;
 }
 
@@ -84,6 +92,8 @@ interface Context {
   readonly today: string;
   readonly profile: Profile;
   readonly questions: readonly Prompt[];
+  readonly spots: readonly MemorySpot[];
+  readonly steps: readonly string[];
   readonly reached: StepReached[];
   readonly onDone: () => void;
   readonly screen: HTMLElement;
@@ -94,10 +104,11 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
   if (!slot) throw new Error("Waystone doesn't know when that meeting belongs.");
   const [questions, state, profile] = await Promise.all([questionDraw(client, meeting), client.getMeeting(meeting.id), client.getProfile()]);
   const all = [...meetingQuestions(meeting.kind, preferenceIn(profile)).questionnaire, ...questions];
-  const steps = meetingSteps(meeting.kind, all.length);
+  const spots = spotsFor(await memorySpots(client, meeting, all.length), all.length);
+  const steps = meetingSteps(meeting.kind, all.length, spots.map((s) => s.position));
   const screen = h("main", { class: "onboarding meeting" });
   root.replaceChildren(screen);
-  const context: Context = { client, meeting, slot, today: localDay(), profile, questions: all, reached: [...state.steps], onDone, screen };
+  const context: Context = { client, meeting, slot, today: localDay(), profile, questions: all, spots, steps, reached: [...state.steps], onDone, screen };
   await runSteps(
     {
       screen,
@@ -105,12 +116,14 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
       meetingId: meeting.id,
       steps,
       reached: context.reached,
-      pageFor: (step) => pageFor(step, context),
+      pageFor: (step, _arrived, goTo) => pageFor(step, context, goTo),
       label: (step) => {
         const day = meetingDayOf(meeting.kind, step);
         if (day === null) return `The ${slot.label} meeting`;
-        return day === 1 ? `${slot.label}, day one: looking back` : `${slot.label}, day two: looking forward`;
+        return day === 1 ? `${slot.label}, first half: looking back` : `${slot.label}, second half: looking forward`;
       },
+      // Every Waystone word was taught at the onboarding (ADR-0026).
+      words: () => ALL_WORDS,
       // Everything is saved already: leaving only closes the screen.
       corner: () => h("div", { class: "corner" }, button("Leave for now", () => onDone(), { icon: Pause, className: "button quiet" })),
     },
@@ -131,33 +144,43 @@ function script(context: Context, section: string): string[] {
   return parseScript(SCRIPTS[slot.kind], fill).get(section) ?? [];
 }
 
-async function pageFor(step: string, context: Context): Promise<Page> {
+async function pageFor(step: string, context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {
   const { client, meeting, slot } = context;
   const index = questionIndex(step);
   if (index !== null) {
     const prompt = context.questions[index]!;
     return writingStep(client, meeting.id, prompt, `${index + 1} of ${context.questions.length}`, index === 0 ? script(context, "questions") : []);
   }
+  const spotAt = memoryIndex(step);
+  if (spotAt !== null) {
+    const { heading, lines } = headed(script(context, "memory"));
+    return memoryStep(client, meeting.id, context.spots.find((s) => s.position === spotAt)!, heading, lines);
+  }
   const where = { effectiveOn: slot.planStart, meetingId: meeting.id };
+  const onward = (name: string) => () => goTo(nextStep(context.steps, name) ?? name);
   switch (step) {
     case "opening":
       return { lines: script(context, "opening"), body: [cairn(slot.kind === "yearly" ? 3 : 1)], nextText: "Begin" };
     case "felt-overall":
       return feltOverallPage(context);
     case "felt-categories":
-      return feltAreasPage(context);
+      return feltAreasPage(context, onward(step));
     case "felt-goals":
-      return feltGoalsPage(context);
+      return feltGoalsPage(context, onward(step));
+    case "commit":
+      return commitPage(context);
     case "reveal":
       return revealPage(context);
-    case "memories":
-      return memoriesStep(client, meeting.id, script(context, "memories"));
     case "send-off": {
-      const minutes = meetingMinutes(context.reached, "send-off");
+      const { heading, lines } = headed(script(context, "send-off"));
+      const minutes = activeMinutes(context.reached, "send-off");
       return {
-        lines: script(context, "send-off"),
-        body: [cairn(1), minutes === null ? null : h("p", { class: "duration" }, `Today took ${formatDuration(minutes)}.`)],
-        nextText: "Start day two",
+        heading,
+        lines,
+        body: [cairn(1), minutes === null ? null : h("p", { class: "duration" }, `So far: ${aboutDuration(minutes)}.`)],
+        nextText: "Carry on now",
+        quietNext: true,
+        aside: button("Stop here for now", () => context.onDone(), { icon: Pause, className: "button quiet" }),
       };
     }
     case "day-two":
@@ -168,10 +191,15 @@ async function pageFor(step: string, context: Context): Promise<Page> {
       return { lines: script(context, "changes"), body: [planEditor({ client, today: context.today, meeting: { id: meeting.id, planStart: slot.planStart, planQuarter: slot.planQuarter } })] };
     case "vision":
     case "ten-year":
-    case "five-year":
-      return trajectoryStep(client, step, where, script(context, step), ageLine(context, step));
-    case "stepping-stones":
-      return steppingStonesStep(client, where, script(context, "stepping-stones"));
+    case "five-year": {
+      const areas: AreaLine[] = activeItems(await client.listCategories(), slot.planStart).map(({ item, version }) => ({ id: item.id, name: version.name, level: version.level }));
+      return trajectoryStep(client, step, where, undefined, script(context, step), ageLine(context, step), areas);
+    }
+    case "stones-far":
+    case "stones-near": {
+      const { heading, lines } = headed(script(context, step));
+      return stonesStep(client, step === "stones-far" ? "far" : "near", where, heading, lines, null);
+    }
     case "focus":
       return focusPage(context);
     case "close":
@@ -190,7 +218,7 @@ function ageLine(context: Context, kind: keyof typeof MARKS): string | null {
 
 // ---------------------------------------------------------------- felt scores
 
-const lockedFor = (scores: readonly FeltScore[], scope: FeltScore["scope"], id: string | null) =>
+const setFor = (scores: readonly FeltScore[], scope: FeltScore["scope"], id: string | null) =>
   scores.find((s) => s.scope === scope && (scope === "overall" || s.categoryId === id || s.goalId === id));
 
 async function areasUnderReview(context: Context): Promise<ReviewedArea[]> {
@@ -198,91 +226,126 @@ async function areasUnderReview(context: Context): Promise<ReviewedArea[]> {
   return reviewedAreas(categories, goals, context.slot.scored);
 }
 
+/** The meeting's felt scores: the drafts, and the ones set for good. */
+async function feltState(context: Context): Promise<{ drafts: Map<string, FeltDraft>; set: FeltScore[] }> {
+  const { client, meeting } = context;
+  const [drafts, set] = await Promise.all([client.listDrafts(feltPrefix(meeting.id)), client.listFeltScores(meeting.id)]);
+  return { drafts: new Map(drafts.flatMap((d) => (readFeltDraft(d.text) ? [[d.key, readFeltDraft(d.text)!] as const] : []))), set };
+}
+
+/**
+ * One felt score on the slider: a draft until the commit screen sets it,
+ * with a line on why if asked for. Once set, it shows where it was set.
+ */
+function feltField(context: Context, state: Awaited<ReturnType<typeof feltState>>, scope: FeltScore["scope"], id: string | null, label: string, withWhy: boolean) {
+  const key = feltKey(context.meeting.id, scope, id);
+  const set = setFor(state.set, scope, id);
+  const draft = state.drafts.get(key);
+  let score = set?.score ?? draft?.score ?? null;
+  const why = withWhy ? h("textarea", { class: "writing short", rows: 2, "aria-label": `Why, for ${label}`, placeholder: "What made it feel that way? (if you like)", value: set?.note ?? draft?.note ?? "", disabled: !!set }) : null;
+  const save = autosave(() => (score === null || set ? Promise.resolve() : context.client.saveDraft(key, feltDraftText({ score, note: why?.value.trim() || null }))));
+  const slider = feltSlider({ label, value: score, fixed: !!set, onChange: (s) => ((score = s), save.change(undefined)) });
+  why?.addEventListener("input", () => save.change(undefined));
+  return { element: h("div", { class: "felt-field" }, slider.element, why), value: slider.value, save: save.flush };
+}
+
 async function feltOverallPage(context: Context): Promise<Page> {
-  const { client, meeting, slot } = context;
-  const scores = await client.listFeltScores(meeting.id);
+  const field = feltField(context, await feltState(context), "overall", null, `How ${context.slot.label} felt`, false);
   return {
     lines: script(context, "felt-overall"),
-    body: [
-      feltScore({
-        label: `How ${slot.label} felt`,
-        withWhy: false,
-        locked: lockedFor(scores, "overall", null),
-        onLock: async (score) => void (await client.enterFeltScore({ meetingId: meeting.id, scope: "overall", score })),
-      }),
-    ],
-    ready: async () => ((await client.listFeltScores(meeting.id)).some((s) => s.scope === "overall") ? null : "Lock in a score first."),
+    body: [field.element],
+    save: field.save,
+    ready: async () => (field.value() === null ? "Move the slider to where it felt, then let go." : null),
   };
 }
 
-async function feltAreasPage(context: Context): Promise<Page> {
-  const { client, meeting } = context;
-  const areas = await areasUnderReview(context);
-  const scores = await client.listFeltScores(meeting.id);
-  return {
-    lines: script(context, "felt-categories"),
-    body: [
-      h(
-        "ul",
-        { class: "felt-list" },
-        areas.map((a) =>
-          h(
-            "li",
-            {},
-            h("span", { class: "felt-name" }, a.name),
-            feltScore({
-              label: `How ${a.name} felt`,
-              withWhy: true,
-              locked: lockedFor(scores, "category", a.id),
-              onLock: async (score, why) => void (await client.enterFeltScore({ meetingId: meeting.id, scope: "category", categoryId: a.id, score, note: why || null })),
-            }),
-          ),
-        ),
-      ),
-    ],
-    ready: async () => {
-      const locked = new Set((await client.listFeltScores(meeting.id)).filter((s) => s.scope === "category").map((s) => s.categoryId));
-      return areas.every((a) => locked.has(a.id)) ? null : "Lock in a score for each area.";
+/** Each area on its own page (ADR-0026). */
+async function feltAreasPage(context: Context, onward: () => Promise<void>): Promise<Page> {
+  let areas = await areasUnderReview(context);
+  const page = await pagedStep({
+    client: context.client,
+    meetingId: context.meeting.id,
+    name: "felt-categories",
+    steps: context.steps,
+    reached: context.reached,
+    start: null,
+    count: async () => (areas = await areasUnderReview(context)).length,
+    render: async (index) => {
+      const area = areas[index];
+      if (!area) return { body: [h("p", { class: "quiet" }, "No areas were tracked in this stretch.")] };
+      const field = feltField(context, await feltState(context), "category", area.id, `How ${area.name} felt`, true);
+      return {
+        body: [h("p", { class: "progress" }, `Area ${index + 1} of ${areas.length}`), h("h2", {}, area.name), field.element],
+        save: field.save,
+        ready: async () => (field.value() === null ? "Move the slider to where it felt, then let go." : null),
+      };
     },
-  };
+    onward,
+  });
+  return { ...page, lines: script(context, "felt-categories") };
 }
 
-async function feltGoalsPage(context: Context): Promise<Page> {
+/** Each area's goals on its page. */
+async function feltGoalsPage(context: Context, onward: () => Promise<void>): Promise<Page> {
+  let areas = (await areasUnderReview(context)).filter((a) => a.goals.length > 0);
+  const page = await pagedStep({
+    client: context.client,
+    meetingId: context.meeting.id,
+    name: "felt-goals",
+    steps: context.steps,
+    reached: context.reached,
+    start: null,
+    count: async () => (areas = (await areasUnderReview(context)).filter((a) => a.goals.length > 0)).length,
+    render: async (index) => {
+      const area = areas[index];
+      if (!area) return { body: [h("p", { class: "quiet" }, "No goals were tracked in this stretch.")] };
+      const state = await feltState(context);
+      const fields = area.goals.map((g) => ({ name: g.name, field: feltField(context, state, "goal", g.id, `How ${g.name} felt`, false) }));
+      return {
+        body: [
+          h("p", { class: "progress" }, `Area ${index + 1} of ${areas.length}`),
+          h("h2", {}, area.name),
+          h("ul", { class: "felt-list" }, fields.map((f) => h("li", {}, h("span", { class: "felt-name" }, f.name), f.field.element))),
+        ],
+        save: async () => void (await Promise.all(fields.map((f) => f.field.save()))),
+        ready: async () => (fields.every((f) => f.field.value() !== null) ? null : "Move each slider to where it felt, then let go."),
+      };
+    },
+    onward,
+  });
+  return { ...page, lines: script(context, "felt-goals") };
+}
+
+/**
+ * The calm screen before the reveal (ADR-0023): the only point where the
+ * felt scores are set for good. Until here they can be changed; going on
+ * sets every one still a draft, together, and then the reveal plays.
+ */
+async function commitPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
-  const areas = (await areasUnderReview(context)).filter((a) => a.goals.length > 0);
-  const scores = await client.listFeltScores(meeting.id);
+  const { heading, lines } = headed(script(context, "commit"));
+  const areas = await areasUnderReview(context);
+  const state = await feltState(context);
+  const has = (scope: FeltScore["scope"], id: string | null) => !!setFor(state.set, scope, id) || state.drafts.has(feltKey(meeting.id, scope, id));
+  const done = setFor(state.set, "overall", null) && areas.every((a) => setFor(state.set, "category", a.id)) && state.drafts.size === 0;
   return {
-    lines: script(context, "felt-goals"),
-    body: [
-      areas.length === 0 ? h("p", { class: "quiet" }, "No goals were tracked in this stretch.") : null,
-      ...areas.map((a) =>
-        h(
-          "section",
-          { class: "area" },
-          h("h3", {}, a.name),
-          h(
-            "ul",
-            { class: "felt-list" },
-            a.goals.map((g) =>
-              h(
-                "li",
-                {},
-                h("span", { class: "felt-name" }, g.name),
-                feltScore({
-                  label: `How ${g.name} felt`,
-                  withWhy: false,
-                  locked: lockedFor(scores, "goal", g.id),
-                  onLock: async (score) => void (await client.enterFeltScore({ meetingId: meeting.id, scope: "goal", goalId: g.id, score })),
-                }),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ],
+    heading,
+    lines: done ? ["Your felt scores are set. Next, what you tracked."] : lines,
+    body: [],
+    nextText: done ? "Continue" : "Show what I tracked",
     ready: async () => {
-      const locked = new Set((await client.listFeltScores(meeting.id)).filter((s) => s.scope === "goal").map((s) => s.goalId));
-      return areas.every((a) => a.goals.every((g) => locked.has(g.id))) ? null : "Lock in a score for each goal.";
+      if (done) return null;
+      if (!has("overall", null)) return "Set how the whole stretch felt first: go back to it.";
+      const missing = areas.find((a) => !has("category", a.id)) ?? null;
+      if (missing) return `Set how ${missing.name} felt first: go back to it.`;
+      const goal = areas.flatMap((a) => a.goals).find((g) => !has("goal", g.id));
+      if (goal) return `Set how ${goal.name} felt first: go back to it.`;
+      const drafts = await client.listDrafts(feltPrefix(meeting.id));
+      await client.commitFeltScores(
+        meeting.id,
+        feltToCommit(meeting.id, drafts, await client.listFeltScores(meeting.id), { areas: new Set(areas.map((a) => a.id)), goals: new Set(areas.flatMap((a) => a.goals.map((g) => g.id))) }),
+      );
+      return null;
     },
   };
 }
@@ -309,9 +372,9 @@ async function revealPage(context: Context): Promise<Page> {
   const [categories, goals, tasks, felt] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks(), client.listFeltScores(meeting.id)]);
   const tracked = await trackedAt(client, meeting, context.reached, { categories, goals, tasks });
   const beats = revealBeats(tracked, {
-    overall: lockedFor(felt, "overall", null)?.score ?? null,
-    area: (id) => lockedFor(felt, "category", id)?.score ?? null,
-    goal: (id) => lockedFor(felt, "goal", id)?.score ?? null,
+    overall: setFor(felt, "overall", null)?.score ?? null,
+    area: (id) => setFor(felt, "category", id)?.score ?? null,
+    goal: (id) => setFor(felt, "goal", id)?.score ?? null,
   });
   const list = h("ol", { class: "reveal" });
   // Played once, the first time it is reached; after that it is all there.
@@ -431,7 +494,9 @@ function closePage(context: Context): Page {
     nextText: yearly ? "Lay this year's stone" : "Lay the stone",
     finish: async () => {
       const finished = await finishWithReport(client, meeting);
-      stoneLaid(context.screen, client, finished.meeting.id, finished.report, yearly ? "This year's stone is laid." : "A small stone is laid.", context.onDone, yearly);
+      const minutes = activeMinutes(context.reached);
+      const took = minutes === null ? null : h("p", { class: "duration" }, `This meeting took ${aboutDuration(minutes)}.`);
+      stoneLaid(context.screen, client, finished.meeting.id, finished.report, yearly ? "This year's stone is laid." : "A small stone is laid.", context.onDone, yearly, took);
     },
   };
 }

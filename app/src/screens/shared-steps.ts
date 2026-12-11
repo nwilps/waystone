@@ -1,18 +1,21 @@
 /**
- * Steps the onboarding and the meetings share: a written answer to one
- * question, Memories, and the trajectory from the 30-year vision down to the
- * stepping stones (ADR-0012). At a meeting, a change to the trajectory needs
- * a reason (ADR-0005); while it is first being set up, it doesn't.
+ * Steps the onboarding and the meetings share: a reflection or question with
+ * its follow-ups (ADR-0026), a memory prompt (ADR-0024), and the trajectory
+ * from the 30-year vision down to the stepping stones, by area and by stage
+ * (ADR-0012, ADR-0025). At a meeting, a change to the trajectory needs a
+ * reason (ADR-0005); while it is first being set up, it doesn't.
  */
-import { Plus, X } from "lucide";
+import { Flag, Mountain, Plus, Stone, Sunrise } from "lucide";
 import type { Client } from "../data/client.ts";
-import type { Prompt } from "../logic/content.ts";
-import type { TrajectoryItem, TrajectoryKind } from "../data/types.ts";
+import type { Level, MemorySpot, StoneStage, TrajectoryItem } from "../data/types.ts";
+import { fieldsOf, type Prompt } from "../logic/content.ts";
+import { MEMORY, memoryCount, memoryText, nudgeWords } from "../logic/memories.ts";
+import { ABOVE, STAGE_ENDS, STONES_PER_STAGE, areaLineShown, markText, stonesOf, type Mark } from "../logic/trajectory.ts";
 import { latest } from "../logic/versions.ts";
-import { autosave, button, fill, h, note } from "../ui/dom.ts";
+import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
 import type { Page } from "./stepper.ts";
 
-export type Mark = Exclude<TrajectoryKind, "stepping-stone">;
+export type { Mark };
 
 export const MARK_WORDS: Readonly<Record<Mark, string>> = {
   vision: "Your 30-year vision",
@@ -20,22 +23,12 @@ export const MARK_WORDS: Readonly<Record<Mark, string>> = {
   "five-year": "Your 5-year mark",
 };
 
-const ABOVE: Partial<Record<TrajectoryKind, Mark>> = {
-  "ten-year": "vision",
-  "five-year": "ten-year",
-  "stepping-stone": "five-year",
-};
-
-export const currentText = (items: readonly TrajectoryItem[], kind: TrajectoryKind) => {
-  const item = items.find((i) => i.kind === kind);
-  return item ? latest(item)?.text ?? "" : "";
-};
+/** The whole-life words of a vision or mark. */
+export const currentText = (items: readonly TrajectoryItem[], kind: Mark) => markText(items, kind);
 
 /** What the step above said, so each step down works backward from it (ADR-0012). */
-function aboveNote(items: readonly TrajectoryItem[], kind: TrajectoryKind): HTMLElement | null {
-  const above = ABOVE[kind];
-  const text = above ? currentText(items, above) : "";
-  return above && text ? h("blockquote", { class: "above" }, h("span", { class: "chips-label" }, MARK_WORDS[above]), h("p", {}, text)) : null;
+function quoted(label: string, text: string): HTMLElement | null {
+  return text ? h("blockquote", { class: "above" }, h("span", { class: "chips-label" }, label), h("p", {}, text)) : null;
 }
 
 /** Where a change is being made: its date, and at a meeting, the meeting. */
@@ -47,160 +40,275 @@ export interface Where {
   readonly setupReason?: string;
 }
 
+/** An area as the trajectory steps need it. */
+export interface AreaLine {
+  readonly id: string;
+  readonly name: string;
+  readonly level: Level;
+}
+
 /** A "why" line for a meeting's changes; null outside a meeting. */
 function whyField(where: Where): HTMLInputElement | null {
   return where.meetingId ? h("input", { type: "text", class: "wide", "aria-label": "Why it changed", placeholder: "Why it changed (it goes in the report)" }) : null;
 }
 
-/** One question, written out, saved as it is typed. */
-export async function writingStep(client: Client, meetingId: string, prompt: Prompt, progress: string, lines: readonly string[]): Promise<Page> {
+/**
+ * One reflection or question on its screen: the question as the heading,
+ * then a field for it and one for each follow-up, each saved as its own
+ * answer as it is typed. A drawn screen's heading isn't a field; its fields
+ * are the ones drawn for this meeting (`fields`).
+ */
+export async function writingStep(client: Client, meetingId: string, prompt: Prompt, progress: string, lines: readonly string[], fields: readonly string[] = fieldsOf(prompt)): Promise<Page> {
   const answers = await client.listAnswers(meetingId);
-  const text = h("textarea", { class: "writing", rows: 14, "aria-label": prompt.text, value: answers.find((a) => a.prompt === prompt.text)?.answer ?? "" });
-  const saver = autosave((value: string) => client.saveAnswer(meetingId, prompt.bucket, prompt.text, value));
-  text.addEventListener("input", () => saver.change(text.value));
-  text.addEventListener("blur", () => void saver.flush());
-  return { heading: prompt.text, lines, body: [h("p", { class: "progress" }, progress), text], save: saver.flush };
+  const savers: { flush: () => Promise<void> }[] = [];
+  const many = fields.length > 1 || prompt.draw !== null;
+  const boxes = fields.map((field, i) => {
+    const text = h("textarea", { class: many ? "writing short" : "writing", rows: many ? 4 : 10, "aria-label": field, value: answers.find((a) => a.prompt === field)?.answer ?? "" });
+    const saver = autosave((value: string) => client.saveAnswer(meetingId, prompt.bucket, field, value));
+    text.addEventListener("input", () => saver.change(text.value));
+    text.addEventListener("blur", () => void saver.flush());
+    savers.push(saver);
+    // The question is the heading; each follow-up carries its own words.
+    if (i === 0 && prompt.draw === null) return text;
+    return h("label", { class: "field stacked follow-up" }, h("span", {}, field), text);
+  });
+  return {
+    heading: prompt.text,
+    lines,
+    body: [h("p", { class: "progress" }, progress), h("div", { class: "fields" }, boxes)],
+    save: async () => void (await Promise.all(savers.map((s) => s.flush()))),
+  };
 }
 
-/** Memories (ADR-0012): one line per moment. */
-export async function memoriesStep(client: Client, meetingId: string, lines: readonly string[]): Promise<Page> {
-  const list = h("ul", { class: "memories" });
-  const problem = note();
-  const draw = async () => {
-    const memories = await client.listMemories(meetingId);
-    fill(
-      list,
-      memories.map((m) => {
-        const line = h("input", { type: "text", class: "wide", value: m.text, "aria-label": "A memory" });
-        line.addEventListener("change", () => {
-          if (line.value.trim()) void client.editMemory(m.id, line.value).catch((e) => problem.say(String(e)));
-        });
-        return h("li", {}, line, button("Remove", async () => (await client.removeMemory(m.id), draw()), { icon: X, iconOnly: true, className: "icon-button" }));
-      }),
-    );
+/**
+ * A memory prompt (ADR-0024): one sentence, a nudge toward a kind of memory,
+ * and a quiet way past it. What is written is kept as the prompt's memory;
+ * emptied, it is let go. Any memory can be kept off the dashboard.
+ */
+export async function memoryStep(client: Client, meetingId: string, spot: MemorySpot, heading: string | undefined, lines: readonly string[]): Promise<Page> {
+  const mine = () => client.listMemories(meetingId).then((all) => all.find((m) => m.spotId === spot.id) ?? null);
+  let saved = await mine();
+  const field = h("textarea", { class: "writing memory-field", rows: 3, maxLength: MEMORY.maxLength, "aria-label": "One memory, in a sentence", value: saved?.text ?? "" });
+  const count = h("p", { class: "quiet memory-count", "aria-live": "polite" });
+  const showCount = () => (count.textContent = memoryCount(field.value.length) ?? "");
+  field.addEventListener("input", () => {
+    // A line break can't be kept: one sentence is one line. Corrected quietly.
+    if (/\n/.test(field.value)) field.value = field.value.replace(/\s*\n\s*/g, " ");
+    showCount();
+  });
+  showCount();
+  const hidden = h("input", { type: "checkbox", checked: saved ? !saved.onDashboard : false });
+  const keep = async () => {
+    const text = memoryText(field.value);
+    if (!text) {
+      if (saved) await client.removeMemory(saved.id);
+      saved = null;
+      return;
+    }
+    const shown = !hidden.checked;
+    // One memory per prompt: adding again rewrites it.
+    if (!saved || saved.text !== text) saved = await client.addMemory({ meetingId, spotId: spot.id, text, onDashboard: shown });
+    if (saved.onDashboard !== shown) {
+      await client.setMemoryOnDashboard(saved.id, shown);
+      saved = { ...saved, onDashboard: shown };
+    }
   };
-  const add = h("input", { type: "text", class: "wide", "aria-label": "A new memory", placeholder: "A moment, in one line", autofocus: true });
-  const form = h("form", { class: "inline-form" }, add, button("Add", () => undefined, { icon: Plus, type: "submit" }));
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!add.value.trim()) return;
-    try {
-      await client.addMemory(meetingId, add.value);
-      add.value = "";
+  return {
+    heading,
+    lines: [...lines, nudgeWords(spot.nudge)].filter(Boolean),
+    body: [field, count, h("label", { class: "field check quiet" }, hidden, " Not on the dashboard")],
+    save: keep,
+    skip: {
+      text: "Skip this one",
+      run: async () => {
+        field.value = "";
+      },
+    },
+  };
+}
+
+// ---------------------------------------------------------------- the trajectory
+
+/** One field of a mark: the whole-life line, or an area's, kept as a draft while typed (ADR-0014). */
+interface MarkField {
+  readonly categoryId: string | null;
+  readonly saved: string;
+  readonly text: HTMLTextAreaElement;
+  readonly draft: { change: (value: string) => void; flush: () => Promise<void> };
+  readonly key: string;
+}
+
+/**
+ * The vision, or the 10-year or 5-year mark (ADR-0025): one whole-life field,
+ * then an optional line for each area. A Core area's field shows, an
+ * Important one's with a lighter prompt, a Light one's is folded until asked
+ * for. None is required.
+ */
+export async function trajectoryStep(client: Client, kind: Mark, where: Where, heading: string | undefined, lines: readonly string[], ageLine: string | null, areas: readonly AreaLine[]): Promise<Page> {
+  const items = await client.listTrajectory();
+  const base = `${where.meetingId ?? "onboarding"}:${kind}`;
+  const above = ABOVE[kind];
+  const fields: MarkField[] = [];
+  const field = async (categoryId: string | null, label: string, placeholder: string | null) => {
+    const saved = markText(items, kind, categoryId);
+    const key = categoryId ? `${base}:${categoryId}` : base;
+    const text = h("textarea", { class: categoryId ? "writing short" : "writing", rows: categoryId ? 2 : 6, "aria-label": label, placeholder, value: (await client.getDraft(key)) ?? saved });
+    const draft = autosave((value: string) => client.saveDraft(key, value));
+    text.addEventListener("input", () => draft.change(text.value));
+    fields.push({ categoryId, saved, text, draft, key });
+    return text;
+  };
+  const whole = await field(null, MARK_WORDS[kind], null);
+  const areaRows = await Promise.all(
+    areas.map(async (area) => {
+      const shown = areaLineShown(area.level);
+      const text = await field(area.id, `${MARK_WORDS[kind]}, for ${area.name}`, shown === "lighter" ? "A line, if one comes to mind" : null);
+      const aboveLine = above ? markText(items, above, area.id) : "";
+      const row = h("label", { class: "field stacked area-line" }, h("span", {}, area.name), aboveLine ? h("span", { class: "quiet" }, aboveLine) : null, text);
+      if (shown !== "folded" || text.value.trim()) return row;
+      // A Light area's line is folded until asked for.
+      const slot = h("div", { class: "area-line-folded" });
+      slot.append(
+        button(`Add a line for ${area.name}?`, () => {
+          slot.replaceWith(row);
+          text.focus();
+        }, { icon: Plus, className: "button quiet" }),
+      );
+      return slot;
+    }),
+  );
+  const why = whyField(where);
+  const changes = () =>
+    fields.filter((f) => {
+      const now = f.text.value.trim();
+      return now !== f.saved && (now !== "" || f.categoryId !== null);
+    });
+  return {
+    heading,
+    lines,
+    body: [
+      above ? quoted(MARK_WORDS[above], markText(items, above)) : null,
+      ageLine ? h("p", { class: "age" }, ageLine) : null,
+      whole,
+      areas.length > 0 ? h("div", { class: "area-lines" }, h("p", { class: "quiet" }, "And, if you like, a line for each area."), areaRows) : null,
+      why ? h("label", { class: "field" }, "Why ", why) : null,
+    ],
+    save: async () => {
+      await Promise.all(fields.map((f) => f.draft.flush()));
+      const changed = changes();
+      // Going Back keeps the drafts; a version is written only with its reason.
+      if (why && changed.length > 0 && !why.value.trim()) return;
+      const reason = why?.value.trim() || null;
+      for (const f of changed) {
+        const text = f.text.value.trim();
+        const item = items.find((i) => i.kind === kind && (i.categoryId ?? null) === f.categoryId);
+        if (text) {
+          await client.saveTrajectoryVersion({ itemId: item?.id ?? null, kind, categoryId: f.categoryId, text, effectiveOn: where.effectiveOn, reason, meetingId: where.meetingId ?? null });
+        } else if (item) {
+          // An area's line emptied: set aside, with why (at a meeting) or as setup.
+          await client.saveTrajectoryVersion({ itemId: item.id, kind, categoryId: f.categoryId, text: f.saved, effectiveOn: where.effectiveOn, retired: true, reason: reason ?? where.setupReason ?? null, meetingId: where.meetingId ?? null });
+        }
+      }
+      for (const f of fields) await client.saveDraft(f.key, null);
+    },
+    ready: async () => (why && changes().length > 0 && !why.value.trim() ? "Say why it changed, so the record shows it." : null),
+  };
+}
+
+/**
+ * The shape of the plan as a small picture (ADR-0026): today, then the
+ * stepping stones, the 5-year mark, more stones, the 10-year mark, and the
+ * far horizon at thirty years.
+ */
+export function pathDiagram(): HTMLElement {
+  const stone = (far: boolean) => h("li", { class: `path-diagram-stone${far ? " far" : ""}` }, icon(Stone));
+  const mark = (label: string, node: Parameters<typeof icon>[0]) => h("li", { class: "path-diagram-mark" }, icon(node), h("span", {}, label));
+  return h(
+    "ol",
+    { class: "path-diagram", "aria-label": "Today, three stepping stones, the 5-year mark, three more, the 10-year mark, and the 30-year vision beyond" },
+    mark("Today", Flag),
+    stone(false),
+    stone(false),
+    stone(false),
+    mark("5 years", Mountain),
+    stone(true),
+    stone(true),
+    stone(true),
+    mark("10 years", Mountain),
+    mark("30 years", Sunrise),
+  );
+}
+
+/**
+ * One stage of stepping stones (ADR-0025): up to three stone-shaped fields
+ * laid along a path between the stage's two marks, quoted at either end,
+ * the further one at the top. An empty field is no stone; emptying one sets
+ * it aside. Fewer than three is fine; a fourth is never offered.
+ */
+export async function stonesStep(client: Client, stage: StoneStage, where: Where, heading: string | undefined, lines: readonly string[], hint: string | null): Promise<Page> {
+  const problem = note();
+  const why = whyField(where);
+  const ends = STAGE_ENDS[stage];
+  let items = await client.listTrajectory();
+  // Stones from before the limit stay, all of them; new ones only fill up to three.
+  const live = stonesOf(items, stage);
+  const slots = Math.max(STONES_PER_STAGE, live.length);
+  const reason = (): string | null | false => {
+    if (!why) return null;
+    if (!why.value.trim()) return false;
+    return why.value.trim();
+  };
+  let chain: Promise<unknown> = Promise.resolve();
+  const fields = Array.from({ length: slots }, (_, i) => {
+    let stone: TrajectoryItem | null = live[i] ?? null;
+    const input = h("input", { type: "text", class: "wide stone-field", "aria-label": `Stepping stone ${i + 1}`, placeholder: "A milestone on the way", value: stone ? latest(stone)!.text : "" });
+    const apply = async () => {
+      const text = input.value.trim();
+      const was = stone ? latest(stone)!.text : "";
+      if (text === was) return;
+      const why = reason();
+      if (why === false) return problem.say("Say why first, so the record shows it.");
+      if (text) {
+        stone = await client.saveTrajectoryVersion({ itemId: stone?.id ?? null, kind: "stepping-stone", stage, text, position: stone ? latest(stone)!.position : i, effectiveOn: where.effectiveOn, reason: why, meetingId: where.meetingId ?? null });
+      } else if (stone) {
+        await client.saveTrajectoryVersion({ itemId: stone.id, kind: "stepping-stone", stage, text: was, position: latest(stone)!.position, effectiveOn: where.effectiveOn, retired: true, reason: why ?? where.setupReason ?? null, meetingId: where.meetingId ?? null });
+        stone = null;
+      }
       problem.say(null);
-      await draw();
-    } catch (error) {
-      problem.say(String(error));
-    }
+    };
+    const run = () => (chain = chain.then(apply).catch((e) => problem.say(e instanceof Error ? e.message : String(e))));
+    input.addEventListener("change", () => void run());
+    return { input, run };
   });
-  await draw();
+  items = await client.listTrajectory();
+  const endQuote = (mark: Mark | null) => (mark ? quoted(MARK_WORDS[mark], markText(items, mark)) ?? h("p", { class: "quiet path-end" }, MARK_WORDS[mark]) : h("p", { class: "quiet path-end" }, "Today"));
   return {
-    lines,
-    body: [list, form, problem.element],
-    // A line typed but not added yet is a memory too.
+    heading,
+    lines: hint ? [...lines, hint] : lines,
+    body: [
+      h(
+        "div",
+        { class: `stone-path stage-${stage}` },
+        endQuote(ends.to),
+        // The furthest stone at the top, the nearest just above where the path begins.
+        h("ol", { class: "stones", reversed: true }, [...fields].reverse().map((f) => h("li", { class: "stone-slot" }, icon(Stone), f.input))),
+        endQuote(ends.from),
+      ),
+      why ? h("label", { class: "field" }, "Why ", why) : null,
+      problem.element,
+    ],
     save: async () => {
-      if (add.value.trim()) {
-        await client.addMemory(meetingId, add.value);
-        add.value = "";
-      }
+      for (const f of fields) f.run();
+      await chain;
     },
+    ready: async () => (problem.element.textContent ? problem.element.textContent : null),
   };
 }
 
-/** The vision, or the 10-year or 5-year mark: text kept as a draft while typed (ADR-0014). */
-export async function trajectoryStep(client: Client, kind: Mark, where: Where, lines: readonly string[], ageLine: string | null): Promise<Page> {
-  const items = await client.listTrajectory();
-  const saved = currentText(items, kind);
-  const key = `${where.meetingId ?? "onboarding"}:${kind}`;
-  const text = h("textarea", { class: "writing", rows: 8, "aria-label": MARK_WORDS[kind], value: (await client.getDraft(key)) ?? saved });
-  const saver = autosave((value: string) => client.saveDraft(key, value));
-  text.addEventListener("input", () => saver.change(text.value));
-  const why = whyField(where);
-  const changed = () => text.value.trim() !== "" && text.value.trim() !== saved;
-  return {
-    heading: MARK_WORDS[kind],
-    lines,
-    body: [aboveNote(items, kind), ageLine ? h("p", { class: "age" }, ageLine) : null, text, why ? h("label", { class: "field" }, "Why ", why) : null],
-    save: async () => {
-      await saver.flush();
-      // Going Back keeps the draft; a version is written only with its reason.
-      if (changed() && (!why || why.value.trim())) {
-        await client.saveTrajectoryVersion({ itemId: null, kind, text: text.value.trim(), effectiveOn: where.effectiveOn, reason: why?.value.trim() || null, meetingId: where.meetingId ?? null });
-      }
-      if (!changed() || !why || why.value.trim()) await client.saveDraft(key, null);
-    },
-    ready: async () => (why && changed() && !why.value.trim() ? "Say why it changed, so the record shows it." : null),
-  };
-}
-
-/** The stepping stones: big things between here and the 5-year mark. */
-export async function steppingStonesStep(client: Client, where: Where, lines: readonly string[]): Promise<Page> {
-  const items = await client.listTrajectory();
-  const list = h("ol", { class: "stones" });
-  const problem = note();
-  const why = whyField(where);
-  /** At a meeting, the reason for a change; outside one, what the setup gives. */
-  const reason = (): { reason: string | null } | null => {
-    if (!why) return { reason: null };
-    if (!why.value.trim()) {
-      problem.say("Say why first, so the record shows it.");
-      return null;
-    }
-    problem.say(null);
-    return { reason: why.value.trim() };
-  };
-  const stones = async () =>
-    (await client.listTrajectory())
-      .filter((i) => i.kind === "stepping-stone" && latest(i) && !latest(i)!.retired)
-      .sort((a, b) => latest(a)!.position - latest(b)!.position);
-  const draw = async () => {
-    fill(
-      list,
-      (await stones()).map((stone) => {
-        const v = latest(stone)!;
-        const line = h("input", { type: "text", class: "wide", value: v.text, "aria-label": "A stepping stone" });
-        line.addEventListener("change", () => {
-          if (!line.value.trim() || line.value.trim() === v.text) return;
-          const r = reason();
-          if (!r) return;
-          void client
-            .saveTrajectoryVersion({ itemId: stone.id, kind: "stepping-stone", text: line.value, position: v.position, effectiveOn: where.effectiveOn, ...r, meetingId: where.meetingId ?? null })
-            .catch((e) => problem.say(String(e)));
-        });
-        return h(
-          "li",
-          {},
-          line,
-          button("Remove", async () => {
-            const r = why ? reason() : { reason: where.setupReason ?? null };
-            if (!r) return;
-            await client.saveTrajectoryVersion({ itemId: stone.id, kind: "stepping-stone", text: v.text, position: v.position, effectiveOn: where.effectiveOn, retired: true, ...r, meetingId: where.meetingId ?? null });
-            await draw();
-          }, { icon: X, iconOnly: true, className: "icon-button" }),
-        );
-      }),
-    );
-  };
-  const add = h("input", { type: "text", class: "wide", "aria-label": "A new stepping stone", placeholder: "A big thing to get done", autofocus: true });
-  const addStone = async () => {
-    if (!add.value.trim()) return;
-    const r = reason();
-    if (!r) throw new Error("Say why first, so the record shows it.");
-    const position = (await stones()).reduce((max, s) => Math.max(max, latest(s)!.position + 1), 0);
-    await client.saveTrajectoryVersion({ itemId: null, kind: "stepping-stone", text: add.value, position, effectiveOn: where.effectiveOn, ...r, meetingId: where.meetingId ?? null });
-    add.value = "";
-    await draw();
-  };
-  const form = h("form", { class: "inline-form" }, add, button("Add", () => undefined, { icon: Plus, type: "submit" }));
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    addStone().catch((error) => problem.say(error instanceof Error ? error.message : String(error)));
-  });
-  await draw();
-  return {
-    heading: "Stepping stones",
-    lines,
-    body: [aboveNote(items, "stepping-stone"), why ? h("label", { class: "field" }, "Why ", why) : null, list, form, problem.element],
-    save: addStone,
-  };
+/** A bare list of what a stage holds, for a review or the path. */
+export function stoneList(items: readonly TrajectoryItem[], stage: StoneStage): HTMLElement {
+  const stones = stonesOf(items, stage);
+  const list = h("ul", { class: "plan-list" });
+  fill(list, stones.length === 0 ? h("li", { class: "quiet" }, "None yet.") : stones.map((s) => h("li", {}, latest(s)!.text)));
+  return list;
 }

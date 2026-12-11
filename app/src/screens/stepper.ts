@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { StepReached } from "../data/types.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
+import { linked } from "../ui/term.ts";
 
 /** What a step gives the page: its content, and what happens on leaving it. */
 export interface Page {
@@ -28,6 +29,12 @@ export interface Page {
   readonly advance?: () => Promise<boolean>;
   /** Moves back inside the page; true if it did. */
   readonly retreat?: () => Promise<boolean>;
+  /** A quiet way past the step without answering it ("Skip this one"): runs, then moves on. */
+  readonly skip?: { readonly text: string; readonly run?: () => Promise<void> };
+  /** Something quiet beside the footer's buttons (a line, or a second way on). */
+  readonly aside?: Node | null;
+  /** Continue as a quiet button, of equal weight with what sits beside it. */
+  readonly quietNext?: boolean;
 }
 
 export interface Stepper {
@@ -47,6 +54,8 @@ export interface Stepper {
   readonly label?: (step: string) => string | null;
   /** Extra controls in the corner (Leave for now). */
   readonly corner?: () => Node | null;
+  /** The Waystone words that may be underlined on a step (ADR-0026): those already taught. */
+  readonly words?: (step: string) => readonly string[];
 }
 
 export async function runSteps(stepper: Stepper, start: string): Promise<void> {
@@ -66,9 +75,15 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     const index = steps.indexOf(step);
     const back = index > 0 ? steps[index - 1]! : null;
     const next = page.nextStep ?? (index >= 0 && index + 1 < steps.length ? steps[index + 1]! : null);
-    async function leave(target: string | null, check: boolean, jump = false): Promise<void> {
+    async function leave(target: string | null, check: boolean, jump = false, skipping = false): Promise<void> {
       try {
+        if (skipping) await page.skip?.run?.();
         await page.save?.();
+        if (skipping) {
+          if (await page.advance?.()) return problem.say(null);
+          if (target === null) return void (await page.finish?.());
+          return await go(target);
+        }
         if (!jump && !check && (await page.retreat?.())) return problem.say(null);
         if (check) {
           const missing = (await page.ready?.()) ?? null;
@@ -85,6 +100,7 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
       }
     }
     const label = stepper.label?.(step) ?? null;
+    const words = stepper.words?.(step) ?? [];
     fill(
       screen,
       h(
@@ -93,13 +109,19 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
         stepper.corner?.() ?? null,
         label ? h("p", { class: "step-day" }, label) : null,
         page.heading ? h("h1", {}, page.heading) : null,
-        (page.lines ?? []).map((line) => h("p", { class: "script" }, line)),
+        (page.lines ?? []).map((line) => h("p", { class: "script" }, linked(line, words))),
         page.body,
         h(
           "footer",
           { class: "step-footer" },
           back ? button("Back", () => void leave(back, false), { icon: ArrowLeft, className: "button quiet" }) : h("span", {}),
-          button(page.nextText ?? (page.nextStep ? "Back to the review" : "Continue"), () => void leave(next, true), { icon: ArrowRight }),
+          h(
+            "span",
+            { class: "step-onward" },
+            page.aside ?? null,
+            page.skip ? button(page.skip.text, () => void leave(next, false, false, true), { className: "button quiet" }) : null,
+            button(page.nextText ?? (page.nextStep ? "Back to the review" : "Continue"), () => void leave(next, true), { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" }),
+          ),
         ),
         problem.element,
       ),
