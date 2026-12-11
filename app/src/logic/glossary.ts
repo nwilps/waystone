@@ -23,26 +23,32 @@ export const TAUGHT_ON: Readonly<Record<string, string>> = {
   memory: "memory",
   "felt score": "felt",
   area: "areas-intro",
-  level: "levels-intro",
+  level: "levels",
   vision: "direction",
   "year mark": "direction",
   "stepping stone": "stones-intro",
   goal: "goals-intro",
   score: "goals-intro",
-  priority: "goals",
+  priority: "order",
   focus: "focus",
 };
 
+/**
+ * Words whose screen teaches them in a few short lines and leaves the longer
+ * explanation to the reminder (ADR-0028): linked on that screen too.
+ */
+export const LINKED_WHERE_TAUGHT: ReadonlySet<string> = new Set(["level"]);
+
 const base = (step: string) => step.split(":")[0]!;
 
-/** The words taught on a step before `current` in `steps`: the ones that may be linked there. */
+/** The words taught on a step before `current` in `steps`, and those linked where taught: the ones that may be linked there. */
 export function taughtBefore(steps: readonly string[], current: string, words: Iterable<string>): string[] {
   const here = steps.indexOf(current);
   return [...words].filter((word) => {
     const on = TAUGHT_ON[word];
     if (!on) return false;
     const at = steps.findIndex((s) => base(s) === on);
-    return at >= 0 && here >= 0 && at < here;
+    return at >= 0 && here >= 0 && (at < here || (at === here && LINKED_WHERE_TAUGHT.has(word)));
   });
 }
 

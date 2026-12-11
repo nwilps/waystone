@@ -35,4 +35,16 @@ describe("1–10 goals (ADR-0009)", () => {
     expect(result.missingDays).toHaveLength(7);
     expect(result.missingDays[0]).toBe("2027-04-05");
   });
+
+  it("scores against the target, never on improvement from the starting rating (ADR-0028)", () => {
+    // The same ratings against the same target score the same, wherever the user started.
+    const same = ratings(6, 6, 6, 6, 6, 6, 6);
+    const fromFour = scoreRating({ ...daily, start: 4 }, context(week, same));
+    const fromSix = scoreRating({ ...daily, start: 6 }, context(week, same));
+    const none = scoreRating(daily, context(week, same));
+    expect(fromFour).toEqual(none);
+    expect(fromSix).toEqual(none);
+    // Six, from a start of four, against the target four plus two: all of it.
+    expect(scoreRating({ style: "rating", cadence: "daily", target: 6, start: 4 }, context(week, same)).score).toBe(100);
+  });
 });

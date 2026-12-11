@@ -137,11 +137,21 @@ Move the slider to where the year felt, then let go.
 [halfway.so-far]
 So far: {duration}.
 
-[halfway.carry-on]
-Carry on now
+[halfway.welcome-back]
+Welcome back, {name}. Here is where you left off.
 
-[halfway.stop-here]
-Stop here for now
+[halfway.begin]
+Begin the second half
+
+# ---- toward ten and toward five years
+
+[toward-ten.none]
+You left the vision for later, and that is fine. Picture ten years from now as it comes to you.
+
+[toward-five.none]
+You left the 10-year mark for later, and that is fine. Picture five years from now as it comes to you.
+
+
 
 # ---- categories
 
@@ -244,7 +254,7 @@ At the centre of your life right now. Counts the most.
 Important
 
 [levels.important-detail]
-Matters a fair amount.
+Matters, and gets steady attention. Counts a fair amount.
 
 [levels.light]
 Light
@@ -255,7 +265,204 @@ Worth keeping an eye on. Counts a little.
 [levels.level-of]
 Level of {area}
 
-# ---- goals
+# ---- the stepping stones: a short example under each field
+
+[stones-near.example-1]
+For example: finish my nursing degree
+
+[stones-near.example-2]
+For example: pay off the car loan
+
+[stones-near.example-3]
+For example: move closer to family
+
+[stones-far.example-1]
+For example: buy a small house with a garden
+
+[stones-far.example-2]
+For example: lead a team of my own
+
+[stones-far.example-3]
+For example: walk the whole coast path
+
+# ---- goals: each area on its own screen (ADR-0028)
+
+[area-goals.description-hint]
+Optional. A line or two is plenty.
+
+[area-goals.card-often]
+Do it often
+
+[area-goals.card-often-example]
+Gym 3 times a week
+
+[area-goals.card-less]
+Do it less
+
+[area-goals.card-less-example]
+No more than 2 takeout meals a week
+
+[area-goals.card-number]
+Hit a number
+
+[area-goals.card-number-example]
+500 words a session, 4 days a week
+
+[area-goals.card-show-up]
+Show up, then rate it
+
+[area-goals.card-show-up-example]
+Guitar 3 times a week, rating how each session felt
+
+[area-goals.card-rate]
+Rate how I did
+
+[area-goals.card-rate-example]
+How well I handled conflict this week
+
+[area-goals.card-done]
+Just get it done
+
+[area-goals.card-done-example]
+Renew my passport
+
+[area-goals.sentence-label]
+Your goal, in one sentence
+
+[area-goals.sentence-placeholder]
+Go to the gym
+
+[area-goals.cards-label]
+How you would like to track it
+
+[area-goals.add-goal]
+Add a goal
+
+[area-goals.add-another]
+Add another goal
+
+[area-goals.save]
+Keep this goal
+
+[area-goals.cancel]
+Never mind
+
+[area-goals.change]
+Change {what}
+
+[area-goals.write-it]
+Write the goal in a sentence first.
+
+[area-goals.pick-card]
+Pick the card that fits how you would track it.
+
+[area-goals.count-label]
+How many
+
+[area-goals.per-label]
+How often
+
+[area-goals.often-times]
+times a
+
+[area-goals.less-lead]
+no more than
+
+[area-goals.less-per]
+a
+
+[area-goals.number-unit-label]
+What you count
+
+[area-goals.number-unit-placeholder]
+words
+
+[area-goals.number-per-session]
+a session,
+
+[area-goals.number-sessions-label]
+Days a week
+
+[area-goals.number-days]
+days a week
+
+[area-goals.show-up-rest]
+times a week, rating how each session felt
+
+[area-goals.rate-cadence]
+Rated
+
+[area-goals.rate-cadence-label]
+How often you rate it
+
+[area-goals.rate-daily]
+each day
+
+[area-goals.rate-weekly]
+each week
+
+[area-goals.rate-start-question]
+Where would you put yourself right now, from 1 to 10?
+
+[area-goals.rate-start-label]
+Where you are now, 1 to 10
+
+[area-goals.rate-start-hint]
+Leave it empty if you would rather not say.
+
+[area-goals.rate-target]
+Your target: {target} out of 10, two above where you are now.
+
+[area-goals.rate-target-top]
+Your target: 10 out of 10.
+
+[area-goals.rate-target-default]
+Your target: {target} out of 10. You can change it at any quarterly meeting.
+
+[area-goals.done-by]
+By
+
+[area-goals.done-label]
+By when
+
+[area-goals.done-hint]
+Leave the date empty for the end of the quarter.
+
+# ---- order what matters (optional)
+
+[order.high]
+High
+
+[order.medium]
+Medium
+
+[order.low]
+Low
+
+[order.groups-label]
+Your goals, by how much each matters
+
+[order.up]
+Move {what} up
+
+[order.down]
+Move {what} down
+
+[order.no-goals]
+No goals yet, so there is nothing to order. That is fine.
+
+# ---- elevate a goal (optional)
+
+[elevate.none]
+No, leave them as they are
+
+[elevate.label]
+The goal to elevate
+
+[elevate.no-goals]
+No goals yet, so there is nothing to elevate.
+
+# ---- goals: the words that say what a goal means
 
 [goals.five-year-mark-for]
 Your 5-year mark for {area}
@@ -263,38 +470,16 @@ Your 5-year mark for {area}
 [goals.nearest-stone]
 Your nearest stepping stone
 
-[goals.kind-label]
-What kind of goal, for {area}
 
-[goals.kind-regular]
-Regular habit
 
-[goals.kind-regular-example]
-Run 3 times a week
 
-[goals.kind-less]
-Do less of
 
-[goals.kind-less-example]
-No more than 2 takeout meals a week
 
-[goals.kind-finish]
-Finish line
 
-[goals.kind-finish-example]
-Write 50,000 words
 
-[goals.kind-feel]
-Judged by feel
 
-[goals.kind-feel-example]
-Feel calmer at work, rated daily
 
-[goals.no-goal-yet]
-Just watch it for now
 
-[goals.no-goal-yet-detail]
-No goal yet. Waystone keeps it in view.
 
 [goals.watching]
 Watching this quarter
@@ -308,17 +493,9 @@ One is plenty to start. You can add more at any quarterly meeting.
 [goals.count-many]
 That's {count}. You can keep them all; starting with fewer tends to last, and more can come at each quarterly meeting.
 
-[goals.priority-question]
-Within {area}, how much does this one count?
 
-[goals.priority-low]
-A little
 
-[goals.priority-medium]
-Some
 
-[goals.priority-high]
-A lot
 
 # What scoring 100 means, said before a goal is saved.
 [goals.hundred-task]
@@ -512,6 +689,21 @@ the goals for {area}
 
 [review.no-goals]
 No goals yet: {watching}.
+
+[review.order]
+Order what matters
+
+[review.edit-order]
+the order of your goals
+
+[review.elevated]
+Elevated goal
+
+[review.edit-elevated]
+the elevated goal
+
+[review.none-elevated]
+No goal elevated.
 
 [review.edit-focus]
 the focus

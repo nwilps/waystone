@@ -180,6 +180,32 @@ Drop
 [tasks.undecided]
 Carry forward or drop each open task, with why.
 
+# ---- targets: does each rated goal's target still fit? (ADR-0028)
+
+[targets.aiming]
+Aiming for {target} out of 10.
+
+[targets.question]
+Does {target} still fit?
+
+[targets.keep]
+Keep {target}
+
+[targets.raise]
+Raise to {target}
+
+[targets.lower]
+Lower to {target}
+
+[targets.why-label]
+Why, for {name} (if you like)
+
+[targets.raised]
+Target raised from {from} to {to}.
+
+[targets.lowered]
+Target lowered from {from} to {to}.
+
 # ---- vision, ten-year, five-year
 
 [common.age-line]

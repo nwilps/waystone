@@ -246,9 +246,11 @@ export function pathDiagram(): HTMLElement {
  * One stage of stepping stones (ADR-0025): up to three stone-shaped fields
  * laid along a path between the stage's two marks, quoted at either end,
  * the further one at the top. An empty field is no stone; emptying one sets
- * it aside. Fewer than three is fine; a fourth is never offered.
+ * it aside. Fewer than three is fine; a fourth is never offered. The mark
+ * at the top, if it isn't written, is said plainly (ADR-0028); `examples`
+ * puts a short one under each field.
  */
-export async function stonesStep(client: Client, stage: StoneStage, where: Where, heading: string | undefined, lines: readonly string[], hint: string | null): Promise<Page> {
+export async function stonesStep(client: Client, stage: StoneStage, where: Where, heading: string | undefined, lines: readonly string[], hint: string | null, examples: readonly string[] = []): Promise<Page> {
   const problem = note();
   const why = whyField(where);
   const ends = STAGE_ENDS[stage];
@@ -265,6 +267,7 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
   const fields = Array.from({ length: slots }, (_, i) => {
     let stone: TrajectoryItem | null = live[i] ?? null;
     const input = h("input", { type: "text", class: "wide stone-field", "aria-label": t("stones.label", { number: i + 1 }), placeholder: t("stones.placeholder"), value: stone ? latest(stone)!.text : "" });
+    const example = examples[i] ? h("span", { class: "quiet stone-example" }, examples[i]) : null;
     const apply = async () => {
       const text = input.value.trim();
       const was = stone ? latest(stone)!.text : "";
@@ -281,10 +284,12 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
     };
     const run = () => (chain = chain.then(apply).catch((e) => problem.say(e instanceof Error ? e.message : String(e))));
     input.addEventListener("change", () => void run());
-    return { input, run };
+    return { input, example, run };
   });
   items = await client.listTrajectory();
   const endQuote = (mark: Mark | null) => (mark ? quoted(MARK_WORDS[mark], markText(items, mark)) ?? h("p", { class: "quiet path-end" }, MARK_WORDS[mark]) : h("p", { class: "quiet path-end" }, t("stones.today")));
+  // The mark the stones lead to, unwritten: said plainly at the top, not just named.
+  const topQuote = (mark: Mark | null) => (mark && !markText(items, mark) ? h("p", { class: "quiet path-end" }, t("stones.mark-missing", { mark: MARK_WORDS[mark] })) : endQuote(mark));
   return {
     heading,
     lines: hint ? [...lines, hint] : lines,
@@ -292,9 +297,9 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
       h(
         "div",
         { class: `stone-path stage-${stage}` },
-        endQuote(ends.to),
+        topQuote(ends.to),
         // The furthest stone at the top, the nearest just above where the path begins.
-        h("ol", { class: "stones", reversed: true }, [...fields].reverse().map((f) => h("li", { class: "stone-slot" }, icon(Stone), f.input))),
+        h("ol", { class: "stones", reversed: true }, [...fields].reverse().map((f) => h("li", { class: "stone-slot" }, icon(Stone), f.example ? h("span", { class: "stone-field-with-example" }, f.input, f.example) : f.input))),
         endQuote(ends.from),
       ),
       why ? h("label", { class: "field" }, `${t("stones.why")} `, why) : null,
