@@ -48,6 +48,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 ## Commands
 
 - `npm run app` — the app, through `tauri dev`.
+- `npm run app:dev` — the same with the temporary dev tools on (DEV-TOOLS, ADR-0022): reset a
+  meeting, wipe everything, the flow map. Don't build on them; they are to be deleted.
 - `npm test` — every TypeScript test (`vitest run`).
 - `npm run typecheck` — `tsc --noEmit`.
 - `cd src-tauri && cargo test` — the shell: migrations, the data commands' logic, backups.

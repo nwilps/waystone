@@ -7,6 +7,7 @@
  */
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type * as T from "./types.ts";
+import type { DevOutcome, DevStatus } from "../dev/types.ts"; // DEV-TOOLS (ADR-0022): temporary.
 
 export type Invoke = <R>(command: string, args?: Record<string, unknown>) => Promise<R>;
 
@@ -91,6 +92,16 @@ export function createClient(invoke: Invoke = tauriInvoke) {
     saveReport: (meetingId: string, fileName: string, markdown: string) =>
       invoke<T.ReportWrite>("save_report", { meetingId, fileName, markdown }),
     writeReportAgain: (meetingId: string) => invoke<T.ReportWrite>("write_report_again", { meetingId }),
+
+    // DEV-TOOLS (ADR-0022): temporary; remove with app/src/dev/. Every one
+    // but devStatus refuses unless Waystone runs with npm run app:dev.
+    devStatus: () => invoke<DevStatus>("dev_status"),
+    devResetCurrentMeeting: () => invoke<DevOutcome>("dev_reset_current_meeting"),
+    devWipeEverything: () => invoke<DevOutcome>("dev_wipe_everything"),
+    devBeginScratch: (copy: boolean) => invoke<void>("dev_begin_scratch", { copy }),
+    devEndScratch: () => invoke<void>("dev_end_scratch"),
+    /** Asks where to save, never over a file. Null when cancelled. */
+    devSaveFlowMap: (markdown: string) => invoke<string | null>("dev_save_flow_map", { markdown }),
   };
 }
 

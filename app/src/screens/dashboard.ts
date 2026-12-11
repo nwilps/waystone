@@ -11,6 +11,7 @@
  */
 import { ArrowRight, CalendarDays, History, ListTodo, Settings, SkipForward } from "lucide";
 import type { Client } from "../data/client.ts";
+import { devButton } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import type { Meeting, Onboarding } from "../data/types.ts";
 import { meetingStatus, meetingWords, type MeetingSlot, type MeetingStatus } from "../logic/meetings.ts";
 import { backupWords } from "../logic/notices.ts";
@@ -104,6 +105,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
           onboarded ? button("Add task", () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "button quiet" }) : null,
           button("Past", () => pastDialog(client), { icon: History, className: "button quiet" }),
           button("Settings", () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "button quiet" }),
+          devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
         ),
       ),
       h("h1", { class: "welcome" }, onboarded ? `Welcome, ${profile.name ?? "friend"}!` : "Welcome!"),

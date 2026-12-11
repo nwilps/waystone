@@ -90,6 +90,8 @@ const handlers: Record<string, (a: any) => any> = {
   rate_signal: (a) => { db.ratings = db.ratings.filter((c: any) => !(c.signalId === a.signalId && c.day === a.day)); const r = { id: id(), loggedAt: now(), ...a }; db.ratings.push(r); return r; },
   list_backups: () => [],
   restore_backup: () => undefined,
+  // DEV-TOOLS (ADR-0022): temporary. Off, as in npm run app: nothing from them shows.
+  dev_status: () => ({ enabled: false, scratch: false, resetTarget: null }),
 };
 const stepsOf = (meetingId: string) => db.steps.filter((s: any) => s.meetingId === meetingId).map(({ meetingId: _, ...s }: any) => s);
 const calls: string[] = [];
@@ -138,6 +140,7 @@ describe("the interface, end to end", () => {
     expect($(".today-panel").textContent).toContain("SignalsNo Signals yet.");
     expect($$(".today-panel .entry, .today-panel .entry-count")).toHaveLength(0);
     expect($$("button").some((b) => b.textContent === "Add task")).toBe(false);
+    expect($$("button").some((b) => b.textContent === "Dev")).toBe(false); // DEV-TOOLS (ADR-0022): temporary.
     // The calendar shows every day empty, and none opens a check-in.
     const days = $$(".calendar .day:not(.blank)") as HTMLButtonElement[];
     expect(days.length).toBeGreaterThan(27);

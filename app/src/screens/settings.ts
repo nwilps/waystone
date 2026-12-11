@@ -10,6 +10,7 @@
 import { Archive, FolderOpen, RotateCcw } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
+import { devSettingsSection } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import { backupWords } from "../logic/notices.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
@@ -27,6 +28,7 @@ export function settingsDialog(client: Client, today: Day, onboarded: boolean, o
     ? planEditor({ client, today })
     : h("section", { class: "settings-section" }, h("h3", {}, "Areas, goals and Signals"), h("p", { class: "quiet" }, "None yet. You set them up at your first meeting."));
   dialog.body.append(you, plan, reports, backups);
+  dialog.body.append(devSettingsSection(client)); // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
   void drawYou(client, you);
   void drawReports(client, reports);
   void drawBackups(client, backups, today);
