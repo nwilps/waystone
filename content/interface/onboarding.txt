@@ -1,0 +1,538 @@
+# DRAFT: placeholder wording for Noah to replace. Nothing here is final.
+#
+# The onboarding's own words (ADR-0027): labels, buttons, hints and the
+# sentences around a name or a number. What Waystone says at each scripted
+# moment is in onboarding/script.txt, not here.
+#
+# Format: a [key] line, then the words on ONE line under it. The key names
+# the step the words are on (common. for words on several steps); don't
+# change a key, only the words. {placeholders} are filled in by the app.
+# Lines starting with # are comments.
+
+# ---- on several steps
+
+[common.half-before]
+Before we begin
+
+[common.half-first]
+First half: looking back
+
+[common.half-second]
+Second half: looking forward
+
+[common.leave-for-now]
+Leave for now
+
+[common.area-progress]
+Area {number} of {total}
+
+[common.how-felt]
+How {name} felt
+
+[common.remove]
+Remove {what}
+
+[common.add]
+Add
+
+[common.age-line]
+By the end of {year} you'll be {age}.
+
+[common.core-areas]
+Your Core areas: {areas}.
+
+[common.one-off]
+one-off
+
+[common.goals-one]
+{count} goal
+
+[common.goals-many]
+{count} goals
+
+[common.areas-one]
+{count} area
+
+[common.areas-many]
+{count} areas
+
+[common.first-quarter-focus]
+The first quarter's focus
+
+# ---- profile
+
+[profile.name-label]
+Your name
+
+[profile.name-question]
+What's your name?
+
+[profile.born-question]
+When were you born?
+
+[profile.date-label]
+Your birth date, day, month and year
+
+[profile.day-label]
+Day
+
+[profile.day-placeholder]
+DD
+
+[profile.month-label]
+Month
+
+[profile.month-placeholder]
+MM
+
+[profile.year-label]
+Year
+
+[profile.year-placeholder]
+YYYY
+
+[profile.name-missing]
+Your name, please.
+
+[profile.date-missing]
+Your birth date, please: the day, the month and the year.
+
+[profile.date-not-numbers]
+The date as numbers, please: DD/MM/YYYY.
+
+[profile.date-not-real]
+That date doesn't exist. Check the day and month?
+
+[profile.date-to-come]
+That date is still to come. Check the year?
+
+[profile.date-too-long-ago]
+That's a long time ago. Check the year?
+
+# ---- faith
+
+[faith.pick-one]
+Pick one of the three. You can change it any time in Settings.
+
+# ---- opening
+
+[opening.begin]
+Begin
+
+# ---- reflect
+
+[reflect.count]
+{number} of {total}
+
+# ---- felt
+
+[felt.label]
+How the year felt
+
+[felt.move-slider]
+Move the slider to where the year felt, then let go.
+
+# ---- halfway
+
+[halfway.so-far]
+So far: {duration}.
+
+[halfway.carry-on]
+Carry on now
+
+[halfway.stop-here]
+Stop here for now
+
+# ---- categories
+
+[categories.combine-two]
+Combine two areas
+
+[categories.from-writing]
+From what you wrote
+
+[categories.others]
+Others to consider
+
+[categories.some]
+Some to consider
+
+[categories.pick-first-label]
+Combine
+
+[categories.pick-second-label]
+With
+
+[categories.merged-name-label]
+Name of the combined area
+
+[categories.keep-which-felt]
+Keep which felt score?
+
+[categories.felt-to-keep-label]
+Felt score to keep
+
+[categories.combine-lead]
+Combine
+
+[categories.combine-with]
+with
+
+[categories.call-it]
+Call it
+
+[categories.cancel]
+Cancel
+
+[categories.combine-button]
+Combine
+
+[categories.pick-two-different]
+Pick two different areas.
+
+[categories.pick-felt]
+Both have a felt score. Pick the one to keep.
+
+[categories.new-area-label]
+A new area
+
+[categories.new-area-placeholder]
+Name an area
+
+[categories.add-one]
+Add at least one area.
+
+# The numbers as words, from none up to ten, separated by spaces.
+[categories.number-words]
+none one two three four five six seven eight nine ten
+
+[categories.range]
+{fewest} to {most} is a good place to start.
+
+[categories.so-far-one]
+One area so far.
+
+[categories.so-far-many]
+{count} areas so far.
+
+[categories.combine-overlap]
+Combining two that overlap can help.
+
+[categories.split-or-combine]
+Areas can be split or combined, to fit the way you organise your life.
+
+# ---- category-felt
+
+[category-felt.why-label]
+What made it feel that way?
+
+[category-felt.why-question]
+What made it feel that way? (if you like)
+
+[category-felt.move-slider]
+Move the slider to where it felt, then let go.
+
+# ---- levels
+
+[levels.core]
+Core
+
+[levels.core-detail]
+At the centre of your life right now. Counts the most.
+
+[levels.important]
+Important
+
+[levels.important-detail]
+Matters a fair amount.
+
+[levels.light]
+Light
+
+[levels.light-detail]
+Worth keeping an eye on. Counts a little.
+
+[levels.level-of]
+Level of {area}
+
+# ---- goals
+
+[goals.five-year-mark-for]
+Your 5-year mark for {area}
+
+[goals.nearest-stone]
+Your nearest stepping stone
+
+[goals.kind-label]
+What kind of goal, for {area}
+
+[goals.kind-regular]
+Regular habit
+
+[goals.kind-regular-example]
+Run 3 times a week
+
+[goals.kind-less]
+Do less of
+
+[goals.kind-less-example]
+No more than 2 takeout meals a week
+
+[goals.kind-finish]
+Finish line
+
+[goals.kind-finish-example]
+Write 50,000 words
+
+[goals.kind-feel]
+Judged by feel
+
+[goals.kind-feel-example]
+Feel calmer at work, rated daily
+
+[goals.no-goal-yet]
+Just watch it for now
+
+[goals.no-goal-yet-detail]
+No goal yet. Waystone keeps it in view.
+
+[goals.watching]
+Watching this quarter
+
+[goals.count-none]
+One goal is plenty, if one stands out. Or none yet: this area can simply be watched for a quarter.
+
+[goals.count-one]
+One is plenty to start. You can add more at any quarterly meeting.
+
+[goals.count-many]
+That's {count}. You can keep them all; starting with fewer tends to last, and more can come at each quarterly meeting.
+
+[goals.priority-question]
+Within {area}, how much does this one count?
+
+[goals.priority-low]
+A little
+
+[goals.priority-medium]
+Some
+
+[goals.priority-high]
+A lot
+
+# What scoring 100 means, said before a goal is saved.
+[goals.hundred-task]
+100 = {what} done by {by}. A few days late still earns 75.
+
+[goals.hundred-quarter-end]
+the end of the quarter
+
+[goals.hundred-it]
+it
+
+[goals.hundred-frequency]
+100 = {what} {times} a {per}, {every}.
+
+[goals.hundred-none-at-all]
+100 = no {what} at all, {every}. One slip in a {per} scores 0 for it.
+
+[goals.hundred-no-more-than]
+100 = {what} no more than {times} a {per}, {every}. Twice the limit scores 0.
+
+[goals.hundred-vague]
+100 = {sessions} of {what}, every week of the quarter, each one rated 10 out of 10.
+
+[goals.hundred-concrete]
+100 = {target} over {sessions}{weekly}, every week of the quarter.
+
+[goals.hundred-rating]
+100 = {what} rated {target} or more on average, rated every {cadence} of the quarter.
+
+[goals.times-once]
+once
+
+[goals.times-twice]
+twice
+
+[goals.times-many]
+{count} times
+
+[goals.every-quarter]
+across the quarter
+
+[goals.every-per]
+every {per} of the quarter
+
+[goals.sessions-one]
+{count} session a week
+
+[goals.sessions-many]
+{count} sessions a week
+
+[goals.amount-a]
+{amount} a {per}
+
+[goals.about-weekly]
+about {amount} a week
+
+# ---- focus
+
+[focus.none]
+No focus this quarter
+
+# ---- load
+
+[load.one-off-count]
+{count} one-off
+
+[load.tasks-one]
+{count} one-off task
+
+[load.tasks-many]
+{count} one-off tasks
+
+[load.set]
+{goals} across {areas}
+
+[load.set-with-tasks]
+{goals} and {tasks} across {areas}
+
+[load.note-full]
+{area} has {count} goals. One or two is plenty to start there; the rest can wait for a quarterly.
+
+[load.note-light]
+{area} is Light and has {count} goals. One is plenty for a Light area to start.
+
+[load.watched-every]
+Every area
+
+[load.watched-one]
+One area
+
+[load.watched-many]
+{count} areas
+
+[load.watched]
+{who} will simply be watched this quarter, and that's fine.
+
+[load.headline-none]
+No goals yet, across {areas}. That's a real start: watch how this quarter goes, and add goals at the next quarterly meeting.
+
+[load.headline-a-lot]
+You've set {set}. That's a lot to start with. Plans that start small tend to last: you could keep the few that matter most now.
+
+[load.headline-fuller]
+You've set {set}. A good start, with one area fuller than it needs to be.
+
+[load.headline-good]
+You've set {set}. That's a good size to start with: let it build over time.
+
+[load.later]
+You can add more at each quarterly meeting.
+
+[load.trim]
+Trim {what}
+
+[load.keep-few]
+Keep the few that matter most now. You can add more at each quarterly meeting.
+
+[load.feels-right]
+Yes, this feels right
+
+[load.lighten]
+Let me lighten it
+
+# ---- review
+
+[review.edit]
+Edit
+
+[review.edit-label]
+Edit {what}
+
+[review.you]
+You
+
+[review.edit-profile]
+your name and birth date
+
+[review.edit-felt]
+how the year felt
+
+[review.areas]
+Areas
+
+[review.edit-areas]
+the areas
+
+[review.each-area-felt]
+How each area felt
+
+[review.edit-each-area-felt]
+how each area felt
+
+[review.levels]
+Levels
+
+[review.edit-levels]
+the levels
+
+[review.is-focus]
+the focus
+
+[review.not-written]
+Not written yet.
+
+[review.edit-vision]
+the vision
+
+[review.edit-ten-year]
+the 10-year mark
+
+[review.stones-far]
+Stepping stones, five to ten years
+
+[review.edit-stones-far]
+the stepping stones from five to ten years
+
+[review.edit-five-year]
+the 5-year mark
+
+[review.stones-near]
+Stepping stones, now to five years
+
+[review.edit-stones-near]
+the stepping stones from now to five years
+
+[review.goals-for]
+Goals for {year}
+
+[review.edit-goals-for]
+the goals for {area}
+
+[review.no-goals]
+No goals yet: {watching}.
+
+[review.edit-focus]
+the focus
+
+[review.no-focus]
+No focus this quarter.
+
+[review.lay-stone]
+Lay the first stone
+
+[review.still-to-come]
+Still to come.
+
+[review.plan]
+{goals} across {areas}.
+
+[review.plan-leading]
+{goals} across {areas}, leading with {area}.
+
+[review.took]
+Your first meeting took {duration}.
+
+[review.stone-laid]
+Your first stone is laid.

@@ -4,8 +4,13 @@
  * mention most are offered "from what you wrote". Apart from those, every
  * other suggested area is offered too, all up front. Nothing is chosen for
  * the user. Simple on purpose; the keywords are a starting list to tune.
+ * The words around them are in `content/interface/onboarding.txt`; the
+ * area names stay here, since a chosen one is saved as it is.
  */
 import type { Faith } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/onboarding.txt");
 
 export const AREAS: readonly { readonly name: string; readonly words: readonly string[]; readonly faith?: boolean }[] = [
   { name: "Health", words: ["health", "healthy", "sleep", "gym", "run*", "workout", "exercise", "doctor", "diet", "walk", "sick", "body", "fit*", "active", "energy", "eat*", "swim*", "cycl*", "strong"] },
@@ -74,15 +79,15 @@ export const AREA_RANGE = { fewest: 4, most: 6 } as const;
 
 /** "Four to six is a good place to start.", with the count so far once there is one. */
 export function areaCountWords(count: number): string {
-  const words = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-  const range = `${capital(words[AREA_RANGE.fewest]!)} to ${words[AREA_RANGE.most]} is a good place to start.`;
+  const words = t("categories.number-words").split(" ");
+  const range = t("categories.range", { fewest: capital(words[AREA_RANGE.fewest]!), most: words[AREA_RANGE.most]! });
   if (count === 0) return range;
-  const so = `${count === 1 ? "One area" : `${count < words.length ? capital(words[count]!) : count} areas`} so far.`;
-  if (count > AREA_RANGE.most) return `${so} ${range} Combining two that overlap can help.`;
+  const so = count === 1 ? t("categories.so-far-one") : t("categories.so-far-many", { count: count < words.length ? capital(words[count]!) : count });
+  if (count > AREA_RANGE.most) return `${so} ${range} ${t("categories.combine-overlap")}`;
   return `${so} ${range}`;
 }
 
-/** The gentle note beside the areas (ADR-0026). */
-export const SPLIT_OR_COMBINE = "Areas can be split or combined, to fit the way you organise your life.";
+/** The gentle note beside the areas (ADR-0026). Read once; the screen asks as it draws. */
+export const SPLIT_OR_COMBINE = t("categories.split-or-combine");
 
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
