@@ -1,12 +1,13 @@
 /**
  * The quarterly and yearly meetings (ADR-0010, ADR-0016): when each one can
- * be held, what period it reviews and plans, its steps in order, where an
- * unfinished one reopens (ADR-0014), and how long it took. Pure: no DOM, no
+ * be held, what period it reviews and plans, its steps in order, and where
+ * an unfinished one reopens (ADR-0014). Pure: no DOM, no
  * data access.
  */
 import { addDays, daysBetween, quarterSpan, yearSpan, type Day, type Span } from "../../../src/scoring/days.ts";
 import type { Meeting, MeetingSkip, StepReached } from "../data/types.ts";
 import { MEETING_DATES, describeCountdown } from "./countdown.ts";
+import { memoryIndex, memoryStep } from "./onboarding.ts";
 
 export type MeetingKind = Meeting["kind"];
 
@@ -178,14 +179,18 @@ export function questionIndex(step: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
-/** Looking back: the questionnaire first (ADR-0016), then felt scores, then the reveal (ADR-0010). */
-const LOOK_BACK = ["felt-overall", "felt-categories", "felt-goals", "reveal", "memories"] as const;
+/**
+ * Looking back: the questionnaire first (ADR-0016), with memory prompts
+ * between the questions (ADR-0024), then felt scores, a calm screen that
+ * sets them, and only then the reveal (ADR-0010, ADR-0023).
+ */
+const LOOK_BACK = ["felt-overall", "felt-categories", "felt-goals", "commit", "reveal"] as const;
 const QUARTERLY_END = ["tasks", "changes", "focus", "close"] as const;
-/** The yearly meeting's second day looks forward, like the onboarding's (ADR-0012). */
-export const YEARLY_DAY_TWO = ["day-two", "tasks", "changes", "vision", "ten-year", "five-year", "stepping-stones", "focus", "close"] as const;
+/** The yearly meeting's second half looks forward, like the onboarding's (ADR-0012). */
+export const YEARLY_DAY_TWO = ["day-two", "tasks", "changes", "vision", "ten-year", "five-year", "stones-far", "stones-near", "focus", "close"] as const;
 
-export function meetingSteps(kind: MeetingKind, questionCount: number): string[] {
-  const questions = Array.from({ length: questionCount }, (_, i) => questionStep(i));
+export function meetingSteps(kind: MeetingKind, questionCount: number, spots: readonly number[] = []): string[] {
+  const questions = Array.from({ length: questionCount }, (_, i) => [questionStep(i), ...(spots.includes(i) ? [memoryStep(i)] : [])]).flat();
   return kind === "quarterly"
     ? ["opening", ...questions, ...LOOK_BACK, ...QUARTERLY_END]
     : ["opening", ...questions, ...LOOK_BACK, "send-off", ...YEARLY_DAY_TWO];
@@ -193,44 +198,29 @@ export function meetingSteps(kind: MeetingKind, questionCount: number): string[]
 
 export function meetingDayOf(kind: MeetingKind, step: string): 1 | 2 | null {
   if (kind === "quarterly") return null;
-  return (YEARLY_DAY_TWO as readonly string[]).includes(step) ? 2 : 1;
+  return (YEARLY_DAY_TWO as readonly string[]).includes(step.split(":")[0]!) ? 2 : 1;
 }
 
 /**
- * Where an unfinished meeting reopens: the last step reached. A question that
- * no longer exists falls back to the last question; anything else unknown,
- * to the first step.
+ * Where an unfinished meeting reopens: the last step reached. A page of a
+ * paged step reopens that step. A question or memory prompt that no longer
+ * exists falls back to the last question; a step from before ADR-0024 or
+ * ADR-0025 carries on where it now is; anything else unknown, the first step.
  */
 export function resumeMeeting(steps: readonly string[], reached: readonly StepReached[]): string {
   const last = reached.at(-1)?.step;
   if (last === undefined) return steps[0]!;
   if (steps.includes(last)) return last;
-  if (questionIndex(last) !== null) {
+  const name = last.split(":")[0]!;
+  if (name !== last && steps.includes(name)) return name;
+  // Memories were a step after the reveal; the step after the reveal carries on.
+  if (last === "memories") return steps[steps.indexOf("reveal") + 1] ?? steps[0]!;
+  if (last === "stepping-stones") return "stones-far";
+  if (questionIndex(last) !== null || memoryIndex(last) !== null) {
     const questions = steps.filter((s) => questionIndex(s) !== null);
     return questions.at(-1) ?? LOOK_BACK[0];
   }
   return steps[0]!;
-}
-
-/**
- * How long a meeting took, in whole minutes, from the steps reached: from
- * the first step to the first time `end` was reached. A two-day meeting adds
- * its days, so the night between them doesn't count: day one runs to
- * `dayOneEnd`, day two from `dayTwoStart`.
- */
-export function meetingMinutes(
-  reached: readonly StepReached[],
-  end: string,
-  days?: { readonly dayOneEnd: string; readonly dayTwoStart: string },
-): number | null {
-  const at = (step: string) => reached.find((r) => r.step === step)?.reachedAt;
-  const minutes = (from: string | undefined, to: string | undefined) =>
-    from && to ? Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000)) : null;
-  const first = reached[0]?.reachedAt;
-  if (!days) return minutes(first, at(end));
-  const one = minutes(first, at(days.dayOneEnd));
-  const two = minutes(at(days.dayTwoStart), at(end));
-  return one === null || two === null ? null : one + two;
 }
 
 /** Days until a slot's date, for "in 12 days". */

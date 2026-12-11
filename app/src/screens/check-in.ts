@@ -18,7 +18,7 @@ import { describeConfig } from "../logic/styles.ts";
 import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
 import { onContextMenu } from "../ui/context-menu.ts";
-import { fill, h, longDay, note } from "../ui/dom.ts";
+import { button, fill, h, longDay, note } from "../ui/dom.ts";
 import { counter, ratingPicker, segmented } from "../ui/inputs.ts";
 
 export interface CheckInPanel {
@@ -47,13 +47,14 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       return;
     }
     const week = weekSpanOf(day);
-    const [categories, goals, signals, tasks, checkIns, ratings] = await Promise.all([
+    const [categories, goals, signals, tasks, checkIns, ratings, settings] = await Promise.all([
       client.listCategories(),
       client.listGoals(),
       client.listSignals(),
       client.listTasks(),
       client.listCheckIns(week.start, week.end),
       client.listSignalRatings(day, day),
+      client.getSettings(),
     ]);
     const values = new Map<string, NonNullable<CheckInValue>>();
     for (const c of checkIns) if (c.value !== null) values.set(`${c.goalId} ${c.day}`, c.value);
@@ -182,6 +183,8 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       return row;
     });
 
+    // Signals are offered once, at the first check-in after the first meeting (ADR-0026).
+    const offer = options.showCounts && !settings.signalsOffered && activeItems(signals, day).length === 0 ? signalOffer(client, day, () => void refresh()) : null;
     const nothing = sections.length === 0 && signalRows.length === 0;
     const firstStart = goals.map((g) => g.versions[0]?.effectiveOn).filter((d): d is string => !!d && d > day).sort()[0];
     fill(
@@ -193,12 +196,58 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
           : null,
       sections,
       signalRows.length > 0 ? h("section", { class: "area" }, h("h3", {}, "Signals"), h("ul", { class: "entries" }, signalRows)) : null,
+      offer,
       problem.element,
     );
   };
 
   void refresh();
   return { element, refresh };
+}
+
+/** The Signals suggested at the first check-in, and room for the person's own. */
+export const SUGGESTED_SIGNALS = ["Energy", "Mood", "Sleep"] as const;
+
+/**
+ * Signals, explained and offered (ADR-0026): picked from a few suggestions
+ * or named, then rated each day from here. "Not now" is a fine answer; it
+ * isn't asked again, and Signals can be added in Settings.
+ */
+function signalOffer(client: Client, day: Day, onDone: () => void): HTMLElement {
+  const picked = new Set<string>();
+  const problem = note();
+  const own = h("input", { type: "text", "aria-label": "A Signal of your own", placeholder: "One of your own" });
+  const tiles = SUGGESTED_SIGNALS.map((name) => {
+    const tile = h("button", { type: "button", class: "segment choice", "aria-pressed": "false" }, h("span", { class: "choice-text" }, name));
+    tile.addEventListener("click", () => {
+      if (picked.has(name)) picked.delete(name);
+      else picked.add(name);
+      tile.setAttribute("aria-pressed", String(picked.has(name)));
+    });
+    return tile;
+  });
+  const finish = async (add: boolean) => {
+    try {
+      const names = add ? [...picked, ...(own.value.trim() ? [own.value.trim()] : [])] : [];
+      if (add && names.length === 0) return problem.say("Pick one, or name your own.");
+      for (const name of names) await client.saveSignalVersion({ signalId: null, name, effectiveOn: day });
+      await client.setSignalsOffered(true);
+      onDone();
+    } catch (error) {
+      problem.say(String(error));
+    }
+  };
+  return h(
+    "section",
+    { class: "area signal-offer" },
+    h("h3", {}, "Signals"),
+    h("p", { class: "script" }, "A Signal is something you notice each day and rate from 1 to 10 at your check-in. It is never scored: it shows the weather of your life, not how well you did."),
+    h("p", { class: "quiet" }, "One or two is plenty. Would you like to start with any of these?"),
+    h("div", { class: "segmented", role: "group", "aria-label": "Suggested Signals" }, tiles),
+    own,
+    h("div", { class: "actions" }, button("Start rating these", () => void finish(true), { className: "button" }), button("Not now", () => void finish(false), { className: "button quiet" })),
+    problem.element,
+  );
 }
 
 /** Today's tasks' quarter, for a task added from the dashboard. */

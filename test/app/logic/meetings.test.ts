@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Meeting } from "../../../app/src/data/types.ts";
 import {
-  meetingMinutes,
   meetingSlots,
   meetingStatus,
   meetingWords,
@@ -96,31 +95,33 @@ describe("the dashboard's meeting line", () => {
 });
 
 describe("meeting steps", () => {
-  it("open with the questionnaire, then felt scores, then the reveal", () => {
-    expect(meetingSteps("quarterly", 2)).toEqual([
-      "opening", "question:0", "question:1", "felt-overall", "felt-categories", "felt-goals", "reveal", "memories",
+  it("open with the questionnaire and its memory prompts, then felt scores, a calm commit, then the reveal (ADR-0023, ADR-0024)", () => {
+    expect(meetingSteps("quarterly", 2, [1])).toEqual([
+      "opening", "question:0", "question:1", "memory:1", "felt-overall", "felt-categories", "felt-goals", "commit", "reveal",
       "tasks", "changes", "focus", "close",
     ]);
     const yearly = meetingSteps("yearly", 1);
-    expect(yearly.slice(0, 8)).toEqual(["opening", "question:0", "felt-overall", "felt-categories", "felt-goals", "reveal", "memories", "send-off"]);
-    expect(yearly.slice(8)).toEqual(["day-two", "tasks", "changes", "vision", "ten-year", "five-year", "stepping-stones", "focus", "close"]);
+    expect(yearly.slice(0, 7)).toEqual(["opening", "question:0", "felt-overall", "felt-categories", "felt-goals", "commit", "reveal"]);
+    expect(yearly.slice(7)).toEqual(["send-off", "day-two", "tasks", "changes", "vision", "ten-year", "five-year", "stones-far", "stones-near", "focus", "close"]);
   });
 
   it("resume at the exact step, or the last question that still exists", () => {
-    const steps = meetingSteps("quarterly", 3);
+    const steps = meetingSteps("quarterly", 3, [0]);
     const at = (step: string) => ({ step, reachedAt: "2027-03-24T09:00:00.000Z" });
     expect(resumeMeeting(steps, [])).toBe("opening");
     expect(resumeMeeting(steps, [at("opening"), at("question:1")])).toBe("question:1");
+    expect(resumeMeeting(steps, [at("memory:0")])).toBe("memory:0");
     expect(resumeMeeting(steps, [at("question:7")])).toBe("question:2");
+    expect(resumeMeeting(steps, [at("memory:5")])).toBe("question:2");
+    expect(resumeMeeting(steps, [at("felt-categories:2")])).toBe("felt-categories");
     expect(resumeMeeting(steps, [at("something-old")])).toBe("opening");
   });
 
-  it("time a meeting, leaving out the night between a yearly meeting's days", () => {
-    const at = (step: string, time: string) => ({ step, reachedAt: time });
-    const quarterly = [at("opening", "2027-03-24T09:00:00.000Z"), at("reveal", "2027-03-24T09:30:00.000Z"), at("close", "2027-03-24T10:05:00.000Z"), at("close", "2027-03-24T11:00:00.000Z")];
-    expect(meetingMinutes(quarterly, "close")).toBe(65);
-    const yearly = [at("opening", "2027-12-30T09:00:00.000Z"), at("send-off", "2027-12-30T10:00:00.000Z"), at("day-two", "2027-12-31T09:00:00.000Z"), at("close", "2027-12-31T09:45:00.000Z")];
-    expect(meetingMinutes(yearly, "close", { dayOneEnd: "send-off", dayTwoStart: "day-two" })).toBe(105);
-    expect(meetingMinutes(yearly.slice(0, 2), "close", { dayOneEnd: "send-off", dayTwoStart: "day-two" })).toBeNull();
+  it("carry on from a step of before the redesign at its new place", () => {
+    const at = (step: string) => ({ step, reachedAt: "2027-03-24T09:00:00.000Z" });
+    // Memories came after the reveal; the step after the reveal carries on.
+    expect(resumeMeeting(meetingSteps("quarterly", 2), [at("memories")])).toBe("tasks");
+    expect(resumeMeeting(meetingSteps("yearly", 2), [at("memories")])).toBe("send-off");
+    expect(resumeMeeting(meetingSteps("yearly", 2), [at("stepping-stones")])).toBe("stones-far");
   });
 });

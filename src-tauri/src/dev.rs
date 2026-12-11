@@ -127,6 +127,7 @@ const TABLES: &[(&str, &str, bool)] = &[
     ("meeting_steps", "reached_at", true),
     ("meeting_answers", "created_at", true),
     ("memories", "created_at", true),
+    ("memory_spots", "drawn_at", true),
     ("focus_choices", "recorded_at", true),
     ("task_versions", "recorded_at", true),
     ("tasks", "created_at", true),
@@ -494,7 +495,7 @@ mod tests {
             "Invented friends.",
         )
         .unwrap();
-        add_memory(connection, &meeting, "A walk by the river").unwrap();
+        add_memory(connection, &NewMemory::at(&meeting, "A walk by the river")).unwrap();
         enter_felt_score(
             connection,
             &NewFeltScore {
@@ -546,6 +547,8 @@ mod tests {
             &NewTrajectoryVersion {
                 item_id: None,
                 kind: "vision".into(),
+                category_id: None,
+                stage: None,
                 text: "A calm, strong life.".into(),
                 position: 0,
                 change: change("2026-12-30", None),
@@ -655,7 +658,7 @@ mod tests {
             "Here and there.",
         )
         .unwrap();
-        add_memory(&connection, &id, "A quiet Sunday").unwrap();
+        add_memory(&connection, &NewMemory::at(&id, "A quiet Sunday")).unwrap();
         enter_felt_score(
             &connection,
             &NewFeltScore {

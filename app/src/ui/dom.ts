@@ -40,11 +40,15 @@ export function icon(node: IconNode, className = "icon"): SVGElement {
   return svg;
 }
 
-/** A button with an icon and words; `label` alone gives an icon-only button with a tooltip. */
+/**
+ * A button with an icon and words; `iconOnly` gives an icon-only button with
+ * a tooltip. `label` names it for a screen reader when its words alone are
+ * too short to say what it does (a plain "Edit").
+ */
 export function button(
   text: string,
   onClick: (event: MouseEvent) => void,
-  options: { icon?: IconNode; className?: string; iconOnly?: boolean; type?: "button" | "submit" } = {},
+  options: { icon?: IconNode; className?: string; iconOnly?: boolean; type?: "button" | "submit"; label?: string } = {},
 ): HTMLButtonElement {
   return h(
     "button",
@@ -52,7 +56,7 @@ export function button(
       type: options.type ?? "button",
       class: options.className ?? "button",
       title: options.iconOnly ? text : null,
-      "aria-label": options.iconOnly ? text : null,
+      "aria-label": options.iconOnly ? text : options.label ?? null,
       onclick: onClick as EventListener,
     },
     options.icon ? icon(options.icon) : null,

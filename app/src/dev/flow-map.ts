@@ -17,11 +17,14 @@ import quarterlyScript from "../../../content/meetings/quarterly-script.txt?raw"
 import yearlyPool from "../../../content/meetings/yearly-pool.txt?raw";
 import yearlyQuestionnaire from "../../../content/meetings/yearly-questionnaire.txt?raw";
 import yearlyScript from "../../../content/meetings/yearly-script.txt?raw";
-import { parsePrompts, parseScript, type Prompt } from "../logic/content.ts";
+import nudgesText from "../../../content/memory-nudges.txt?raw";
+import type { NewMemorySpot } from "../data/types.ts";
+import { parsePrompts, parseScript, parseSections, type Prompt } from "../logic/content.ts";
 import { DRAW } from "../logic/draw.ts";
-import { forPreference, traditionName, type FaithPreference } from "../logic/faith.ts";
+import { forPreference, preferenceOf, traditionName, type FaithPreference } from "../logic/faith.ts";
+import { drawMemorySpots } from "../logic/memories.ts";
 import { meetingDayOf, meetingSteps, questionIndex, type MeetingKind } from "../logic/meetings.ts";
-import { dayOf, goalsIndex, onboardingSteps, reflectIndex } from "../logic/onboarding.ts";
+import { halfOf, memoryIndex, onboardingSteps, reflectIndex } from "../logic/onboarding.ts";
 
 export type FlowKind = "onboarding" | MeetingKind;
 
@@ -33,11 +36,11 @@ export interface FlowStep {
   /** The step as the app records it ("reflect:0", "felt-overall"). */
   readonly step: string;
   readonly name: string;
-  /** 1 or 2 for the two-day meetings; null for the quarterly one. */
-  readonly day: 1 | 2 | null;
+  /** The onboarding's halves (0 before it begins, then 1 and 2), the yearly meeting's 1 and 2; null for the quarterly one. */
+  readonly day: 0 | 1 | 2 | null;
   /** The script's paragraphs shown at this step, placeholders filled. */
   readonly script: readonly string[];
-  /** The questions this step asks. */
+  /** The questions this step asks, each with its follow-ups. */
   readonly questions: readonly Prompt[];
   /** For a drawn question: the pool it is drawn from, for this preview. */
   readonly pool: readonly Prompt[] | null;
@@ -63,6 +66,28 @@ const SCRIPTS: Readonly<Record<FlowKind, string>> = { onboarding: onboardingScri
 
 const pick = (prompts: readonly Prompt[], preview: Preview) => (preview === "every" ? [...prompts] : forPreference(prompts, preview));
 
+/**
+ * Where the example memory prompts fall: a fixed draw, so the map reads the
+ * same each time. A real meeting draws its own when it starts (ADR-0024).
+ */
+export function exampleSpotRows(questions: number): NewMemorySpot[] {
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const nudges = parseSections(nudgesText).flatMap((s) => s.lines);
+  return drawMemorySpots(questions, nudges, random);
+}
+
+export const exampleSpots = (questions: number) => exampleSpotRows(questions).map((s) => s.position);
+
+/** The preview to open on: the person's own preference once it is answered, every question before that. */
+export function previewIndex(options: readonly { readonly preview: Preview }[], faith: FaithPreference["faith"] | null, tradition: string | null, traditions: readonly string[]): number {
+  const every = options.findIndex((o) => o.preview === "every");
+  if (faith === null) return every;
+  const own = preferenceOf(faith, tradition, traditions);
+  const at = options.findIndex((o) => o.preview !== "every" && o.preview.faith === own.faith && o.preview.tradition === own.tradition);
+  return at >= 0 ? at : every;
+}
+
 /** The previews worth offering: the three answers, and each tradition the content has questions for. */
 export function previews(traditions: readonly string[]): { readonly label: string; readonly preview: Preview }[] {
   return [
@@ -75,56 +100,82 @@ export function previews(traditions: readonly string[]): { readonly label: strin
 }
 
 const NAMES: Readonly<Record<string, string>> = {
-  profile: "Who you are",
+  profile: "Name and birth date",
+  faith: "Faith and spirituality",
+  cairn: "The cairn",
   opening: "Opening",
-  memories: "Memories",
+  memory: "Memory prompt",
   felt: "How the year felt",
-  "send-off": "Send-off",
-  "day-two": "Day two begins",
+  halfway: "The halfway point",
+  "second-half": "The second half",
+  "areas-intro": "What an area is",
   categories: "Areas",
   "category-felt": "How each area felt",
+  "levels-intro": "Levels, explained",
   levels: "Levels",
+  direction: "Direction",
   vision: "The 30-year vision",
+  "toward-ten": "Toward ten years",
   "ten-year": "The 10-year mark",
+  "toward-five": "Toward five years",
   "five-year": "The 5-year mark",
-  "stepping-stones": "Stepping stones",
-  goals: "Goals and Signals",
-  focus: "The quarter's focus",
+  "stones-intro": "What a stepping stone is",
+  "stones-far": "Stepping stones, five to ten years",
+  "stones-near": "Stepping stones, now to five years",
+  "goals-intro": "What a goal is",
+  goals: "Goals, area by area",
+  focus: "The quarter's focus (optional)",
   load: "Load check",
-  review: "Review, and lay the stone",
+  review: "Review, and lay the first stone",
   "felt-overall": "Felt score, overall",
   "felt-categories": "Felt scores, by area",
   "felt-goals": "Felt scores, by goal",
+  commit: "Before the reveal",
   reveal: "The reveal",
+  "send-off": "The halfway point",
+  "day-two": "The second half begins",
   tasks: "Open tasks",
   changes: "Changes",
   close: "Close, and lay the stone",
 };
 
 const ENTERS: Readonly<Record<string, string>> = {
-  profile: "A form: name (text), birthday (a date) and the faith preference (one of three; with faith, a tradition).",
+  profile: "Name (text) and birth date, typed as DD/MM/YYYY in three boxes, no picker.",
+  faith: "The faith preference: one of three; with faith, a tradition.",
+  cairn: "Nothing: reads.",
   opening: "Nothing: reads, then Begin.",
-  reflect: "Free text, saved as it is typed.",
-  question: "Free text, saved as it is typed.",
-  memories: "A list of one-line Memories: add, edit, remove.",
-  felt: "A score from 0 to 100, locked once entered.",
-  "send-off": "Nothing: shows how long day one took.",
-  "day-two": "Nothing: reads, then Begin.",
-  categories: "Areas: picked from suggestions or named; two can be merged.",
-  "category-felt": "A score from 0 to 100 for each area, with an optional line on why; each locks once entered.",
-  levels: "Core, Important or Light for each area.",
-  vision: "Free text: one statement.",
-  "ten-year": "Free text: one statement.",
-  "five-year": "Free text: one statement.",
-  "stepping-stones": "A list of short lines, in order: add, edit, retire.",
-  goals: "Area by area: goals through the guided form (name, tracking style, priority) or none, then one-off tasks; then Signals.",
-  focus: "One area to focus on this quarter, or none.",
-  load: "Nothing, unless the plan is heavy: then goals or tasks can be trimmed.",
-  review: "Nothing new: Edit links go back to any step; the last button lays the stone and writes the report.",
-  "felt-overall": "A score from 0 to 100, locked once entered.",
-  "felt-categories": "A score from 0 to 100 for each area, with an optional line on why; each locks once entered.",
-  "felt-goals": "A score from 0 to 100 for each goal, with an optional line on why; each locks once entered.",
+  reflect: "Free text: one field for the question and one for each follow-up, each saved as it is typed.",
+  question: "Free text: one field for the question and one for each follow-up, each saved as it is typed.",
+  memory: "One memory in a sentence (up to 240 characters), or Skip this one; a nudge drawn at random; Not on the dashboard. Its place is drawn when the meeting starts.",
+  felt: "The felt-score slider: a draft, changeable until the first stone is laid.",
+  halfway: "Nothing: shows the active time so far; Carry on now, or Stop here for now.",
+  "second-half": "Nothing: reads.",
+  "areas-intro": "Nothing: reads.",
+  categories: "Areas: picked from suggestions or named; two can be combined.",
+  "category-felt": "One area a page: the slider, and an optional line on why. Drafts until the first stone.",
+  "levels-intro": "Nothing: reads.",
+  levels: "Core, Important or Light for each area, as cards.",
+  direction: "Nothing: reads, with a small picture of the path.",
+  vision: "Free text: the whole-life line, then an optional line per area (Core open, Light folded).",
+  "toward-ten": "Nothing: reads.",
+  "ten-year": "Free text: the whole-life line, then an optional line per area.",
+  "toward-five": "Nothing: reads.",
+  "five-year": "Free text: the whole-life line, then an optional line per area.",
+  "stones-intro": "Nothing: reads, with a small picture of the path.",
+  "stones-far": "Up to three stepping stones between the 5-year and 10-year marks.",
+  "stones-near": "Up to three stepping stones between today and the 5-year mark.",
+  "goals-intro": "Nothing: reads.",
+  goals: "Each area on two pages: picture it (one field), then a goal through a kind card and the short form (name, settings, a plain priority question), or Just watch it for now.",
+  focus: "One area to focus on this quarter, or No focus this quarter (the default).",
+  load: "Nothing: a card of areas and goals; Yes, this feels right, or Let me lighten it to trim.",
+  review: "Nothing new: Edit buttons go back to any step; the last button sets the felt scores, lays the stone and writes the report.",
+  "felt-overall": "The felt-score slider: a draft until the screen before the reveal.",
+  "felt-categories": "One area a page: the slider, with an optional line on why. Drafts until the screen before the reveal.",
+  "felt-goals": "One area a page: a slider for each of its goals. Drafts until the screen before the reveal.",
+  commit: "Nothing: going on sets every felt score for good, then the reveal plays.",
   reveal: "Nothing: the tracked scores appear beside the felt ones.",
+  "send-off": "Nothing: shows the active time so far; Carry on now, or Stop here for now.",
+  "day-two": "Nothing: reads, then Begin.",
   tasks: "For each open task: carry it forward or drop it, with a reason.",
   changes: "The plan editor: add, change or retire areas, goals and Signals, each with a reason.",
   close: "Nothing new: the button lays the stone and writes the report.",
@@ -140,8 +191,13 @@ function stepName(step: string): string | undefined {
   if (reflect !== null) return `Reflection ${reflect + 1}`;
   const question = questionIndex(step);
   if (question !== null) return `Question ${question + 1}`;
-  if (goalsIndex(step) !== null) return NAMES.goals;
-  return NAMES[step];
+  return NAMES[baseOf(step)];
+}
+
+/** The script section a step speaks from. */
+function sectionOf(step: string): string {
+  if (memoryIndex(step) !== null) return "memory";
+  return step;
 }
 
 function fillFor(kind: FlowKind): Record<string, string> {
@@ -155,15 +211,24 @@ function fillFor(kind: FlowKind): Record<string, string> {
 function onboardingSection(preview: Preview): FlowSection {
   const prompts = pick(PROMPTS.onboarding, preview);
   const script = parseScript(SCRIPTS.onboarding, fillFor("onboarding"));
-  const steps = onboardingSteps(prompts.length).map((step): FlowStep => {
+  const steps = onboardingSteps(prompts.length, exampleSpots(prompts.length)).map((step): FlowStep => {
     const reflect = reflectIndex(step);
     // The first reflection carries the reflect script; the review ends with the reveal's.
-    const lines = reflect === 0 ? script.get("reflect") : reflect !== null ? [] : step === "review" ? [...(script.get("review") ?? []), ...(script.get("reveal") ?? [])] : script.get(step);
+    const lines =
+      reflect === 0
+        ? script.get("reflect")
+        : reflect !== null
+          ? []
+          : step === "review"
+            ? [...(script.get("review") ?? []), ...(script.get("review-felt") ?? []), ...(script.get("reveal") ?? [])]
+            : step === "goals"
+              ? [...(script.get("goals") ?? [])]
+              : script.get(sectionOf(step));
     return {
       kind: "onboarding",
       step,
       name: stepName(step) ?? step,
-      day: dayOf(step),
+      day: halfOf(step),
       script: lines ?? [],
       questions: reflect === null ? [] : [prompts[reflect]!],
       pool: null,
@@ -177,7 +242,8 @@ function meetingSection(kind: MeetingKind, preview: Preview): FlowSection {
   const questionnaire = pick(PROMPTS[kind].questionnaire, preview);
   const pool = pick(PROMPTS[kind].pool, preview);
   const script = parseScript(SCRIPTS[kind], fillFor(kind));
-  const steps = meetingSteps(kind, questionnaire.length + DRAW.count[kind]).map((step): FlowStep => {
+  const count = questionnaire.length + DRAW.count[kind];
+  const steps = meetingSteps(kind, count, exampleSpots(count)).map((step): FlowStep => {
     const index = questionIndex(step);
     const drawn = index !== null && index >= questionnaire.length;
     return {
@@ -185,7 +251,7 @@ function meetingSection(kind: MeetingKind, preview: Preview): FlowSection {
       step,
       name: drawn ? `Question ${index + 1}, drawn at random` : stepName(step) ?? step,
       day: meetingDayOf(kind, step),
-      script: index === 0 ? script.get("questions") ?? [] : index !== null ? [] : script.get(step) ?? [],
+      script: index === 0 ? script.get("questions") ?? [] : index !== null ? [] : script.get(sectionOf(step)) ?? [],
       questions: index !== null && !drawn ? [questionnaire[index]!] : [],
       pool: drawn ? pool : null,
       enters: enters(step) ?? "",
@@ -199,9 +265,13 @@ export function flowMap(preview: Preview): FlowSection[] {
   return [onboardingSection(preview), meetingSection("quarterly", preview), meetingSection("yearly", preview)];
 }
 
-const dayWords = (step: FlowStep) => (step.day === null ? "" : step.day === 1 ? "Day one" : "Day two");
+export const dayWords = (step: Pick<FlowStep, "day">) => (step.day === null ? "" : ["Before we begin", "First half", "Second half"][step.day]!);
 const tagWords = (tags: readonly string[]) => (tags.length === 0 ? "for everyone" : tags.map((t) => `@${t}`).join(" "));
-const question = (p: Prompt) => `${p.text} _(${p.bucket}, ${tagWords(p.tags)})_`;
+const question = (p: Prompt) =>
+  [
+    `${p.text} _(${p.bucket}, ${tagWords(p.tags)}${p.draw !== null ? `; its heading, with ${p.draw} fields drawn from the follow-ups` : ""})_`,
+    ...p.followUps.map((f) => `  - + ${f.text}${f.tags.length > 0 ? ` _(${tagWords(f.tags)})_` : ""}`),
+  ].join("\n");
 
 /** The whole map as one Markdown document, for reading on paper. */
 export function flowMarkdown(sections: readonly FlowSection[], previewLabel: string): string {

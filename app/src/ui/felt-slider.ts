@@ -1,0 +1,124 @@
+/**
+ * The felt-score slider (ADR-0023): one component everywhere a felt score is
+ * set, the year's included. Wide and analogue, like tuning an old radio: no
+ * number while it moves, only a word that shifts under it (rough, mixed,
+ * steady, good, bright); soft detents every ten; and a small number once it
+ * is let go. The arrow keys move it by one, Page Up and Down by ten. Until
+ * it is touched it sits unset, with no thumb at all.
+ *
+ * A score already set for good shows where it was set, and can't be moved.
+ */
+import { FELT, feltWord, keyStep, settle } from "../logic/felt.ts";
+import { h } from "./dom.ts";
+
+export interface FeltSlider {
+  readonly element: HTMLElement;
+  /** The value now, or null while it is unset. */
+  value(): number | null;
+}
+
+export function feltSlider(options: {
+  label: string;
+  value: number | null;
+  /** Set for good: shown, not moved. */
+  fixed?: boolean;
+  onChange?: (score: number) => void;
+}): FeltSlider {
+  let value = options.value;
+  const thumb = h("span", { class: "felt-thumb" });
+  const detents = Array.from({ length: 100 / FELT.detentEvery + 1 }, (_, i) => {
+    const mark = h("span", { class: "felt-detent" });
+    mark.style.setProperty("--at", String(i / (100 / FELT.detentEvery)));
+    return mark;
+  });
+  const track = h(
+    "div",
+    {
+      class: "felt-track",
+      role: "slider",
+      tabindex: options.fixed ? -1 : 0,
+      "aria-label": options.label,
+      "aria-valuemin": 0,
+      "aria-valuemax": 100,
+      "aria-disabled": options.fixed ? "true" : null,
+    },
+    detents,
+    thumb,
+  );
+  const word = h("span", { class: "felt-word" });
+  const number = h("span", { class: "felt-number" });
+  const element = h("div", { class: `felt-slider${options.fixed ? " felt-set" : ""}` }, track, h("p", { class: "felt-reading", "aria-hidden": "true" }, word, number));
+
+  /** Shows `at` (0 to 100): the thumb and the word always, the number only when settled. */
+  const show = (at: number | null, settled: boolean) => {
+    element.classList.toggle("felt-unset", at === null);
+    element.classList.toggle("felt-moving", !settled);
+    if (at === null) {
+      word.textContent = options.fixed ? "" : "Move it to where it felt";
+      number.textContent = "";
+      track.removeAttribute("aria-valuenow");
+      track.setAttribute("aria-valuetext", "Not set yet");
+      return;
+    }
+    thumb.style.setProperty("--at", String(at / 100));
+    const rounded = Math.round(at);
+    word.textContent = feltWord(rounded);
+    number.textContent = settled ? String(rounded) : "";
+    track.setAttribute("aria-valuenow", String(rounded));
+    track.setAttribute("aria-valuetext", `${feltWord(rounded)}, ${rounded}`);
+  };
+
+  const commit = (next: number) => {
+    value = next;
+    show(value, true);
+    options.onChange?.(value);
+  };
+
+  if (!options.fixed) {
+    const at = (event: PointerEvent) => {
+      const box = track.getBoundingClientRect();
+      return box.width > 0 ? Math.min(100, Math.max(0, ((event.clientX - box.left) / box.width) * 100)) : (value ?? 50);
+    };
+    let dragging = false;
+    let raw = 0;
+    track.addEventListener("pointerdown", (event) => {
+      dragging = true;
+      track.setPointerCapture?.(event.pointerId);
+      raw = at(event);
+      show(raw, false);
+      track.focus();
+    });
+    track.addEventListener("pointermove", (event) => {
+      if (!dragging) return;
+      raw = at(event);
+      show(raw, false);
+    });
+    const release = () => {
+      if (!dragging) return;
+      dragging = false;
+      commit(settle(raw));
+    };
+    track.addEventListener("pointerup", release);
+    track.addEventListener("pointercancel", release);
+    track.addEventListener("keydown", (event) => {
+      const next = keyStep(value, event.key);
+      if (next === null) return;
+      event.preventDefault();
+      commit(next);
+    });
+  }
+  show(value, true);
+  return { element, value: () => value };
+}
+
+/** A small, still mark of a felt score: where the slider sat, for a review or a card. */
+export function feltMark(score: number | null, label: string): HTMLElement {
+  const dot = h("span", { class: "felt-mark-dot" });
+  if (score !== null) dot.style.setProperty("--at", String(score / 100));
+  return h(
+    "span",
+    { class: "felt-mark", role: "img", "aria-label": score === null ? `${label}: not set yet` : `${label}: ${feltWord(score)}, ${score}` },
+    h("span", { class: "felt-mark-line" }, score === null ? null : dot),
+    h("span", { class: "felt-mark-number" }, score === null ? "–" : String(score)),
+  );
+}

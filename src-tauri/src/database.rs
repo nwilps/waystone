@@ -37,6 +37,16 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
         "faith_preference",
         include_str!("../migrations/0005_faith_preference.sql"),
     ),
+    (
+        6,
+        "memories",
+        include_str!("../migrations/0006_memories.sql"),
+    ),
+    (
+        7,
+        "trajectory_areas_and_stages",
+        include_str!("../migrations/0007_trajectory_areas_and_stages.sql"),
+    ),
 ];
 
 /// An open database, and what went wrong with its automatic backup, if

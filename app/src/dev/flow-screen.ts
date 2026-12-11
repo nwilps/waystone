@@ -8,16 +8,27 @@ import { ArrowLeft, Copy, Footprints, Save } from "lucide";
 import type { Client } from "../data/client.ts";
 import { TRADITIONS } from "../screens/questions.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
-import { flowMap, flowMarkdown, previews, type FlowStep, type Preview } from "./flow-map.ts";
+import { dayWords, flowMap, flowMarkdown, previewIndex, previews, type FlowStep, type Preview } from "./flow-map.ts";
 import { jumpHere } from "./scratch.ts";
 import type { Prompt } from "../logic/content.ts";
 
 const tagLine = (p: Prompt) => h("span", { class: "dev-tags" }, p.tags.length === 0 ? "for everyone" : p.tags.map((t) => `@${t}`).join(" "));
-const questionItem = (p: Prompt) => h("li", {}, p.text, " ", h("span", { class: "entry-detail" }, `(${p.bucket}) `), tagLine(p));
+const questionItem = (p: Prompt) =>
+  h(
+    "li",
+    {},
+    p.text,
+    " ",
+    h("span", { class: "entry-detail" }, `(${p.bucket}${p.draw !== null ? `, ${p.draw} drawn from these` : ""}) `),
+    tagLine(p),
+    p.followUps.length > 0 ? h("ul", {}, p.followUps.map((f) => h("li", {}, `+ ${f.text} `, f.tags.length > 0 ? h("span", { class: "dev-tags" }, f.tags.map((t) => `@${t}`).join(" ")) : null))) : null,
+  );
 
-export async function renderFlowMap(root: HTMLElement, client: Client, onBack: () => void, message: string | null = null, chosenAt = 0): Promise<void> {
+export async function renderFlowMap(root: HTMLElement, client: Client, onBack: () => void, message: string | null = null, chosenAt: number | null = null): Promise<void> {
   const options = previews(TRADITIONS);
-  let chosen = chosenAt;
+  // It opens on the questions the person is actually asked; before they have answered, on every question.
+  const profile = chosenAt === null ? await client.getProfile() : null;
+  let chosen = chosenAt ?? previewIndex(options, profile!.faith, profile!.tradition, TRADITIONS);
   const problem = note();
   problem.say(message);
   const select = h("select", { "aria-label": "Questions for" }, options.map((o, i) => h("option", { value: String(i), selected: i === chosen }, o.label)));
@@ -33,7 +44,7 @@ export async function renderFlowMap(root: HTMLElement, client: Client, onBack: (
       h(
         "header",
         { class: "plan-item" },
-        h("h3", {}, `${n}. ${step.name}`, h("span", { class: "entry-detail" }, ` ${step.day === null ? "" : step.day === 1 ? "Day one · " : "Day two · "}${step.step}`)),
+        h("h3", {}, `${n}. ${step.name}`, h("span", { class: "entry-detail" }, ` ${dayWords(step) ? `${dayWords(step)} · ` : ""}${step.step}`)),
         button("Jump here", async () => {
           let why: string | null;
           try {
@@ -59,7 +70,15 @@ export async function renderFlowMap(root: HTMLElement, client: Client, onBack: (
   const draw = () =>
     fill(
       sections,
-      flowMap(preview()).map((section) => h("section", { class: "dev-flow-section" }, h("h2", {}, section.title), section.steps.map((s, i) => stepCard(s, i + 1)))),
+      flowMap(preview()).map((section) =>
+        h(
+          "section",
+          { class: "dev-flow-section" },
+          // The count says whose questions it counts, so a preview is never mistaken for the meeting being run.
+          h("h2", {}, section.title, h("span", { class: "entry-detail" }, ` ${section.steps.length} steps, for: ${options[chosen]!.label}`)),
+          section.steps.map((s, i) => stepCard(s, i + 1)),
+        ),
+      ),
     );
   select.addEventListener("change", () => {
     chosen = Number(select.value);

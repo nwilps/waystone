@@ -16,14 +16,14 @@ const migrations = readdirSync(dir)
     sql: readFileSync(join(dir, name), "utf8"),
   }));
 
-function migrate(db: DatabaseSync): number {
+function migrate(db: DatabaseSync, upTo = Infinity): number {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT;`);
   let current = Number(
     (db.prepare("SELECT coalesce(max(version), 0) AS v FROM schema_migrations").get() as { v: number }).v,
   );
   for (const m of migrations) {
-    if (m.version <= current) continue;
+    if (m.version <= current || m.version > upTo) continue;
     db.exec("BEGIN");
     try {
       db.exec(m.sql);
@@ -80,7 +80,7 @@ describe("migrations", () => {
         "this_device", "settings", "meetings", "categories", "category_versions", "goals", "goal_versions",
         "check_ins", "signals", "signal_versions", "signal_ratings", "tasks", "task_versions", "focus_choices",
         "felt_scores", "reports", "profile_entries", "meeting_steps", "meeting_answers", "memories",
-        "trajectory_items", "trajectory_versions", "drafts", "question_draws", "meeting_skips",
+        "trajectory_items", "trajectory_versions", "drafts", "question_draws", "meeting_skips", "memory_spots",
       ]),
     );
   });
@@ -267,9 +267,9 @@ describe("onboarding and the dashboard (migration 2)", () => {
   it("let answers and memories change while the meeting is open, and fix them once it ends", () => {
     db.exec(`INSERT INTO meeting_answers (meeting_id, bucket, prompt, answer, created_at, updated_at, device_id)
              VALUES ('y1', 'year', 'What surprised you?', 'The garden', '${T}', '${T}', 'laptop')`);
-    db.exec(`INSERT INTO memories (id, meeting_id, text, created_at, updated_at, device_id)
-             VALUES ('m1', 'y1', 'Swimming in the lake', '${T}', '${T}', 'laptop'),
-                    ('m2', 'y1', 'A typo', '${T}', '${T}', 'laptop')`);
+    db.exec(`INSERT INTO memories (id, meeting_id, text, year, created_at, updated_at, device_id)
+             VALUES ('m1', 'y1', 'Swimming in the lake', 2026, '${T}', '${T}', 'laptop'),
+                    ('m2', 'y1', 'A typo', 2026, '${T}', '${T}', 'laptop')`);
     db.exec("UPDATE meeting_answers SET answer = 'The garden, mostly'");
     db.exec("DELETE FROM memories WHERE id = 'm2'");
     expect(() => db.exec("DELETE FROM meeting_answers")).toThrow(/never deleted/);
@@ -278,8 +278,8 @@ describe("onboarding and the dashboard (migration 2)", () => {
                VALUES ('y1', 'year', 'What surprised you?', 'Again', '${T}', '${T}', 'laptop')`),
     ).toThrow(/UNIQUE/);
     expect(() =>
-      db.exec(`INSERT INTO memories (meeting_id, text, created_at, updated_at, device_id)
-               VALUES ('y1', 'Two' || char(10) || 'lines', '${T}', '${T}', 'laptop')`),
+      db.exec(`INSERT INTO memories (meeting_id, text, year, created_at, updated_at, device_id)
+               VALUES ('y1', 'Two' || char(10) || 'lines', 2026, '${T}', '${T}', 'laptop')`),
     ).toThrow(/CHECK/);
 
     db.exec(`UPDATE meetings SET finished_at = '${T}'`);
@@ -297,7 +297,9 @@ describe("onboarding and the dashboard (migration 2)", () => {
 
   it("keep one vision, any number of stepping stones, and every dated change", () => {
     const item = (id: string, kind: string) =>
-      db.prepare("INSERT INTO trajectory_items (id, kind, created_at, device_id) VALUES (?, ?, ?, 'laptop')").run(id, kind, T);
+      db
+        .prepare("INSERT INTO trajectory_items (id, kind, stage, created_at, device_id) VALUES (?, ?, ?, ?, 'laptop')")
+        .run(id, kind, kind === "stepping-stone" ? "near" : null, T);
     item("v", "vision");
     item("s1", "stepping-stone");
     item("s2", "stepping-stone");
@@ -373,5 +375,108 @@ describe("the faith preference (migration 5, ADR-0021)", () => {
     expect(() => entry("tradition", "faith:christian")).toThrow(/tradition/);
     expect(() => entry("tradition", "other-way")).not.toThrow();
     expect(() => entry("name", "Sam")).not.toThrow();
+  });
+});
+
+describe("memories and the trajectory by area (migrations 6 and 7, ADR-0024, ADR-0025)", () => {
+  const meeting = (target: DatabaseSync, finished: string | null = null) =>
+    target.exec(`INSERT INTO meetings (id, kind, period_start, period_end, started_at, finished_at, device_id)
+                 VALUES ('y1', 'yearly', '2026-01-01', '2026-12-31', '${T}', ${finished ? `'${finished}'` : "NULL"}, 'laptop')`);
+
+  it("keep every memory through the rebuild, with its meeting's year, and the old stones as near ones", () => {
+    const old = new DatabaseSync(":memory:");
+    old.exec("PRAGMA foreign_keys = ON");
+    migrate(old, 5);
+    meeting(old);
+    old.exec(`INSERT INTO memories (id, meeting_id, text, created_at, updated_at, device_id)
+              VALUES ('m1', 'y1', 'Rain on the tent', '${T}', '${T}', 'laptop'),
+                     ('m2', 'y1', '${"long ".repeat(60).trim()}', '${T}', '${T}', 'laptop')`);
+    old.exec(`INSERT INTO trajectory_items (id, kind, created_at, device_id)
+              VALUES ('v', 'vision', '${T}', 'laptop'), ${[1, 2, 3, 4].map((i) => `('s${i}', 'stepping-stone', '${T}', 'laptop')`).join(", ")}`);
+    old.exec(`INSERT INTO trajectory_versions (item_id, effective_on, text, recorded_at, device_id)
+              VALUES ${[1, 2, 3, 4].map((i) => `('s${i}', '2026-12-31', 'Stone ${i}', '${T}', 'laptop')`).join(", ")}`);
+    migrate(old);
+    expect(old.prepare("SELECT id, meeting_id, year, on_dashboard, spot_id FROM memories ORDER BY id").all()).toEqual([
+      { id: "m1", meeting_id: "y1", year: 2026, on_dashboard: 1, spot_id: null },
+      { id: "m2", meeting_id: "y1", year: 2026, on_dashboard: 1, spot_id: null },
+    ]);
+    // A memory longer than 240 characters, from before the rule, stays as it was.
+    expect((old.prepare("SELECT length(text) AS n FROM memories WHERE id = 'm2'").get() as { n: number }).n).toBeGreaterThan(240);
+    expect(old.prepare("SELECT id, stage FROM trajectory_items ORDER BY id").all()).toEqual([
+      { id: "s1", stage: "near" },
+      { id: "s2", stage: "near" },
+      { id: "s3", stage: "near" },
+      { id: "s4", stage: "near" },
+      { id: "v", stage: null },
+    ]);
+    // Four live near stones from before the rule: each can still be edited.
+    old.exec(`INSERT INTO trajectory_versions (item_id, effective_on, text, recorded_at, device_id)
+              VALUES ('s4', '2026-12-31', 'Stone four', '2026-12-31T10:00:00.000Z', 'laptop')`);
+    expect(() => old.exec("UPDATE trajectory_items SET stage = 'far'")).toThrow(/never edited/);
+  });
+
+  it("let a memory come from the dashboard, one sentence long, and fix a meeting's once it ends", () => {
+    meeting(db);
+    const add = (id: string, meetingId: string | null, text: string, spot: string | null = null) =>
+      db
+        .prepare("INSERT INTO memories (id, meeting_id, spot_id, text, year, created_at, updated_at, device_id) VALUES (?, ?, ?, ?, 2026, ?, ?, 'laptop')")
+        .run(id, meetingId, spot, text, T, T);
+    db.exec(`INSERT INTO memory_spots (id, meeting_id, position, nudge, drawn_at, device_id) VALUES ('p1', 'y1', 2, 'a small one', '${T}', 'laptop')`);
+    expect(() => db.exec("DELETE FROM memory_spots")).toThrow(/as it was drawn/);
+    expect(() =>
+      db.exec(`INSERT INTO memory_spots (meeting_id, position, nudge, drawn_at, device_id) VALUES ('y1', 2, 'again', '${T}', 'laptop')`),
+    ).toThrow(/UNIQUE/);
+    add("d1", null, "A long lunch with Ada");
+    add("m1", "y1", "Rain on the tent", "p1");
+    expect(() => add("m2", "y1", "Rain again", "p1")).toThrow(/UNIQUE/);
+    expect(() => add("x", null, "No meeting, but a prompt", "p1")).toThrow(/CHECK|UNIQUE/);
+    expect(() => add("x", null, "a".repeat(241))).toThrow(/240 characters/);
+    expect(() => db.exec("UPDATE memories SET text = '" + "a".repeat(241) + "' WHERE id = 'd1'")).toThrow(/240 characters/);
+    expect(() => db.exec("UPDATE memories SET year = 1850 WHERE id = 'd1'")).toThrow(/CHECK/);
+    expect(() => db.exec("UPDATE memories SET meeting_id = 'y1' WHERE id = 'd1'")).toThrow(/came from/);
+
+    db.exec(`UPDATE meetings SET finished_at = '${T}'`);
+    expect(() => db.exec("UPDATE memories SET text = 'later' WHERE id = 'm1'")).toThrow(/over/);
+    expect(() => db.exec("UPDATE memories SET year = 2025 WHERE id = 'm1'")).toThrow(/over/);
+    expect(() => db.exec("DELETE FROM memories WHERE id = 'm1'")).toThrow(/over/);
+    db.exec("UPDATE memories SET on_dashboard = 0 WHERE id = 'm1'");
+    db.exec("UPDATE memories SET text = 'A long lunch with Ada and Lin', year = 2025 WHERE id = 'd1'");
+    db.exec("DELETE FROM memories WHERE id = 'd1'");
+    expect(db.prepare("SELECT id, on_dashboard FROM memories").all()).toEqual([{ id: "m1", on_dashboard: 0 }]);
+  });
+
+  it("keep one whole-life line and one line per area for each mark, and three live stones a stage", () => {
+    seedGoal();
+    const item = (id: string, kind: string, category: string | null, stage: string | null) =>
+      db
+        .prepare("INSERT INTO trajectory_items (id, kind, category_id, stage, created_at, device_id) VALUES (?, ?, ?, ?, ?, 'laptop')")
+        .run(id, kind, category, stage, T);
+    item("f", "five-year", null, null);
+    item("f-fit", "five-year", "fitness", null);
+    expect(() => item("f2", "five-year", null, null)).toThrow(/UNIQUE/);
+    expect(() => item("f-fit2", "five-year", "fitness", null)).toThrow(/UNIQUE/);
+    expect(() => item("f-x", "five-year", "nowhere", null)).toThrow(/FOREIGN KEY/);
+    expect(() => item("s0", "stepping-stone", null, null)).toThrow(/needs one/);
+    expect(() => item("v0", "vision", null, "near")).toThrow(/needs one/);
+    expect(() => item("s0", "stepping-stone", null, "middle")).toThrow(/CHECK/);
+
+    let at = 0;
+    const version = (itemId: string, retired = 0) =>
+      db
+        .prepare(
+          `INSERT INTO trajectory_versions (item_id, effective_on, text, retired, reason, recorded_at, device_id)
+           VALUES (?, '2026-12-31', 'A stone', ?, ?, ?, 'laptop')`,
+        )
+        .run(itemId, retired, retired ? "Changed plans" : null, `2026-12-31T10:00:0${at++}.000Z`);
+    for (const id of ["n1", "n2", "n3", "n4", "far1"]) item(id, "stepping-stone", null, id.startsWith("far") ? "far" : "near");
+    version("n1");
+    version("n2");
+    version("n3");
+    expect(() => version("n4")).toThrow(/three stepping stones at most/);
+    version("far1");
+    version("n1"); // an edit to a live stone
+    version("n2", 1); // retired: its place is free
+    version("n4");
+    expect(() => version("n2")).toThrow(/three stepping stones at most/);
   });
 });

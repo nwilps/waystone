@@ -1,23 +1,24 @@
 /**
- * Category suggestions for day two (ADR-0012, ADR-0018). Day one's writing is
- * scanned for a few plain keywords per area: the areas it mentions most are
- * offered "from what you wrote". Apart from those, a short list of common
- * areas is offered as optional ideas. Nothing is chosen for the user. Simple
- * on purpose; the keywords are a starting list to tune.
+ * Area suggestions for the second half (ADR-0012, ADR-0018, ADR-0026). The
+ * reflections are scanned for a few plain keywords per area: the areas they
+ * mention most are offered "from what you wrote". Apart from those, every
+ * other suggested area is offered too, all up front. Nothing is chosen for
+ * the user. Simple on purpose; the keywords are a starting list to tune.
  */
+import type { Faith } from "../data/types.ts";
 
-export const AREAS: readonly { readonly name: string; readonly words: readonly string[] }[] = [
-  { name: "Health", words: ["health", "sleep", "gym", "running", "run", "workout", "exercise", "doctor", "diet", "walk", "sick", "body", "fit"] },
-  { name: "Work", words: ["work", "job", "career", "boss", "office", "project", "promotion", "colleague", "client", "business"] },
-  { name: "Family", words: ["family", "mum", "mom", "dad", "parent", "brother", "sister", "kid", "child", "son", "daughter"] },
-  { name: "Relationships", words: ["partner", "wife", "husband", "girlfriend", "boyfriend", "marriage", "dating", "love"] },
-  { name: "Friends", words: ["friend", "social", "party"] },
-  { name: "Money", words: ["money", "saving", "savings", "debt", "budget", "rent", "salary", "invest*", "spend", "bills"] },
-  { name: "Learning", words: ["learn", "study", "course", "book", "read", "school", "class", "skill"] },
-  { name: "Creativity", words: ["writ*", "music", "guitar", "piano", "paint", "draw", "art", "photo", "craft", "play", "game", "hobby", "fun"] },
-  { name: "Home", words: ["home", "house", "flat", "apartment", "garden", "move", "moving", "kitchen"] },
-  { name: "Inner life", words: ["faith", "pray", "church", "god", "spirit*", "meditat*", "worship", "journal*", "therapy", "anxious", "anxiety", "calm", "peace", "worry", "worried", "mood", "grateful"] },
-  { name: "Adventure", words: ["travel", "trip", "holiday", "vacation", "adventure", "hike", "abroad"] },
+export const AREAS: readonly { readonly name: string; readonly words: readonly string[]; readonly faith?: boolean }[] = [
+  { name: "Health", words: ["health", "healthy", "sleep", "gym", "run*", "workout", "exercise", "doctor", "diet", "walk", "sick", "body", "fit*", "active", "energy", "eat*", "swim*", "cycl*", "strong"] },
+  { name: "Career", words: ["work", "job", "career", "boss", "office", "colleague", "client", "promotion", "business", "manager", "team", "interview", "salary", "shift"] },
+  { name: "Finances", words: ["money", "saving*", "save", "debt", "budget", "rent", "invest*", "spend*", "bills", "financ*", "pay", "paid", "afford", "mortgage", "loan", "income"] },
+  { name: "Relationships", words: ["partner", "wife", "husband", "girlfriend", "boyfriend", "marriage", "married", "dating", "love", "friend*", "family", "mum", "mom", "dad", "parent*", "brother", "sister", "kid*", "child*", "son", "daughter", "grandm*", "grandp*", "people", "miss*", "together"] },
+  { name: "Housekeeping", words: ["home", "house", "flat", "apartment", "garden*", "clean*", "tidy", "kitchen", "chore*", "laundry", "repair*", "cook*", "decorat*", "room"] },
+  { name: "Hobbies", words: ["play*", "game*", "hobby", "hobbies", "fun", "sport*", "guitar", "piano", "football", "climb*", "fish*", "hik*", "laugh*", "travel*", "trip"] },
+  { name: "Creativity", words: ["writ*", "wrote", "music", "paint*", "draw*", "art", "photo*", "craft*", "making", "build*", "built", "design*", "creat*", "sing*", "song*"] },
+  { name: "Learning", words: ["learn*", "study", "studied", "course", "book*", "read", "school", "class*", "skill*", "language", "teach*", "lesson*", "university", "degree"] },
+  { name: "Faith", faith: true, words: ["faith", "pray*", "church", "god", "scripture", "bible", "worship", "psalm*", "mass", "jesus", "lord", "sermon"] },
+  { name: "Spirituality", faith: true, words: ["spirit*", "meditat*", "stillness", "peace*", "calm", "mindful*", "soul", "journal*", "gratitude", "grateful", "presence", "breath*"] },
+  { name: "Side Projects", words: ["project*", "startup", "venture", "launch*", "idea*", "app", "shop", "freelanc*", "podcast", "blog*"] },
 ];
 
 /**
@@ -40,36 +41,48 @@ export function themeCounts(text: string): Map<string, number> {
   return counts;
 }
 
-/** The areas most lives touch, offered as optional ideas beside the writing's own. */
-export const COMMON_AREAS: readonly string[] = ["Health", "Work", "Money", "Relationships", "Creativity", "Home", "Learning", "Inner life"];
+/**
+ * Every suggestion, shown up front (ADR-0026): the areas most lives touch.
+ * Faith and Spirituality only when the faith preference includes them
+ * (ADR-0021): never for "Leave it out".
+ */
+export function commonAreas(faith: Faith = "none"): string[] {
+  return AREAS.filter((a) => !a.faith || faith !== "none").map((a) => a.name);
+}
 
 /**
- * Suggested category names: the writing's themes, most mentioned first, and
+ * Suggested area names: the writing's themes, most mentioned first, and
  * apart from them the common areas the writing didn't bring up. Names
- * already chosen are left out (any letter case).
+ * already chosen are left out (any letter case), and so are Faith and
+ * Spirituality for "Leave it out".
  */
-export function suggestCategories(writing: readonly string[], chosen: readonly string[]): { fromWriting: string[]; common: string[] } {
+export function suggestCategories(writing: readonly string[], chosen: readonly string[], faith: Faith = "none"): { fromWriting: string[]; common: string[] } {
   const taken = new Set(chosen.map((c) => c.trim().toLowerCase()));
+  const offered = commonAreas(faith);
   const counts = themeCounts(writing.join("\n"));
   const fromWriting = [...counts.entries()]
+    .filter(([name]) => offered.includes(name))
     .sort((a, b) => b[1] - a[1] || AREAS.findIndex((x) => x.name === a[0]) - AREAS.findIndex((x) => x.name === b[0]))
     .map(([name]) => name)
     .filter((name) => !taken.has(name.toLowerCase()));
-  const common = COMMON_AREAS.filter((name) => !taken.has(name.toLowerCase()) && !counts.has(name));
+  const common = offered.filter((name) => !taken.has(name.toLowerCase()) && !fromWriting.includes(name));
   return { fromWriting, common };
 }
 
 /** How many areas most people end up with. Guidance only: never a rule. */
-export const AREA_RANGE = { fewest: 4, most: 7 } as const;
+export const AREA_RANGE = { fewest: 4, most: 6 } as const;
 
-/** "Most people land on four to seven.", with the count so far once there is one. */
+/** "Four to six is a good place to start.", with the count so far once there is one. */
 export function areaCountWords(count: number): string {
   const words = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-  const range = `Most people land on ${words[AREA_RANGE.fewest]} to ${words[AREA_RANGE.most]}.`;
+  const range = `${capital(words[AREA_RANGE.fewest]!)} to ${words[AREA_RANGE.most]} is a good place to start.`;
   if (count === 0) return range;
   const so = `${count === 1 ? "One area" : `${count < words.length ? capital(words[count]!) : count} areas`} so far.`;
-  if (count > AREA_RANGE.most) return `${so} ${range} Merging two that overlap can help.`;
+  if (count > AREA_RANGE.most) return `${so} ${range} Combining two that overlap can help.`;
   return `${so} ${range}`;
 }
+
+/** The gentle note beside the areas (ADR-0026). */
+export const SPLIT_OR_COMBINE = "Areas can be split or combined, to fit the way you organise your life.";
 
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);

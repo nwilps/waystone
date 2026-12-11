@@ -89,3 +89,13 @@ export function drawQuestions<P extends Drawable>(
   }
   return picked;
 }
+
+/**
+ * The fields a drawn screen shows (ADR-0026): `count` of its candidates,
+ * chosen at random and kept in the content's own order. Drawn once, when the
+ * screen is first needed, and saved like the question draw.
+ */
+export function drawFields(candidates: readonly string[], count: number, random: () => number = Math.random): string[] {
+  const picked = new Set(shuffle([...new Set(candidates)], random).slice(0, count));
+  return candidates.filter((c, i) => picked.has(c) && candidates.indexOf(c) === i);
+}

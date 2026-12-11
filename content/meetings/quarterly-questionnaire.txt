@@ -3,7 +3,14 @@
 # The quarterly questionnaire (ADR-0016): asked at every quarterly meeting,
 # before the random questions drawn from the pool. One question per line,
 # grouped under a [bucket] line; bucket names are never shown.
+#
+# Follow-ups (ADR-0026): a line starting with "+ " directly under a question
+# is a follow-up, shown on the same screen as its own field and saved as its
+# own answer under the same bucket. A question drawn from the pool brings its
+# follow-ups with it. A hard question is used sparingly: as a gentle
+# follow-up, and never as the first question of a meeting.
 
 [looking-back]
 What went well this quarter?
++ What helped it go well?
 What got in the way?

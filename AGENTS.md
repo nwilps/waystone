@@ -8,10 +8,13 @@ SQLite database with its migrations, typed data commands, automatic backups and 
 (`src-tauri/`), the scoring engine (`src/scoring/`), the two-day onboarding (ADR-0012, with the
 guided goals, load check and review of ADR-0018), missed meetings waiting until held or skipped
 (ADR-0019), the
-dashboard (ADR-0015), the quarterly and two-day yearly meetings with the felt-vs-tracked reveal
-(ADR-0010), the Markdown reports (ADR-0002, ADR-0013), the onboarding's start-small tone (ADR-0020)
-and the faith and spirituality preference (ADR-0021). The Past view lists the stones and can
-write a report again; charts, the cairn history, Signals notes and time capsules are not started.
+dashboard (ADR-0015), the quarterly and yearly meetings with the felt-vs-tracked reveal
+(ADR-0010), the Markdown reports (ADR-0002, ADR-0013), the onboarding's start-small tone (ADR-0020),
+the faith and spirituality preference (ADR-0021), and the onboarding redesigned after its dry run
+(ADR-0026): felt scores set at one calm moment on a slider (ADR-0023), memory prompts, the memory of
+the day and the memories pool (ADR-0024), and the trajectory by area with stepping stones in two
+stages (ADR-0025). The Past view lists the stones and the memories and can write a report again;
+charts, the cairn history, Signals notes and time capsules are not started.
 Don't build ahead of the design.
 
 ## The decisions
@@ -20,12 +23,14 @@ Don't build ahead of the design.
 2026-12-08; later ones are dated in their own text. Read the ADRs your work touches, not all of them:
 
 - Data and storage: 0001 (where data lives), 0002 (reports), 0003 (SQLite, check-ins as entries),
-  0005 (dated history), 0014 (saving, crashes and backups).
+  0005 (dated history), 0014 (saving, crashes and backups), 0024 (memories, with or without a
+  meeting), 0025 (the trajectory by area, stones by stage).
 - Content: 0004 (meeting scripts and the question pool), 0021 (the faith preference and the
-  content files' quiet tags).
+  content files' quiet tags), 0026 (follow-up lines and drawn screens, the glossary).
 - Scoring: 0005, 0006 (the rollup tree), 0007 (frequency, negative frequency, calendar weeks,
   missing days), 0008 (qualitative), 0009 (1–10 goals and Signals), 0011 (tasks).
-- What the user sees, and when: 0010 (the blind felt score), 0012 (onboarding), 0013 (what a
+- What the user sees, and when: 0010 (the blind felt score), 0023 (felt scores set at one calm
+  moment, on a slider), 0012 (onboarding), 0026 (the onboarding redesigned), 0013 (what a
   report contains), 0015 (app layout), 0016 (smaller decisions: backfill, trajectory, day end,
   name and birthday, and more), 0017 (a fresh install opens on the dashboard), 0018 (the
   onboarding's guided goals, load check and review), 0019 (a missed meeting waits), 0020 (the
@@ -61,20 +66,28 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   - `src/data/` — the typed client for the Tauri commands. The only way to the data.
   - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
     states, countdown, ages, suggestions; for the onboarding: guided goals and what 100 means,
-    the load check with its tunable thresholds in `load.ts`, merging areas; who is asked which
-    tagged question, in `faith.ts`; for meetings:
+    the load check with its tunable thresholds in `load.ts`, merging areas, the typed birth date,
+    which Waystone words are taught where (`glossary.ts`); who is asked which tagged question, in
+    `faith.ts`; felt drafts and the slider's words (`felt.ts`), memory prompts and the memory of
+    the day (`memories.ts`), active time (`time.ts`), the trajectory by area (`trajectory.ts`); for
+    meetings:
     availability windows and missed meetings, the question draw, the reveal's staging in
     `reveal.ts`, task review, period scores and the report's Markdown in `report.ts`). No DOM;
     unit-tested in `test/app/logic/`.
   - `src/screens/` and `src/ui/` — the screens, and the small pieces they share. Every meeting,
     the onboarding included, runs in `stepper.ts`; steps both use are in `shared-steps.ts`. A step
-    can page within itself (`advance`/`retreat`, the guided goals) and jump to another (`goTo`,
-    the review's Edit links). `questions.ts` holds every shipped question, filtered by the faith
+    can page within itself (`advance`/`retreat`, one area a page, in `paged.ts`) and jump to another
+    (`goTo`, the review's Edit buttons). The felt-score slider is `ui/felt-slider.ts`, used
+    everywhere a felt score is set; an underlined Waystone word is `ui/term.ts`. `questions.ts` holds every shipped question, filtered by the faith
     preference; `faith-picker.ts` asks it, on the first screen and in Settings.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
     enforced by `test/app/no-styling-literals.test.ts`.
 - `content/` — text that ships with the app (ADR-0004): prompts and meeting scripts, one entry per
-  line under `[section]` lines, a question optionally ending in quiet `@tags` (ADR-0021).
+  line under `[section]` lines, a question optionally ending in quiet `@tags` (ADR-0021), a `+ `
+  line under a question being a follow-up field on its screen, and a `[bucket] draw N` drawing N
+  fields from its follow-ups (ADR-0026). A script's first line starting `= ` is the screen's
+  heading. `glossary.txt` holds each Waystone word's reminder, `memory-nudges.txt` the memory
+  prompts' nudges.
   `meetings/` holds, per meeting type, its script, its questionnaire
   (always asked) and its pool (drawn at random). All of it is drafts, marked `# DRAFT`, for Noah to
   replace. `brand/` holds Noah's ASCII title, kept byte for byte (not a draft).

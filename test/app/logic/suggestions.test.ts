@@ -1,42 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { AREAS, COMMON_AREAS, areaCountWords, suggestCategories, themeCounts } from "../../../app/src/logic/suggestions.ts";
+import { AREAS, AREA_RANGE, SPLIT_OR_COMBINE, areaCountWords, commonAreas, suggestCategories, themeCounts } from "../../../app/src/logic/suggestions.ts";
 
-describe("category suggestions from day one's writing (ADR-0012)", () => {
+describe("area suggestions from the reflections (ADR-0012, ADR-0026)", () => {
   const writing = [
-    "Work was busy: a new project and a new boss. I barely slept, and the gym fell away.",
+    "Work was busy: a new job and a new boss. I barely slept, and the gym fell away.",
     "Writing in the mornings kept me sane. More work stuff in autumn.",
   ];
 
   it("count the themes the writing mentions, by keyword", () => {
     const counts = themeCounts(writing.join(" "));
-    expect(counts.get("Work")).toBe(4);
+    expect(counts.get("Career")).toBe(4);
     expect(counts.get("Health")).toBe(1);
     expect(counts.get("Creativity")).toBe(1);
-    expect(counts.has("Money")).toBe(false);
+    expect(counts.has("Finances")).toBe(false);
   });
 
   it("don't match words that only start like a keyword", () => {
     expect(themeCounts("I was ready and really wanted to start").size).toBe(0);
   });
 
-  it("offer the writing's themes, and apart from them the common areas, leaving out names already chosen", () => {
+  it("offer the writing's themes, and apart from them every other suggested area, leaving out names already chosen", () => {
     const { fromWriting, common } = suggestCategories(writing, ["health"]);
-    expect(fromWriting).toEqual(["Work", "Creativity"]);
-    expect(common).toEqual(["Money", "Relationships", "Home", "Learning", "Inner life"]);
-    // A theme found in the writing that isn't common is still offered.
-    expect(suggestCategories(["My sister and my dad visited"], []).fromWriting).toEqual(["Family"]);
+    expect(fromWriting).toEqual(["Career", "Creativity"]);
+    expect(common).toEqual(["Finances", "Relationships", "Housekeeping", "Hobbies", "Learning", "Side Projects"]);
   });
 
-  it("offer every common area when the writing gives nothing", () => {
-    expect(suggestCategories([""], []).common).toEqual([...COMMON_AREAS]);
-    // Every common area can also be found in the writing.
-    for (const name of COMMON_AREAS) expect(AREAS.some((a) => a.name === name)).toBe(true);
+  it("show every suggested area up front, Faith and Spirituality only when the preference allows (ADR-0021)", () => {
+    const all = ["Health", "Career", "Finances", "Relationships", "Housekeeping", "Hobbies", "Creativity", "Learning", "Faith", "Spirituality", "Side Projects"];
+    expect(commonAreas("faith")).toEqual(all);
+    expect(commonAreas("spiritual")).toEqual(all);
+    expect(commonAreas("none")).toEqual(all.filter((a) => a !== "Faith" && a !== "Spirituality"));
+    expect(suggestCategories([""], []).common).toEqual(commonAreas("none"));
+    // Writing about prayer suggests Faith only to someone who asked for it.
+    expect(suggestCategories(["I prayed at church most Sundays"], [], "faith").fromWriting).toEqual(["Faith"]);
+    expect(suggestCategories(["I prayed at church most Sundays"], [], "none").fromWriting).toEqual([]);
+    for (const name of commonAreas("faith")) expect(AREAS.some((a) => a.name === name)).toBe(true);
   });
 
-  it("say how many areas most people land on", () => {
-    expect(areaCountWords(0)).toBe("Most people land on four to seven.");
-    expect(areaCountWords(1)).toBe("One area so far. Most people land on four to seven.");
-    expect(areaCountWords(5)).toBe("Five areas so far. Most people land on four to seven.");
-    expect(areaCountWords(9)).toBe("Nine areas so far. Most people land on four to seven. Merging two that overlap can help.");
+  it("say four to six is a good start, and that areas can be split or combined", () => {
+    expect(AREA_RANGE).toEqual({ fewest: 4, most: 6 });
+    expect(areaCountWords(0)).toBe("Four to six is a good place to start.");
+    expect(areaCountWords(1)).toBe("One area so far. Four to six is a good place to start.");
+    expect(areaCountWords(5)).toBe("Five areas so far. Four to six is a good place to start.");
+    expect(areaCountWords(8)).toBe("Eight areas so far. Four to six is a good place to start. Combining two that overlap can help.");
+    expect(SPLIT_OR_COMBINE).toMatch(/split or combined/);
   });
 });

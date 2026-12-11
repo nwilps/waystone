@@ -18,6 +18,8 @@ function reset(enabled: boolean) {
     profile: { name: null, birthday: null, faith: null, tradition: null },
     onboarding: { meeting: null, steps: [] },
     meetings: [],
+    spots: undefined,
+    draws: undefined,
   });
 }
 const handlers: Record<string, (a: any) => any> = {
@@ -53,6 +55,12 @@ const handlers: Record<string, (a: any) => any> = {
   list_tasks: () => [],
   list_check_ins: () => [],
   list_signal_ratings: () => [],
+  list_memory_spots: () => state.spots ?? [],
+  save_memory_spots: (a) => (state.spots ??= a.spots.map((x: any, i: number) => ({ ...x, id: `s${i}`, meetingId: a.meetingId, drawnAt: "t" }))),
+  list_question_draws: () => state.draws ?? [],
+  save_question_draw: (a) => (state.draws ??= a.questions.map((q: any, position: number) => ({ ...q, meetingId: a.meetingId, position, drawnAt: "t" }))),
+  list_drafts: () => [],
+  list_all_memories: () => [],
 };
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (cmd: string, args: any) => {
@@ -135,27 +143,28 @@ describe("the dev tools", () => {
     await clickText("Dev", $(".dashboard"));
     await clickText("Open", $("dialog[open]"));
     expect($(".dev-flow")).not.toBeNull();
-    expect($$(".dev-flow-section h2").map((e) => e.textContent)).toEqual(["The onboarding", "The quarterly meeting", "The yearly meeting"]);
+    expect($$(".dev-flow-section h2").map((e) => e.firstChild!.textContent)).toEqual(["The onboarding", "The quarterly meeting", "The yearly meeting"]);
+    // Nobody has answered the faith question yet: every question, and the count says whose it is.
+    expect($$(".dev-flow-section h2")[0]!.textContent).toMatch(/\d+ steps, for: Every question, with its tags$/);
     await clickText("Copy as Markdown");
     expect(copied).toContain("## The onboarding");
     await clickText("Save as Markdown");
     expect(called("dev_save_flow_map")).toHaveLength(1);
     // The preview changes the questions shown.
     const select = $("select[aria-label='Questions for']") as HTMLSelectElement;
-    const before = $$(".dev-flow-step").length;
-    select.value = String(select.options.length - 1);
-    select.dispatchEvent(new Event("change"));
-    expect($$(".dev-flow-step").length).toBeGreaterThan(before);
+    expect(select.value).toBe(String(select.options.length - 1));
     expect($(".dev-flow").textContent).toContain("@faith:christian");
+    const before = $$(".dev-flow-step").length;
     // A meeting before the first one is refused, plainly, with nothing started.
     select.value = "0";
     select.dispatchEvent(new Event("change"));
+    expect($$(".dev-flow-step").length).toBeLessThan(before);
     const quarterly = $$(".dev-flow-section")[1]!.querySelector(".dev-flow-step")!;
     await clickText("Jump here", quarterly);
     expect(quarterly.textContent).toContain("there isn't a finished one yet");
     expect(called("dev_begin_scratch")).toHaveLength(0);
     // The onboarding's Levels step opens for real, in a scratch copy.
-    const levels = $$(".dev-flow-step").find((s) => s.textContent?.includes("Levels"))!;
+    const levels = $$(".dev-flow-step").find((s) => /^\d+\. Levels /.test(s.querySelector("h3")!.textContent!))!;
     await clickText("Jump here", levels);
     expect(called("dev_begin_scratch")[0]![1]).toEqual({ copy: true });
     expect(called("reach_step").at(-1)![1]).toMatchObject({ meetingId: "m", step: "levels" });
@@ -167,5 +176,11 @@ describe("the dev tools", () => {
     expect($(".dev-scratch")).toBeNull();
     await tick();
     expect($(".dashboard")).not.toBeNull();
+    // With the faith question answered, the map opens on that person's questions.
+    state.profile = { ...state.profile, faith: "faith", tradition: "christian" };
+    await clickText("Dev", $(".dashboard"));
+    await clickText("Open", $("dialog[open]"));
+    const chosen = $("select[aria-label='Questions for']") as HTMLSelectElement;
+    expect(chosen.options[chosen.selectedIndex]!.textContent).toBe("Include faith and God, Christian");
   });
 });

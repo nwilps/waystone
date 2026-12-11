@@ -5,7 +5,7 @@
  */
 import type { StyleConfig } from "../../../src/scoring/types.ts";
 import type { Category, GoalVersion, Priority } from "../data/types.ts";
-import { whatHundredMeans } from "../logic/guided-goals.ts";
+import { PRIORITY_WORDS, whatHundredMeans } from "../logic/guided-goals.ts";
 import { latest } from "../logic/versions.ts";
 import { choiceOf, defaultConfig, STYLE_CHOICES, type StyleChoice } from "../logic/styles.ts";
 import { button, h, note } from "../ui/dom.ts";
@@ -145,6 +145,10 @@ export function goalForm(options: {
   showMeaning?: boolean;
   /** Hides the area: the guided goals add to one area at a time. */
   fixedCategory?: boolean;
+  /** Asks priority as a plain question ("how much does this one count?") instead of by name (ADR-0026). */
+  plainPriority?: string;
+  /** Leaves Elevated out: the onboarding doesn't ask it; it is there at meetings and in Settings. */
+  noElevated?: boolean;
   submitText: string;
   onSubmit: (result: GoalFormResult) => Promise<void>;
   onCancel?: () => void;
@@ -181,7 +185,7 @@ export function goalForm(options: {
     }
     categoryRow.hidden = choice === "signal" || !!options.fixedCategory;
     priorityRow.hidden = choice === "signal";
-    elevatedRow.hidden = choice === "signal" || choice === "task";
+    elevatedRow.hidden = choice === "signal" || choice === "task" || !!options.noElevated;
     drawMeaning();
   };
   const meaning = h("p", { class: "meaning", "aria-live": "polite" });
@@ -203,7 +207,9 @@ export function goalForm(options: {
   });
 
   const categoryRow = h("label", { class: "field" }, "Area ", category);
-  const priorityRow = h("div", { class: "field" }, "Priority ", segmented("Priority", PRIORITIES, priority, (p) => (priority = p)));
+  const priorityRow = options.plainPriority
+    ? h("div", { class: "field stacked" }, h("span", {}, options.plainPriority), segmented(options.plainPriority, PRIORITY_WORDS, priority, (p) => (priority = p)))
+    : h("div", { class: "field" }, "Priority ", segmented("Priority", PRIORITIES, priority, (p) => (priority = p)));
   const elevated = h("input", { type: "checkbox", "aria-label": "Elevated", checked: editing?.elevated ?? false });
   const elevatedRow = h("label", { class: "field check" }, elevated, " Elevated: also counts on its own in the overall score");
   const effective = h("input", { type: "date", "aria-label": "From", value: options.dated?.today ?? "" });
@@ -243,7 +249,7 @@ export function goalForm(options: {
         categoryId: category.value,
         priority,
         config: fields?.current(),
-        elevated: choice === "task" || choice === "signal" ? undefined : elevated.checked,
+        elevated: choice === "task" || choice === "signal" || options.noElevated ? undefined : elevated.checked,
         dueOn: choice === "task" ? due.value || null : undefined,
         effectiveOn: options.dated ? effective.value : undefined,
         reason: reason.value.trim() || undefined,

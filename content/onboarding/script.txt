@@ -1,66 +1,153 @@
 # DRAFT: placeholder wording for Noah to replace. Nothing here is final.
 #
-# What Waystone says at each scripted moment of the onboarding (ADR-0012).
-# Each [section] is one moment; each line under it is one paragraph. Lines
+# What Waystone says at each scripted moment of the onboarding (ADR-0012,
+# ADR-0026). Each [section] is one moment; each line under it is one
+# paragraph. A first line starting with "= " is the screen's heading. Lines
 # starting with # are comments. {name}, {year} and {next-year} are filled in.
+#
+# The tone is calm and unhurried: an invitation, never a demand. A Waystone
+# word is explained on its own screen before it is used anywhere else.
+
+[profile]
+= Before we begin: who are you?
+
+[faith]
+= Questions of faith
+
+[cairn]
+= The cairn
+On mountain paths, walkers pile small stones into a cairn, so that whoever comes after can find the way.
+Waystone keeps a cairn for you. Every meeting you finish, a time you set aside to look back and to look ahead, adds a stone to it.
+Over the years it becomes a record of where you have been, and a marker for where you are going.
 
 [opening]
-Welcome, {name}. This is your first meeting, and it takes two days.
-Today you look back at {year}, from memory: no numbers, just what you remember and how it felt.
-Tomorrow you look forward: what matters to you, where you are heading, and what you will do about it in {next-year}.
-Every meeting lays a stone on your cairn. This one lays the first.
+= Your first meeting
+Welcome, {name}. This first meeting asks for some unhurried time. A few hours is about right.
+It has two halves. First, you look back at {year}: a few small questions, answered from memory, about the moments that mattered. Looking back is how you find where you are starting from, and what you have been caring about already.
+Each of those questions is a reflection: something to answer slowly, in writing. There are no right answers, nothing is graded, and everything saves as you type.
+Then you look ahead: what matters to you, where you would like to be, and the first few steps toward it.
+Halfway there is a natural place to rest, if you would like to split it over two days. This meeting lays the first stone on your cairn.
 
 [reflect]
-Write freely. Nothing here is graded, and it saves as you type.
+Take your time. Write as much or as little as you like.
 
-[memories]
-Now the moments. One line each: the ones you would want to find again in ten years.
+[memory]
+= A memory
+Describe one memory from {year} in a single sentence.
 
 [felt]
-Last, one number: how did {year} feel, overall, from 0 to 100? Go with your gut. Once it's in, it stays.
+= How {year} felt
+One more thing before the halfway point: how did {year} feel, as a whole?
+This is a felt score. It comes from instinct, not from adding things up. Move the slider until it sits where the year felt, and let go.
+At later meetings, Waystone sets what you tracked beside how things felt. The gap between the two is often the most interesting part.
+You can change it until you lay your first stone.
 
-[send-off]
-That's day one. Rest on it.
-Tomorrow you'll turn what you wrote into a plan.
+[halfway]
+= Halfway
+That is the first half done: the looking back.
+The second half looks forward. This is a good place to pause. Come back tomorrow, after a coffee, or after a short walk, and you will pick up right here.
+Or, if you feel ready, carry on now.
 
-[day-two]
-Welcome back, {name}. Today is about {next-year} and beyond.
+[second-half]
+= The second half
+Welcome back, {name}. Now we turn and face forward.
+First, you will sort your life into a few areas and say how much each one matters right now. Then you will picture where you would like to be, far off and nearer, and work back from there to {next-year}.
+By the end you will have a small, clear plan for the months ahead, pointing at a future you chose.
+None of this has to be perfect. It is a place to start. Every meeting after this one is a chance to adjust it, and it will grow as you do.
+
+[areas-intro]
+= Areas
+An area is a part of your life you want to look after: your health, your work, the people close to you.
+Waystone gathers your goals by area. It can also simply watch an area that has no goals yet, and that is fine.
+Four to six is a good place to start. You can add more at any meeting.
 
 [categories]
-What are the areas of your life you want to look after? Pick from what you wrote yesterday, from the common ones, or name your own.
-Not every area needs a goal to start. An area can have none at all and simply be watched for a quarter.
-Two that overlap can be merged into one.
+= Your areas
+Let's find the natural areas to organise your life into. Think about where you have the most room to grow.
+Not every area needs a goal to start. You can watch an area for a season, and see how it goes.
 
 [category-felt]
-Before you plan anything: how did {year} feel in each of them? Once a score is in, it stays.
+Before you plan anything: how did {year} feel in this part of your life?
+
+[levels-intro]
+= Levels
+Not every part of life asks the same of you at the same time. Some areas are at the centre right now. Others matter, and still others you simply want to keep an eye on.
+Waystone lets you say so. Core areas count the most in your overall picture, Important ones count a fair amount, and Light ones count a little.
+You can change this at any meeting, as life changes.
 
 [levels]
-How much does each one matter right now? Core, Important or Light.
+= How much each area matters, right now
+
+[direction]
+= Direction
+Now that you have named the areas of your life, it is time to think about direction.
+Picture a long walk. Far off is the horizon: your vision, thirty years from now. Nearer are mountains you can already see: your mark at ten years. Just ahead is a ridge: your mark at five years. Between here and there lie stepping stones.
+Thinking this far ahead can feel strange. It isn't about predicting your life. It gives today's small steps something to point at, so the goals you set for {next-year} lead somewhere you chose.
+You will start at the far horizon and work back toward today.
 
 [vision]
-Picture yourself thirty years from now. What does a good life look like? Rough is fine; you'll sharpen it every December.
+= Your 30-year vision
+Picture yourself thirty years from now. What does a good life look like?
+It is fine to be vague. It is fine to get it wrong, and fine not to cover everything. Thinking this far ahead is a skill, and it gets easier every December.
+
+[toward-ten]
+= Toward ten years
+Ten years is far away, but you can see it, the way you can see mountains in the distance.
+Here you can dream big and aim high. Try to be as specific as you can.
 
 [ten-year]
-Ten years from now: where do you need to be for that vision to be on its way?
+= Your 10-year mark
+Ten years from now: where would you like to be, for that vision to be well on its way?
+
+[toward-five]
+= Toward five years
+Five years is close enough to plan for, and far enough to change a great deal.
+Picture something you could really reach, if you stretched. Be as precise as you can.
 
 [five-year]
-Five years from now: what has to be true by then?
+= Your 5-year mark
+Five years from now: what would you like to be true?
 
-[stepping-stones]
-The stepping stones: the big things to get done on the way to the five-year mark.
+[stones-intro]
+= Stepping stones
+A stepping stone is a large piece of work on the way to a mark. It isn't a habit or a daily task. It is a milestone you would be glad to reach, like finishing a qualification, moving house or paying off a debt.
+You will set up to three between five and ten years, then up to three between now and five years. Fewer is fine.
+Think first of your biggest areas: the ones that matter most right now.
+
+[stones-far]
+= Five to ten years
+The stepping stones that carry you from your 5-year mark to your 10-year mark.
+
+[stones-near]
+= Now to five years
+The stepping stones that carry you from today to your 5-year mark.
+
+[goals-intro]
+= Goals
+A goal is something you will do in {next-year} that Waystone keeps count of.
+Each quarter, at your meeting, it becomes a score: how you did against what you set out to do. 100 means you did all of it.
+Between meetings the scores stay hidden. You see only this week's plain counts, enough to keep going. At the meeting you say how things felt first, and only then does Waystone show what you tracked.
+One goal an area is plenty to start. An area can have none, and simply be watched.
 
 [goals]
-Now {next-year}'s goals, one area at a time. Start by writing what a great year there would look like, then pull one goal out of it.
-One is plenty to start. If nothing stands out yet, leave the area with no goal: it will simply be watched this quarter.
+If one goal stands out, pick the kind it is. Or simply watch this area for now.
 
 [focus]
-Pick one area to lead with this first quarter, if one stands out.
+= The quarter's focus
+This is optional. If one area needs a little extra push this quarter, you can make it your focus. It will count the most in your overall picture for these three months.
+If nothing stands out, leave it. Most quarters don't need one.
 
 [load]
-One look at the whole plan before you settle it. Start small and let it build over time: you can add more at every quarterly meeting.
+= The whole plan
+Here is everything you have taken on for the first quarter.
+Does this feel like a fair amount to carry through the next three months?
 
 [review]
+= Everything, on one paper
 Here is everything on one paper. Change anything that doesn't sit right, then lay the first stone.
+
+[review-felt]
+Your felt scores settle when the stone is laid.
 
 [reveal]
 Here is your path, from now to thirty years out.

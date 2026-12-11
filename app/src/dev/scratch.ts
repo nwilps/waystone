@@ -17,7 +17,9 @@ import { localDay } from "../logic/today.ts";
 import { button, h, note } from "../ui/dom.ts";
 import { renderMeeting, startMeeting } from "../screens/meeting.ts";
 import { renderOnboarding } from "../screens/onboarding.ts";
-import { EXAMPLE, type FlowStep, type Preview } from "./flow-map.ts";
+import { EXAMPLE, exampleSpotRows, type FlowStep, type Preview } from "./flow-map.ts";
+import { DRAW } from "../logic/draw.ts";
+import { meetingQuestions, onboardingPrompts } from "../screens/questions.ts";
 
 /** An invented birthday for a scratch run that has none. */
 const EXAMPLE_BIRTHDAY = "1990-04-12";
@@ -82,6 +84,10 @@ export async function jumpHere(root: HTMLElement, client: Client, step: FlowStep
     if (!profile.name || !profile.birthday) await client.setProfile(EXAMPLE.name, EXAMPLE_BIRTHDAY);
     await client.setFaith(preview.faith, preview.tradition);
     let meeting: Meeting;
+    // The memory prompts fall where the map shows them, so a jump to one lands on it.
+    const placeSpots = async (id: string, questions: number) => {
+      if ((await client.listMemorySpots(id)).length === 0) await client.saveMemorySpots(id, exampleSpotRows(questions));
+    };
     if (step.kind === "onboarding") {
       let state = await client.getOnboarding();
       if (!state.meeting) {
@@ -89,8 +95,16 @@ export async function jumpHere(root: HTMLElement, client: Client, step: FlowStep
         state = await client.beginOnboarding(years.periodStart, years.periodEnd);
       }
       meeting = state.meeting!;
+      await placeSpots(meeting.id, onboardingPrompts(preview).length);
     } else {
-      meeting = (await client.listMeetings()).find((m) => m.finishedAt === null) ?? (await startMeeting(client, await nextSlot(client, step.kind))).meeting;
+      const open = (await client.listMeetings()).find((m) => m.finishedAt === null);
+      if (open) meeting = open;
+      else {
+        const slot = await nextSlot(client, step.kind);
+        meeting = (await client.beginMeeting(slot.kind, slot.periodStart, slot.periodEnd)).meeting;
+        await placeSpots(meeting.id, meetingQuestions(step.kind, preview).questionnaire.length + DRAW.count[step.kind]);
+        meeting = (await startMeeting(client, slot)).meeting;
+      }
     }
     await client.reachStep(meeting.id, step.step);
     scratchBanner(true, client, onDone);

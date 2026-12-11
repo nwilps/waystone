@@ -8,7 +8,10 @@ import type { Client } from "../data/client.ts";
 import type { Category, Goal, Meeting, ReportWrite, StepReached, Task } from "../data/types.ts";
 import { ageOn } from "../logic/ages.ts";
 import { currentTask } from "../logic/check-in.ts";
-import { meetingMinutes, quarterLabel, scoredUpTo, slotOf } from "../logic/meetings.ts";
+import { quarterLabel, scoredUpTo, slotOf } from "../logic/meetings.ts";
+import { activeMinutes } from "../logic/time.ts";
+import { FIELD_ORDER } from "./questions.ts";
+import { markText, stonesOf, type Mark } from "../logic/trajectory.ts";
 import { onboardingYears } from "../logic/onboarding.ts";
 import { asOf, isWatched, loggedBy, revealedAt, trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
 import { buildReport, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
@@ -61,6 +64,15 @@ export async function trackedAt(client: Client, meeting: Meeting, steps: readonl
   const checkIns = at ? loggedBy(all, at) : all;
   const reviewFocus = slot.kind === "quarterly" ? await client.getFocus(slot.reviewQuarters[0]!) : null;
   return trackedScores({ span, ...plan, checkIns, quarters: slot.reviewQuarters, focusCategoryId: reviewFocus?.categoryId ?? null });
+}
+
+/** Answers in the content's own order; any the content no longer asks keep their place after. */
+function inFieldOrder<A extends { readonly prompt: string }>(answers: readonly A[]): A[] {
+  const at = (a: A) => {
+    const i = FIELD_ORDER.indexOf(a.prompt);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return answers.map((a, i) => ({ a, i })).sort((x, y) => at(x.a) - at(y.a) || x.i - y.i).map((x) => x.a);
 }
 
 export async function reportFor(client: Client, meeting: Meeting): Promise<{ fileName: string; markdown: string }> {
@@ -138,15 +150,12 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
         return { title: v.title, dueOn: v.dueOn, carried, addedOn: !carried && t.plannedAt === null ? t.addedOn : null };
       }),
   }));
-  const text = (kind: "vision" | "ten-year" | "five-year") => {
-    const item = trajectory.find((i) => i.kind === kind);
-    const v = item ? latest(item) : undefined;
-    return v && !v.retired ? v.text : null;
-  };
-  const stones = trajectory
-    .filter((i) => i.kind === "stepping-stone" && latest(i) && !latest(i)!.retired)
-    .sort((a, b) => latest(a)!.position - latest(b)!.position)
-    .map((i) => latest(i)!.text);
+  const text = (kind: Mark, categoryId: string | null = null) => markText(trajectory, kind, categoryId) || null;
+  const stones = stonesOf(trajectory, "near").map((i) => latest(i)!.text);
+  const farStones = stonesOf(trajectory, "far").map((i) => latest(i)!.text);
+  const areaLines = activeItems(categories, frame.planStart)
+    .map(({ item, version }) => ({ name: version.name, vision: text("vision", item.id), tenYear: text("ten-year", item.id), fiveYear: text("five-year", item.id) }))
+    .filter((a) => a.vision || a.tenYear || a.fiveYear);
 
   const input: ReportInput = {
     kind: meeting.kind,
@@ -154,23 +163,18 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     label: frame.label,
     date,
     age: profile.birthday ? ageOn(profile.birthday, date) : null,
-    minutes:
-      frame.first
-        ? // The review ends the onboarding (ADR-0018); before it, the reveal did.
-          meetingMinutes(state.steps, "review", { dayOneEnd: "send-off", dayTwoStart: "day-two" }) ??
-          meetingMinutes(state.steps, "reveal", { dayOneEnd: "send-off", dayTwoStart: "day-two" })
-        : meeting.kind === "yearly"
-          ? meetingMinutes(state.steps, "close", { dayOneEnd: "send-off", dayTwoStart: "day-two" })
-          : meetingMinutes(state.steps, "close"),
+    // Active time (ADR-0026). The review ends the onboarding (ADR-0018); before it, the reveal did.
+    minutes: frame.first ? activeMinutes(state.steps, "review") ?? activeMinutes(state.steps, "reveal") : activeMinutes(state.steps, "close"),
     scores,
-    answers: answers.map((a) => ({ prompt: a.prompt, answer: a.answer })),
+    // Each follow-up beside its question, in the order the content asks them.
+    answers: inFieldOrder(answers).map((a) => ({ prompt: a.prompt, answer: a.answer })),
     memories: memories.map((m) => m.text),
     changes,
     plan: {
       label: frame.planLabel,
       focus: focus?.categoryId ? latest(categories.find((c) => c.id === focus.categoryId)!)?.name ?? null : null,
       areas,
-      trajectory: { vision: text("vision"), tenYear: text("ten-year"), fiveYear: text("five-year"), stones },
+      trajectory: { vision: text("vision"), tenYear: text("ten-year"), fiveYear: text("five-year"), stones, farStones, areas: areaLines },
     },
   };
   return { fileName: reportFileName(input), markdown: buildReport(input) };

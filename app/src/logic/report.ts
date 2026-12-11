@@ -5,15 +5,15 @@
  *
  * It reads top to bottom like a record of the meeting: the header (type,
  * date, age, duration), felt beside tracked scores with the gaps called out
- * (felt only at the first meeting), the reflection in the user's own words,
- * Memories, the changes with their reasons, and the plan going forward. No
+ * (felt only at the first meeting), the reflection in the user's own words
+ * (each follow-up beside its question), Memories, the changes with their reasons, and the plan going forward. No
  * raw daily data, and never the birth date: only the age.
  *
  * Pure: `buildReport` takes plain data and returns text.
  */
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Category, Goal, Signal, Task, TrajectoryItem } from "../data/types.ts";
-import { formatDuration } from "./onboarding.ts";
+import { aboutDuration } from "./time.ts";
 import { ALL_WATCHED_WORDS, WATCHED_WORDS, gapWords, overflowWords } from "./reveal.ts";
 import { describeConfig } from "./styles.ts";
 
@@ -62,7 +62,12 @@ export interface ReportInput {
       readonly vision: string | null;
       readonly tenYear: string | null;
       readonly fiveYear: string | null;
+      /** The stepping stones from now to five years, nearest first. */
       readonly stones: readonly string[];
+      /** The stepping stones from five to ten years (ADR-0025). */
+      readonly farStones?: readonly string[];
+      /** Each area's own lines under the whole-life ones (ADR-0025), where it has any. */
+      readonly areas?: readonly { readonly name: string; readonly vision: string | null; readonly tenYear: string | null; readonly fiveYear: string | null }[];
     };
   };
 }
@@ -138,11 +143,14 @@ function planSection(input: ReportInput): string[] {
     out.push("");
   }
   const t = plan.trajectory;
+  const areaLines = (key: "vision" | "tenYear" | "fiveYear") =>
+    (t.areas ?? []).flatMap((a) => (a[key] ? [`  - ${a.name}: ${a[key]}`] : []));
   out.push("### The trajectory", "");
-  out.push(`- **30-year vision:** ${t.vision ?? "still to come"}`);
-  out.push(`- **10-year mark:** ${t.tenYear ?? "still to come"}`);
-  out.push(`- **5-year mark:** ${t.fiveYear ?? "still to come"}`);
-  if (t.stones.length > 0) out.push("- **Stepping stones:**", ...t.stones.map((s) => `  - ${s}`));
+  out.push(`- **30-year vision:** ${t.vision ?? "still to come"}`, ...areaLines("vision"));
+  out.push(`- **10-year mark:** ${t.tenYear ?? "still to come"}`, ...areaLines("tenYear"));
+  if ((t.farStones ?? []).length > 0) out.push("- **Stepping stones, five to ten years:**", ...t.farStones!.map((s) => `  - ${s}`));
+  out.push(`- **5-year mark:** ${t.fiveYear ?? "still to come"}`, ...areaLines("fiveYear"));
+  if (t.stones.length > 0) out.push(t.farStones === undefined ? "- **Stepping stones:**" : "- **Stepping stones, now to five years:**", ...t.stones.map((s) => `  - ${s}`));
   return [...out, ""];
 }
 
@@ -152,7 +160,7 @@ export function buildReport(input: ReportInput): string {
     input.kind === "yearly" ? (input.first ? "The first yearly meeting" : "Yearly meeting") : "Quarterly meeting",
     reportDay(input.date),
     input.age === null ? null : `age ${input.age}`,
-    input.minutes === null ? null : `took ${formatDuration(input.minutes)}`,
+    input.minutes === null ? null : `took ${aboutDuration(input.minutes)}`,
   ].filter(Boolean);
   const answered = input.answers.filter((a) => a.answer.trim() !== "");
   const lines = [
@@ -269,12 +277,13 @@ export function describeChanges(sources: ChangeSources, since: string, until: st
       if (!inWindow(v.recordedAt)) return;
       const before = versions[i - 1];
       if (item.kind === "stepping-stone") {
-        if (!before) say(v.recordedAt, `Added the stepping stone "${v.text}"`, v.reason);
+        if (!before) say(v.recordedAt, `Added the stepping stone "${v.text}"${item.stage === "far" ? ", five to ten years out" : ""}`, v.reason);
         else if (v.retired && !before.retired) say(v.recordedAt, `Set aside the stepping stone "${before.text}"`, v.reason);
         else if (v.text !== before.text) say(v.recordedAt, `Reworded the stepping stone "${before.text}" to "${v.text}"`, v.reason);
         return;
       }
-      const what = TRAJECTORY_WORDS[item.kind];
+      const area = item.categoryId ? sources.categories.find((c) => c.id === item.categoryId) : undefined;
+      const what = `${TRAJECTORY_WORDS[item.kind]}${area ? ` for ${byRecorded(area.versions).at(-1)!.name}` : ""}`;
       if (!before || v.text !== before.text) say(v.recordedAt, `${what} ${before ? "changed" : "was written"}: "${v.text}"`, v.reason);
     });
   }

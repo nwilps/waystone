@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
  * Invented example data only.
  */
 
-const db: Record<string, any> = { profile: { name: null, birthday: null, faith: null, tradition: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false } };
+const db: Record<string, any> = { profile: { name: null, birthday: null, faith: null, tradition: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], spots: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false, signalsOffered: false } };
 let n = 0;
 const now = () => new Date(Date.now() + n++).toISOString();
 const id = () => `id${n++}`;
@@ -56,19 +56,42 @@ const handlers: Record<string, (a: any) => any> = {
   },
   get_settings: () => db.settings,
   set_early_meetings: (a) => (db.settings.earlyMeetings = a.on, db.settings),
+  set_signals_offered: (a) => (db.settings.signalsOffered = a.on, db.settings),
   list_reports: () => db.reports,
   save_report: (a) => { if (!db.reports.some((r: any) => r.meetingId === a.meetingId)) db.reports.push({ ...a, writtenAt: now() }); return { fileName: a.fileName, path: null, problem: null }; },
   write_report_again: (a) => ({ fileName: db.reports.find((r: any) => r.meetingId === a.meetingId).fileName, path: null, problem: "No folder is chosen for reports yet." }),
   list_answers: (a) => db.answers.filter((x: any) => x.meetingId === a.meetingId),
   save_answer: (a) => { const e = db.answers.find((x: any) => x.prompt === a.prompt && x.meetingId === a.meetingId); if (e) e.answer = a.answer; else db.answers.push({ ...a, updatedAt: now() }); },
   list_memories: (a) => db.memories.filter((x: any) => x.meetingId === a.meetingId),
-  add_memory: (a) => { const m = { id: id(), text: a.text, createdAt: now(), meetingId: a.meetingId }; db.memories.push(m); return m; },
-  edit_memory: (a) => (db.memories.find((m: any) => m.id === a.id).text = a.text, undefined),
+  list_all_memories: () => [...db.memories].reverse(),
+  // One memory per prompt; a meeting's takes the year it reviews (ADR-0024).
+  add_memory: ({ input }) => {
+    const found = input.spotId ? db.memories.find((m: any) => m.spotId === input.spotId) : null;
+    if (found) return Object.assign(found, { text: input.text });
+    const year = input.year ?? Number(db.meetings.find((m: any) => m.id === input.meetingId).periodEnd.slice(0, 4));
+    const m = { id: id(), meetingId: input.meetingId ?? null, spotId: input.spotId ?? null, text: input.text, year, onDashboard: input.onDashboard ?? true, createdAt: now() };
+    db.memories.push(m);
+    return m;
+  },
+  edit_memory: (a) => (Object.assign(db.memories.find((m: any) => m.id === a.id), { text: a.text }, a.year ? { year: a.year } : {}), undefined),
+  set_memory_on_dashboard: (a) => (db.memories.find((m: any) => m.id === a.id).onDashboard = a.on, undefined),
   remove_memory: (a) => void (db.memories = db.memories.filter((m: any) => m.id !== a.id)),
+  list_memory_spots: (a) => db.spots.filter((x: any) => x.meetingId === a.meetingId),
+  save_memory_spots: (a) => {
+    if (!db.spots.some((x: any) => x.meetingId === a.meetingId)) a.spots.forEach((x: any) => db.spots.push({ ...x, id: id(), meetingId: a.meetingId, drawnAt: now() }));
+    return db.spots.filter((x: any) => x.meetingId === a.meetingId);
+  },
   list_felt_scores: (a) => db.felt.filter((x: any) => x.meetingId === a.meetingId),
   enter_felt_score: ({ input }) => { const f = { categoryId: null, goalId: null, note: null, ...input, enteredAt: now() }; db.felt.push(f); return f; },
+  // Felt drafts are set for good together, and the meeting's drafts cleared (ADR-0023).
+  commit_felt_scores: (a) => {
+    for (const s of a.scores) db.felt.push({ categoryId: null, goalId: null, note: null, ...s, meetingId: a.meetingId, enteredAt: now() });
+    for (const key of Object.keys(db.drafts)) if (key.startsWith(`felt:${a.meetingId}:`)) delete db.drafts[key];
+    return db.felt.filter((x: any) => x.meetingId === a.meetingId);
+  },
   get_draft: (a) => db.drafts[a.key] ?? null,
   save_draft: (a) => void (a.text === null ? delete db.drafts[a.key] : (db.drafts[a.key] = a.text)),
+  list_drafts: (a) => Object.entries(db.drafts).filter(([key]) => key.startsWith(a.prefix)).map(([key, text]) => ({ key, text })),
   list_categories: () => db.categories,
   save_category_version: ({ input }) => versioned(db.categories, "categoryId", { tasksPriority: "Medium", ...input }, () => ({})),
   list_goals: () => db.goals,
@@ -77,8 +100,8 @@ const handlers: Record<string, (a: any) => any> = {
   save_signal_version: ({ input }) => versioned(db.signals, "signalId", input, () => ({})),
   list_trajectory: () => db.trajectory,
   save_trajectory_version: ({ input }) => {
-    if (!input.itemId && input.kind !== "stepping-stone") input = { ...input, itemId: db.trajectory.find((t: any) => t.kind === input.kind)?.id ?? null };
-    return versioned(db.trajectory, "itemId", { position: 0, ...input }, (i) => ({ kind: i.kind }));
+    if (!input.itemId && input.kind !== "stepping-stone") input = { ...input, itemId: db.trajectory.find((t: any) => t.kind === input.kind && t.categoryId === (input.categoryId ?? null))?.id ?? null };
+    return versioned(db.trajectory, "itemId", { position: 0, ...input }, (i) => ({ kind: i.kind, categoryId: i.categoryId ?? null, stage: i.stage ?? null }));
   },
   list_tasks: () => db.tasks,
   save_task_version: ({ input }) => versioned(db.tasks, "taskId", input, (i) => ({ addedOn: i.addedOn, plannedAt: i.plannedAt ?? null })),
@@ -119,6 +142,22 @@ const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
   el.dispatchEvent(new Event("change", { bubbles: true }));
 };
 const submit = async (form: HTMLFormElement) => { form.requestSubmit(); await tick(); };
+/** Sets a felt-score slider from the keyboard, the way a keyboard user would: Home, then by tens, then by ones. */
+const setSlider = async (value: number, slider: HTMLElement = $("[role='slider']")) => {
+  const key = (k: string) => slider.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  key("Home");
+  for (let i = 0; i < Math.floor(value / 10); i++) key("PageUp");
+  for (let i = 0; i < value % 10; i++) key("ArrowRight");
+  await tick();
+};
+const pickChoice = async (text: string, within: ParentNode = document) => {
+  const choice = [...within.querySelectorAll<HTMLElement>(".choice, .kind-card")].find((c) => c.querySelector(".choice-text")?.textContent === text);
+  if (!choice) throw new Error(`no choice "${text}"`);
+  choice.click();
+  await tick();
+};
+/** Fills every field on a reflection or question screen. */
+const fillAll = (text: (i: number) => string) => $$(".step textarea").forEach((t, i) => type(t as HTMLTextAreaElement, text(i)));
 
 describe("the interface, end to end", () => {
   it("opens a fresh install on the dashboard, empty until the first meeting", async () => {
@@ -163,276 +202,386 @@ describe("the interface, end to end", () => {
   it("walks the onboarding from the dashboard and lands back on it", async () => {
     const step = () => db.steps.at(-1)?.step;
     await clickText("Start your first meeting");
+
+    // Before we begin: the name, and the birth date typed in three boxes, with no picker.
     expect(step()).toBe("profile");
+    expect($(".step-day").textContent).toBe("Before we begin");
+    expect($("h1").textContent).toBe("Before we begin: who are you?");
+    expect($("input[type='date']")).toBeNull();
     await clickText("Continue");
-    expect($(".note").textContent).toMatch(/name/);
+    expect($(".step > .note").textContent).toMatch(/name/);
     type($("input[aria-label='Your name']") as HTMLInputElement, "Sam");
-    type($("input[aria-label='Your birthday']") as HTMLInputElement, "1990-04-12");
-    // The faith and spirituality question (ADR-0021), asked after the name and birthday.
-    expect($(".faith").textContent).toContain("Some reflections can touch on faith and spirituality. What would you like?");
-    const faithChoices = () => $$(".faith > .choices .choice-text").map((c) => c.textContent);
-    expect(faithChoices()).toEqual(["Leave it out", "Spiritual, not religious", "Include faith and God"]);
-    expect($(".faith-tradition").textContent).toBe("");
+    type($("input[aria-label='Day']") as HTMLInputElement, "31");
+    type($("input[aria-label='Month']") as HTMLInputElement, "04");
+    type($("input[aria-label='Year']") as HTMLInputElement, "1990");
+    expect($(".step-profile .field .note").textContent).toBe("That date doesn't exist. Check the day and month?");
     await clickText("Continue");
     expect(step()).toBe("profile");
-    expect($(".step > .note").textContent).toMatch(/Pick one of the three/);
-    const pick = async (text: string) => {
-      $$(".choice").find((c) => c.querySelector(".choice-text")?.textContent === text)!.click();
-      await tick();
-    };
-    // The tradition question only with faith and God, listing only traditions with questions.
-    await pick("Include faith and God");
-    expect($(".faith-tradition").textContent).toContain("Would you like questions from a particular tradition?");
-    expect($$(".faith-tradition .choice-text").map((c) => c.textContent)).toEqual(["Keep it general", "Christian"]);
-    expect($(".faith-tradition .choice[aria-pressed='true']").textContent).toBe("Keep it general");
-    await pick("Spiritual, not religious");
-    expect($(".faith-tradition").textContent).toBe("");
-    await pick("Include faith and God");
-    await pick("Christian");
-    // No tag is ever shown.
-    expect($(".step-profile").textContent).not.toMatch(/@|faith:/);
+    type($("input[aria-label='Day']") as HTMLInputElement, "12");
+    expect($(".step-profile .field .note").textContent).toBe("");
     await clickText("Continue");
-    expect(db.profile).toMatchObject({ name: "Sam", faith: "faith", tradition: "christian" });
+    expect(db.profile).toMatchObject({ name: "Sam", birthday: "1990-04-12" });
+
+    // The faith question, on its own screen (ADR-0021, ADR-0026).
+    expect(step()).toBe("faith");
+    expect($(".faith").textContent).toContain("Waystone shapes its questions to the way you live. Some of them can turn to spirituality, faith or God.");
+    expect($$(".faith > .choices .choice-text").map((c) => c.textContent)).toEqual(["Leave it out", "Spiritual, not religious", "Include faith and God"]);
+    await clickText("Continue");
+    expect(step()).toBe("faith");
+    expect($(".step > .note").textContent).toMatch(/Pick one of the three/);
+    await pickChoice("Include faith and God");
+    expect($$(".faith-tradition .choice-text").map((c) => c.textContent)).toEqual(["Keep it general", "Christian"]);
+    await pickChoice("Spiritual, not religious");
+    expect($(".faith-tradition").textContent).toBe("");
+    await pickChoice("Include faith and God");
+    await pickChoice("Christian");
+    expect($(".step-faith").textContent).not.toMatch(/@|faith:/);
+    await clickText("Continue");
+    expect(db.profile).toMatchObject({ faith: "faith", tradition: "christian" });
+    // With the reflections known, the memory prompts' places are drawn and kept (ADR-0024).
+    expect(db.spots.length).toBeGreaterThanOrEqual(3);
+
+    // The cairn is taught before it is used, and its words are linked only after.
+    expect(step()).toBe("cairn");
+    expect($("h1").textContent).toBe("The cairn");
+    expect($(".step-cairn .term")).toBeNull();
+    await clickText("Continue");
     expect(step()).toBe("opening");
+    expect($(".step-day").textContent).toBe("First half: looking back");
     expect(document.body.textContent).toContain("Welcome, Sam.");
+    expect(document.body.textContent).not.toMatch(/takes two days|Tomorrow/);
+    const linked = $$(".step-opening .term").map((t) => t.textContent!.toLowerCase());
+    expect(linked).toContain("meeting");
+    expect(linked).toContain("cairn");
+    expect(linked).not.toContain("reflection");
+    expect($(".step-opening .term").getAttribute("aria-description")).toMatch(/./);
     await clickText("Begin");
-    // Ten prompts for everyone, gratitude among them; with faith and God, a
-    // spiritual one, a faith one and, with Christian, one more.
+
+    // The reflections, one a screen with a field per follow-up, and memory prompts between some.
     const PROMPTS = 13;
     const asked: string[] = [];
-    for (let i = 0; i < PROMPTS; i++) {
-      expect(step()).toBe(`reflect:${i}`);
-      asked.push($("textarea").getAttribute("aria-label") ?? "");
+    let memoryPrompts = 0;
+    while (step() !== "felt") {
+      const now = step()!;
+      if (now.startsWith("memory:")) {
+        memoryPrompts += 1;
+        expect($("h1").textContent).toBe("A memory");
+        expect($(".step-memory").textContent).toContain("Describe one memory from 2026 in a single sentence.");
+        expect($(".step-memory").textContent).toMatch(/Perhaps .+\./);
+        if (memoryPrompts === 2) {
+          await clickText("Skip this one");
+          continue;
+        }
+        type($("textarea") as HTMLTextAreaElement, memoryPrompts === 1 ? "A long lunch by the lake" : `A quiet moment ${memoryPrompts}`);
+        if (memoryPrompts === 3) {
+          const hide = $$("label").find((l) => l.textContent?.includes("Not on the dashboard"))!.querySelector("input") as HTMLInputElement;
+          hide.checked = true;
+        }
+        await clickText("Continue");
+        continue;
+      }
+      const i = Number(now.slice("reflect:".length));
+      expect(now).toBe(`reflect:${i}`);
+      asked.push($("h1").textContent ?? "");
       if (i === 2) {
         // Left unfinished: the dashboard carries on at the very step.
         await clickText("Leave for now");
         expect($(".welcome").textContent).toBe("Welcome!");
-        expect($(".today-panel").textContent).toContain("Nothing to log yet.");
         await clickText("Carry on with your first meeting");
         expect(step()).toBe("reflect:2");
-        expect($(".dashboard")).toBeNull();
         expect($(".step-reflect").textContent).toContain(`3 of ${PROMPTS}`);
       }
-      type($("textarea") as HTMLTextAreaElement, i === 0 ? "Work was busy, a new project. Writing kept me sane. The gym fell away." : "Some words");
+      fillAll((f) => (i === 0 && f === 0 ? "Work was busy, a new job. Writing kept me sane. The gym fell away." : `Some words ${i}.${f}`));
       await clickText("Continue");
     }
-    expect(db.answers).toHaveLength(PROMPTS);
+    expect(asked).toHaveLength(PROMPTS);
+    expect(memoryPrompts).toBeGreaterThanOrEqual(3);
     expect(asked.some((q) => /grateful/.test(q))).toBe(true);
     expect(asked.some((q) => /still/.test(q))).toBe(true);
     expect(asked.some((q) => /God/.test(q))).toBe(true);
     expect(asked.some((q) => /Scripture/.test(q))).toBe(true);
     expect(asked.join(" ")).not.toMatch(/@/);
-    expect(step()).toBe("memories");
-    type($("input[aria-label='A new memory']") as HTMLInputElement, "Swimming in the lake");
-    await submit($(".inline-form") as HTMLFormElement);
-    type($("input[aria-label='A new memory']") as HTMLInputElement, "Typed but not added");
+    // Each follow-up is its own answer, under its question's bucket.
+    expect(db.answers.find((a: any) => a.prompt === "Of all the moments in the year, why do you think this is the one that stayed?")).toMatchObject({ bucket: "looking-back", answer: "Some words 0.1" });
+    // The inner life: four fields drawn from its set, saved with the meeting, its heading not a field.
+    const inner = db.draws.filter((d: any) => d.meetingId === "m" && d.bucket === "inner-life");
+    expect(inner).toHaveLength(4);
+    expect(db.answers.filter((a: any) => a.bucket === "inner-life").map((a: any) => a.prompt)).toEqual(inner.map((d: any) => d.prompt));
+    // Memories: one a prompt, of this year; the skipped one kept nothing; one kept off the dashboard.
+    const mine = db.memories.filter((m: any) => m.meetingId === "m");
+    expect(mine).toHaveLength(memoryPrompts - 1);
+    expect(mine[0]).toMatchObject({ text: "A long lunch by the lake", year: 2026, onDashboard: true });
+    expect(mine[1]).toMatchObject({ onDashboard: false });
+
+    // How the year felt: the slider, no lock. A draft until the first stone.
+    expect($("h1").textContent).toBe("How 2026 felt");
+    expect(document.body.textContent).not.toMatch(/lock/i);
     await clickText("Continue");
-    expect(db.memories.map((m: any) => m.text)).toEqual(["Swimming in the lake", "Typed but not added"]);
     expect(step()).toBe("felt");
+    expect($(".step > .note").textContent).toMatch(/Move the slider/);
+    await setSlider(64);
+    expect($(".felt-number").textContent).toBe("64");
+    expect($(".felt-word").textContent).toBe("good");
     await clickText("Continue");
-    expect(step()).toBe("felt");
-    type($(".felt-score") as HTMLInputElement, "64");
-    await clickText("Lock in 64");
-    expect($(".felt-locked").textContent).toContain("64");
+    expect(db.felt).toHaveLength(0);
+    expect(JSON.parse(db.drafts["felt:m:overall"])).toMatchObject({ score: 64 });
+
+    // The halfway point: a rest is offered, and the time so far, rounded.
+    expect(step()).toBe("halfway");
+    expect($(".duration").textContent).toMatch(/^So far: (a few minutes|about .+)\.$/);
+    await clickText("Stop here for now");
+    await clickText("Carry on with your first meeting");
+    expect(step()).toBe("halfway");
+    await clickText("Carry on now");
+    expect(step()).toBe("second-half");
+    expect($(".step-day").textContent).toBe("Second half: looking forward");
+    expect($(".step-second-half").textContent).toContain("None of this has to be perfect.");
     await clickText("Continue");
-    expect(step()).toBe("send-off");
-    expect($(".duration").textContent).toMatch(/^Today took \d+ minutes?\.$/);
-    await clickText("Start day two");
-    await clickText("Begin");
+    expect(step()).toBe("areas-intro");
+    await clickText("Continue");
+
+    // Areas: suggestions up front, from the writing first.
     expect(step()).toBe("categories");
-    // From the writing first, the common areas apart from them; nothing chosen yet.
-    expect($$(".chips-writing .chip").map((c) => c.textContent)).toEqual(["Work", "Health", "Creativity"]);
-    expect($$(".chips-common .chip").map((c) => c.textContent)).toEqual(["Money", "Relationships", "Home", "Learning", "Inner life"]);
-    expect($$(".chosen li")).toHaveLength(0);
-    expect($(".area-count").textContent).toBe("Most people land on four to seven.");
-    await clickText("Work");
+    expect($$(".chips-writing .chip").map((c) => c.textContent)).toEqual(["Career", "Health", "Creativity"]);
+    expect($$(".chips-common .chip").map((c) => c.textContent)).toEqual(["Finances", "Relationships", "Housekeeping", "Hobbies", "Learning", "Faith", "Spirituality", "Side Projects"]);
+    expect($(".area-count").textContent).toBe("Four to six is a good place to start.");
+    expect($(".step-categories").textContent).toContain("Areas can be split or combined");
+    // "Area" was taught on the screen before: it is linked here.
+    expect($$(".step-categories .script .term").map((t) => t.textContent)).toContain("areas");
+    await clickText("Career");
     await clickText("Health");
     await clickText("Remove Health");
     type($("input[aria-label='A new area']") as HTMLInputElement, "Body");
     await submit($(".inline-form") as HTMLFormElement);
     type($("input[aria-label='A new area']") as HTMLInputElement, "Gym");
     await submit($(".inline-form") as HTMLFormElement);
-    expect($(".area-count").textContent).toBe("Three areas so far. Most people land on four to seven.");
-    // Gym and Body overlap: merged into one, named Body. Setup, so no reason asked.
-    await clickText("Merge Gym with another area");
-    const other = $(".merge-form select") as HTMLSelectElement;
-    expect(($("input[aria-label='Name of the merged area']") as HTMLInputElement).value).toBe("Gym and Work");
-    other.value = other.querySelectorAll("option")[1]!.value; other.dispatchEvent(new Event("change"));
-    expect(($("input[aria-label='Name of the merged area']") as HTMLInputElement).value).toBe("Gym and Body");
-    type($("input[aria-label='Name of the merged area']") as HTMLInputElement, "Body");
+    expect($(".area-count").textContent).toBe("Three areas so far. Four to six is a good place to start.");
+    // Gym and Body overlap: combined into one, named Body. Setup, so no reason asked.
+    await clickText("Combine two areas");
+    const [one, other] = $$(".merge-form select") as HTMLSelectElement[];
+    one!.value = one!.querySelectorAll("option")[2]!.value; one!.dispatchEvent(new Event("change"));
+    other!.value = other!.querySelectorAll("option")[1]!.value; other!.dispatchEvent(new Event("change"));
+    expect(($("input[aria-label='Name of the combined area']") as HTMLInputElement).value).toBe("Gym and Body");
+    type($("input[aria-label='Name of the combined area']") as HTMLInputElement, "Body");
     await submit($(".merge-form") as HTMLFormElement);
-    expect($$(".chosen li").map((l) => l.textContent)).toEqual(["Work", "Body"]);
-    expect(db.categories.filter((c: any) => c.versions.at(-1).retired).map((c: any) => c.versions.at(-1).reason)).toContain("Merged into Body while setting up the first meeting.");
-    // Not every area needs a goal: Home will be watched, with none (ADR-0020).
-    expect($(".step-categories").textContent).toContain("Not every area needs a goal to start.");
-    await clickText("Home");
-    expect($$(".chosen li").map((l) => l.textContent)).toEqual(["Work", "Body", "Home"]);
+    expect($$(".chosen li").map((l) => l.textContent)).toEqual(["Career", "Body"]);
+    expect(db.categories.filter((c: any) => c.versions.at(-1).retired).map((c: any) => c.versions.at(-1).reason)).toContain("Combined into Body while setting up the first meeting.");
+    await clickText("Housekeeping");
     await clickText("Continue");
-    expect(step()).toBe("category-felt");
-    await clickText("Continue");
-    expect($(".step > .note").textContent).toMatch(/each area/);
-    for (const box of $$(".felt")) {
-      type(box.querySelector(".felt-score") as HTMLInputElement, "55");
-      type(box.querySelector(".felt-why-input") as HTMLInputElement, "Fine");
-      (box.querySelector("button") as HTMLElement).click();
-      await tick();
+
+    // How each area felt: one area a page, on the slider.
+    expect(step()).toBe("category-felt:0");
+    for (const [i, name] of ["Career", "Body", "Housekeeping"].entries()) {
+      expect($(".paged .progress").textContent).toBe(`Area ${i + 1} of 3`);
+      expect($(".paged h2").textContent).toBe(name);
+      if (i === 0) {
+        await clickText("Continue");
+        expect($(".step > .note").textContent).toMatch(/Move the slider/);
+      }
+      await setSlider(55);
+      type($("textarea[aria-label='What made it feel that way?']") as HTMLTextAreaElement, "Fine");
+      await clickText("Continue");
     }
+    expect(step()).toBe("levels-intro");
     await clickText("Continue");
     expect(step()).toBe("levels");
-    expect(document.body.textContent).toContain("felt 55");
-    $$(".segment").find((s) => s.textContent === "Core")!.click();
-    await tick();
+    expect($$(".level-card .felt-mark-number").map((n) => n.textContent)).toEqual(["55", "55", "55"]);
+    await pickChoice("Core", $$(".level-card")[0]!);
     expect(db.categories[0].versions.at(-1).level).toBe("Core");
+    await clickText("Continue");
+
+    // Direction, then the vision and the marks, whole-life and by area.
+    expect(step()).toBe("direction");
+    expect($(".path-diagram")).not.toBeNull();
     await clickText("Continue");
     expect(step()).toBe("vision");
     expect(document.body.textContent).toContain("By the end of 2056 you'll be 66.");
-    type($("textarea") as HTMLTextAreaElement, "A quiet house by the sea");
+    type($("textarea[aria-label='Your 30-year vision']") as HTMLTextAreaElement, "A quiet house by the sea");
+    type($("textarea[aria-label='Your 30-year vision, for Career']") as HTMLTextAreaElement, "Work I'm proud of, on my own terms");
+    await clickText("Continue");
+    expect(step()).toBe("toward-ten");
     await clickText("Continue");
     expect(step()).toBe("ten-year");
     expect($(".above").textContent).toContain("A quiet house by the sea");
-    type($("textarea") as HTMLTextAreaElement, "Ten");
+    type($("textarea[aria-label='Your 10-year mark']") as HTMLTextAreaElement, "Ten");
+    await clickText("Back");
     await clickText("Back");
     expect(step()).toBe("vision");
-    expect(($("textarea") as HTMLTextAreaElement).value).toBe("A quiet house by the sea");
+    expect(($("textarea[aria-label='Your 30-year vision']") as HTMLTextAreaElement).value).toBe("A quiet house by the sea");
     await clickText("Continue");
-    expect(($("textarea") as HTMLTextAreaElement).value).toBe("Ten");
     await clickText("Continue");
-    type($("textarea") as HTMLTextAreaElement, "Five");
+    expect(($("textarea[aria-label='Your 10-year mark']") as HTMLTextAreaElement).value).toBe("Ten");
     await clickText("Continue");
-    expect(step()).toBe("stepping-stones");
-    type($("input[aria-label='A new stepping stone']") as HTMLInputElement, "Learn to sail");
-    await submit($(".inline-form") as HTMLFormElement);
-    type($("input[aria-label='A new stepping stone']") as HTMLInputElement, "Save a deposit");
+    expect(step()).toBe("toward-five");
     await clickText("Continue");
-    expect(db.trajectory.filter((t: any) => t.kind === "stepping-stone")).toHaveLength(2);
+    type($("textarea[aria-label='Your 5-year mark']") as HTMLTextAreaElement, "Five");
+    type($("textarea[aria-label='Your 5-year mark, for Career']") as HTMLTextAreaElement, "Run my own studio");
+    await clickText("Continue");
+    expect(db.trajectory.find((t: any) => t.kind === "five-year" && t.categoryId === db.categories[0].id).versions.at(-1).text).toBe("Run my own studio");
 
-    // The goals, guided: one area at a time, a free-write first.
+    // Stepping stones: explained, then two stages, worked backwards, three at most each.
+    expect(step()).toBe("stones-intro");
+    await clickText("Continue");
+    expect(step()).toBe("stones-far");
+    expect($$(".stone-field")).toHaveLength(3);
+    expect($(".step-stones-far").textContent).toContain("Your Core areas: Career.");
+    type($("input[aria-label='Stepping stone 1']") as HTMLInputElement, "Move to the coast");
+    await clickText("Continue");
+    expect(step()).toBe("stones-near");
+    type($("input[aria-label='Stepping stone 1']") as HTMLInputElement, "Learn to sail");
+    type($("input[aria-label='Stepping stone 2']") as HTMLInputElement, "Save a deposit");
+    await clickText("Continue");
+    const stones = db.trajectory.filter((t: any) => t.kind === "stepping-stone");
+    expect(stones.map((t: any) => [t.stage, t.versions.at(-1).text])).toEqual([["far", "Move to the coast"], ["near", "Learn to sail"], ["near", "Save a deposit"]]);
+
+    // Goals: explained first, then each area on two pages.
+    expect(step()).toBe("goals-intro");
+    await clickText("Continue");
     expect(step()).toBe("goals:0");
-    expect($(".guided .progress").textContent).toBe("Area 1 of 3");
-    expect($(".step-goals").textContent).toContain("One is plenty to start.");
-    expect($(".goal-count").textContent).toMatch(/Or none yet: this area can simply be watched for a quarter\./);
-    const freeWrite = $("textarea[aria-label='What would make 2027 a great year for Work?']") as HTMLTextAreaElement;
-    type(freeWrite, "Fewer meetings, more deep work.");
-    await clickText("Add a goal to Work");
-    expect($$(".goal-questions .chip").map((c) => c.textContent)).toEqual([
-      "Something you do regularly?", "Something to do less of?", "A finish line you can measure?", "Hard to measure, judged by feel?", "A one-off job?",
-    ]);
-    await clickText("Something you do regularly?");
+    expect($(".paged .progress").textContent).toBe("Area 1 of 3");
+    const picture = "Picture the end of 2027. What is one thing that would tell you Career went well?";
+    type($(`textarea[aria-label='${picture}']`) as HTMLTextAreaElement, "Fewer meetings, more deep work.");
+    await clickText("Continue");
+    expect(step()).toBe("goals:1");
+    // The area's 5-year line and the nearest stepping stone, quoted.
+    expect($(".quotes").textContent).toContain("Run my own studio");
+    expect($(".quotes").textContent).toContain("Learn to sail");
+    expect($$(".kind-card .choice-text").map((c) => c.textContent)).toEqual(["Regular habit", "Do less of", "Finish line", "Judged by feel", "Just watch it for now"]);
+    expect($$(".kind-card")[0]!.textContent).toContain("Run 3 times a week");
+    await pickChoice("Regular habit");
+    // Priority is a plain question, and Elevated isn't asked here.
+    expect($(".goal-form").textContent).toContain("Within Career, how much does this one count?");
+    expect($$(".goal-form .segment").map((b) => b.textContent)).toEqual(["A little", "Some", "A lot"]);
+    expect(($("input[aria-label='Elevated']")!.closest("label") as HTMLElement).hidden).toBe(true);
     type($("input[aria-label='Name']") as HTMLInputElement, "Deep work");
-    // What 100 means, before it is saved.
     expect($(".goal-form .meaning").textContent).toBe("100 = Deep work 3 times a week, every week of the quarter.");
     await submit($(".goal-form") as HTMLFormElement);
-    expect(db.goals).toHaveLength(1);
-    expect(db.goals[0].versions[0]).toMatchObject({ effectiveOn: "2027-01-01", categoryId: db.categories[0].id });
-    expect($(".guided .plan-item .meaning").textContent).toBe("100 = Deep work 3 times a week, every week of the quarter.");
-    await clickText("Continue");
-    expect(db.answers.find((a: any) => a.prompt === "What would make 2027 a great year for Work?")).toMatchObject({ bucket: "area-goals", answer: "Fewer meetings, more deep work." });
-    expect(step()).toBe("goals:1");
-    expect($(".guided .progress").textContent).toBe("Area 2 of 3");
-    // Back goes to the area before, with what was written.
+    expect(db.goals[0].versions[0]).toMatchObject({ effectiveOn: "2027-01-01", categoryId: db.categories[0].id, priority: "Medium" });
+    expect(db.goals[0].versions[0].elevated).toBeUndefined();
+    expect($$(".kind-card .choice-text").map((c) => c.textContent)).not.toContain("Just watch it for now");
+    // Back goes to the picture page, with what was written.
     await clickText("Back");
     expect(step()).toBe("goals:0");
     expect(($("textarea") as HTMLTextAreaElement).value).toBe("Fewer meetings, more deep work.");
     await clickText("Continue");
-    expect($("h2").textContent).toBe("Body");
-    await clickText("Add a goal to Body");
-    await clickText("A finish line you can measure?");
+    await clickText("Continue");
+    expect($(".paged h2").textContent).toBe("Body");
+    await clickText("Continue");
+    await pickChoice("Finish line");
     type($("input[aria-label='Name']") as HTMLInputElement, "Words");
     expect($(".goal-form .meaning").textContent).toMatch(/^100 = 500 words a session over 3 sessions a week/);
     await submit($(".goal-form") as HTMLFormElement);
-    expect(db.goals[1].versions[0].config.kind).toBe("concrete");
-    await clickText("Add a goal to Body");
-    await clickText("A one-off job?");
-    type($("input[aria-label='Name']") as HTMLInputElement, "Book the dentist");
-    await submit($(".goal-form") as HTMLFormElement);
-    expect(db.tasks[0].plannedAt).toBe("m");
-    expect(db.tasks[0].versions[0].quarter).toBe("2027-Q1");
     // More than an area holds well, for the load check to notice.
     for (const extra of ["Extra 1", "Extra 2", "Extra 3", "Extra 4"]) {
-      await clickText("Add a goal to Body");
-      await clickText("Something you do regularly?");
+      await pickChoice("Regular habit");
       type($("input[aria-label='Name']") as HTMLInputElement, extra);
       await submit($(".goal-form") as HTMLFormElement);
     }
-    expect($(".goal-count").textContent).toMatch(/^That's 6\. You can keep them all; starting with fewer tends to last/);
-    expect($$("button").some((b) => b.textContent === "No goal here yet")).toBe(false);
+    expect($(".goal-count").textContent).toMatch(/^That's 5\. You can keep them all; starting with fewer tends to last/);
     await clickText("Continue");
-    // Home, with no goal: "No goal here yet" moves on, and nothing nags.
-    expect(step()).toBe("goals:2");
-    expect($("h2").textContent).toBe("Home");
-    await clickText("No goal here yet");
+    expect($(".paged h2").textContent).toBe("Housekeeping");
+    await clickText("Continue");
+    // Housekeeping, with no goal: the watch card moves on, and nothing nags.
+    await pickChoice("Just watch it for now");
     expect($(".step > .note").textContent).toBe("");
-    expect(step()).toBe("goals:3");
-    expect($("h2").textContent).toBe("Signals");
-    await clickText("Add a Signal");
-    type($("input[aria-label='Name']") as HTMLInputElement, "Energy");
-    await submit($(".goal-form") as HTMLFormElement);
-    expect(db.signals).toHaveLength(1);
+    // No Signals and no one-off tasks here: they come later (ADR-0026).
+    expect(step()).toBe("focus");
+    expect(db.signals).toHaveLength(0);
+    expect(db.tasks).toHaveLength(0);
+
+    // The focus: optional, none chosen until another is.
+    expect($(".step-focus .choice[aria-pressed='true'] .choice-text").textContent).toBe("No focus this quarter");
+    await clickText("Back");
+    expect($(".paged h2").textContent).toBe("Housekeeping");
     await clickText("Continue");
     expect(step()).toBe("focus");
-    // Back from the focus lands on the Signals, the goals' last page.
-    await clickText("Back");
-    expect($("h2").textContent).toBe("Signals");
-    await clickText("Continue");
-    $$(".segment").find((s) => s.textContent === "Work")!.click();
-    await tick();
+    await pickChoice("Career");
     await clickText("Continue");
 
-    // The load check: encouragement to start small, never a block.
+    // The load check, as a card; trimming waits behind "Let me lighten it".
     expect(step()).toBe("load");
-    expect($(".step-load").textContent).toContain("Start small and let it build over time");
-    expect($(".load-headline").textContent).toBe("You've set 6 goals and 1 one-off task across 3 areas. A good start, with one area fuller than it needs to be. You can add more at each quarterly meeting.");
-    expect(document.body.textContent).toContain("Body has 5 goals. One or two is plenty to start there; the rest can wait for a quarterly.");
+    expect($$(".load-card tbody tr")).toHaveLength(3);
+    expect($$(".load-card tbody tr")[1]!.querySelectorAll(".dot")).toHaveLength(5);
+    expect($$(".load-card tbody tr")[2]!.textContent).toContain("watching this quarter");
+    expect($(".load-card tfoot").textContent).toBe("6 goals across 3 areas.");
+    expect($(".step-load").textContent).toContain("Does this feel like a fair amount to carry through the next three months?");
+    expect(($(".lighten") as HTMLElement).hidden).toBe(true);
+    await clickText("Let me lighten it");
+    expect($(".lighten").textContent).toContain("Body has 5 goals. One or two is plenty to start there; the rest can wait for a quarterly.");
     await clickText("Trim Extra 4");
-    expect($(".load-headline").textContent).toMatch(/^You've set 5 goals/);
-    await clickText("Keep them all");
+    expect($(".load-card tfoot").textContent).toBe("5 goals across 3 areas.");
+    await clickText("Yes, this feels right");
 
-    // The review: everything on one page, each part with an Edit link.
+    // The review: plain Edit buttons whose names say what they edit; Areas and Levels apart.
     expect(step()).toBe("review");
+    const edits = $$(".step-review .edit-link");
+    expect(edits.every((b) => b.textContent!.trim() === "Edit")).toBe(true);
+    expect(edits.map((b) => b.getAttribute("aria-label"))).toEqual(expect.arrayContaining(["Edit the areas", "Edit the levels", "Edit how each area felt", "Edit how the year felt", "Edit the vision", "Edit the goals for Body"]));
     const review = $(".step-review").textContent!;
-    for (const part of ["Sam", "Core, felt 55, the focus", "A quiet house by the sea", "Ten", "Five", "Learn to sail", "Save a deposit", "Goals for 2027", "Deep work", "100 = Deep work 3 times a week", "Book the dentist", "Energy", "Work"]) {
+    for (const part of ["Sam", "Career Core, the focus", "A quiet house by the sea", "Career: Work I'm proud of, on my own terms", "Ten", "Five", "Move to the coast", "Learn to sail", "Save a deposit", "Goals for 2027", "Deep work", "100 = Deep work 3 times a week"]) {
       expect(review).toContain(part);
     }
-    // Home shows plainly as watched: not an error, not a score.
-    expect(review).toContain("Home Important, felt 55, watching this quarter");
+    expect(review).toContain("Housekeeping, watching this quarter");
     expect(review).toContain("No goals yet: watching this quarter.");
-    expect(review).not.toMatch(/NaN|undefined/);
+    expect(review).toContain("Your felt scores settle when the stone is laid.");
+    expect(review).not.toMatch(/NaN|undefined|Signals/);
+    // Felt scores can still change, right up to the stone.
+    await clickText("Edit how the year felt");
+    expect(step()).toBe("felt");
+    expect($(".felt-number").textContent).toBe("64");
+    $("[role='slider']").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await clickText("Back to the review");
+    expect(step()).toBe("review");
     await clickText("Edit the goals for Body");
-    expect($("h2").textContent).toBe("Body");
+    expect($(".paged h2").textContent).toBe("Body");
     await clickText("Remove Extra 1");
     await clickText("Remove Extra 2");
     await clickText("Remove Extra 3");
     await clickText("Back to the review");
-    expect(step()).toBe("review");
     expect($(".step-review").textContent).not.toContain("Extra");
     await clickText("Edit the vision");
-    expect(step()).toBe("vision");
-    type($("textarea") as HTMLTextAreaElement, "A quiet house by the sea, near friends");
+    type($("textarea[aria-label='Your 30-year vision']") as HTMLTextAreaElement, "A quiet house by the sea, near friends");
     await clickText("Back to the review");
-    expect(step()).toBe("review");
     expect($(".step-review").textContent).toContain("A quiet house by the sea, near friends");
-    // Back on the review, Continue is the stone again.
     expect($$("button").some((b) => b.textContent === "Back to the review")).toBe(false);
     await clickText("Lay the first stone");
+
+    // The stone sets the felt scores for good (ADR-0023), then the report is kept.
     expect(db.meeting.finishedAt).not.toBeNull();
-    // The first stone is laid, the path revealed, and its report kept (ADR-0002), felt scores only.
+    expect(db.felt.map((f: any) => [f.scope, f.score])).toEqual([["overall", 65], ["category", 55], ["category", 55], ["category", 55]]);
+    expect(Object.keys(db.drafts).filter((k) => k.startsWith("felt:"))).toEqual([]);
     expect($("h1").textContent).toBe("Your first stone is laid.");
-    expect($(".path").textContent).toContain("2 goals across 3 areas, leading with Work.");
+    expect($(".path").textContent).toContain("2 goals across 3 areas, leading with Career.");
+    expect($(".step-laid .duration").textContent).toMatch(/^Your first meeting took (a few minutes|about .+)\.$/);
     expect(db.reports).toHaveLength(1);
-    expect(db.reports[0].markdown).toContain("# This year's stone: 2026");
-    expect(db.reports[0].markdown).toContain("Felt scores only");
-    expect(db.reports[0].markdown).toContain("What would make 2027 a great year for Work?");
-    expect(db.reports[0].markdown).not.toContain("Gym");
-    expect(db.reports[0].markdown).not.toContain("1990");
-    expect(db.reports[0].markdown).toContain("**Home** (Important)\n\n- No goals yet: watching it this quarter.");
-    expect(db.reports[0].markdown).toContain("| Home | 55 | Fine |");
-    expect(db.reports[0].markdown).toContain("Which words of Scripture");
-    expect(db.reports[0].markdown).not.toMatch(/NaN|@spiritual|@faith/);
+    const md = db.reports[0].markdown;
+    expect(md).toContain("# This year's stone: 2026");
+    expect(md).toContain("Felt scores only");
+    expect(md).toContain("| **Overall** | 65 |");
+    expect(md).toContain("| Housekeeping | 55 | Fine |");
+    expect(md).toContain(picture);
+    // Each follow-up sits under its own question.
+    const [q, f, next] = ["Think of one moment from this year", "Of all the moments in the year", "Think back to a day this year"].map((t) => md.indexOf(t));
+    expect(q).toBeGreaterThan(0);
+    expect(q < f! && f! < next!).toBe(true);
+    expect(md).toContain("Did a prayer or a passage of Scripture stay with you this year?");
+    expect(md).toContain("- A long lunch by the lake");
+    expect(md).toContain("  - Career: Work I'm proud of, on my own terms");
+    expect(md).toContain("- **Stepping stones, five to ten years:**\n  - Move to the coast");
+    expect(md).toContain("**Housekeeping** (Important)\n\n- No goals yet: watching it this quarter.");
+    expect(md).not.toContain("Gym");
+    expect(md).not.toContain("1990");
+    expect(md).not.toMatch(/NaN|@spiritual|@faith/);
     await clickText("Back to the dashboard");
     expect($(".welcome").textContent).toBe("Welcome, Sam!");
     expect(document.body.textContent).toContain("Your goals start on Friday 1 January 2027.");
-    // The onboarding was this year's yearly meeting: next is the first quarterly.
     expect($(".countdown").textContent).toBe("Quarterly meeting in 84 days, on 24 March.");
+    // One memory a day; never one kept off the dashboard.
+    expect($(".memory-of-the-day .memory")).not.toBeNull();
+    for (let i = 0; i < 4; i++) {
+      expect($(".memory-of-the-day .memory").textContent).not.toContain("A quiet moment 3");
+      await clickText("Another memory");
+    }
 
     // A day in January, by rendering the dashboard again.
     vi.setSystemTime(new Date(2027, 0, 5, 10));
@@ -448,8 +597,17 @@ describe("the interface, end to end", () => {
     await tick();
     expect($(".backup-problem")).toBeNull();
     expect($(".countdown").textContent).toBe("Quarterly meeting in 78 days, on 24 March.");
+    // The first check-in offers Signals (ADR-0026): Energy, Mood, Sleep, or one's own.
+    expect($(".signal-offer").textContent).toContain("A Signal is something you notice each day");
+    expect($$(".signal-offer .choice-text").map((c) => c.textContent)).toEqual(["Energy", "Mood", "Sleep"]);
+    await pickChoice("Energy", $(".signal-offer"));
+    type($("input[aria-label='A Signal of your own']") as HTMLInputElement, "Calm");
+    await clickText("Start rating these");
+    expect(db.signals.map((x: any) => x.versions[0].name)).toEqual(["Energy", "Calm"]);
+    expect(db.settings.signalsOffered).toBe(true);
+    expect($(".signal-offer")).toBeNull();
     const entries = $$(".today-panel .entry");
-    expect(entries.map((e) => e.querySelector(".entry-name span")?.textContent ?? e.textContent)).toEqual(["Deep work", "Words", "Book the dentist", "Energy"]);
+    expect(entries.map((e) => e.querySelector(".entry-name span")?.textContent ?? e.textContent)).toEqual(["Deep work", "Words", "Energy", "Calm"]);
     await clickText("One more Deep work");
     await clickText("One more Deep work");
     expect($(".today-panel .entry .entry-count").textContent).toBe("2 of 3");
@@ -458,8 +616,10 @@ describe("the interface, end to end", () => {
     await tick();
     expect($$(".today-panel .entry-count")[1]!.textContent).toBe("1,200 of 1,500 words");
     expect($(".day.is-today").className).toContain("day-partial");
-    $$(".today-panel .segment").find((s) => s.textContent === "7")!.click();
-    await tick();
+    for (const signal of ["Energy", "Calm"]) {
+      $$(".today-panel .entry").find((e) => e.querySelector(".entry-name span")?.textContent === signal)!.querySelectorAll<HTMLElement>(".segment")[6]!.click();
+      await tick();
+    }
     expect($(".day.is-today").className).toContain("day-full");
     // Backfill yesterday from the calendar.
     ($$(".day").find((d) => d.getAttribute("aria-label")?.startsWith("Monday 4 January 2027")) as HTMLElement).click();
@@ -468,41 +628,49 @@ describe("the interface, end to end", () => {
     (document.querySelector("dialog[open] button[aria-label='One less Deep work']") as HTMLElement).click();
     await tick();
     expect(db.checkIns.find((c: any) => c.day === "2027-01-04")).toMatchObject({ value: { count: 0 } });
-    expect(document.querySelector("dialog[open] .entry-count")).toBeNull();
-    // Right-click clears.
     const row = document.querySelector("dialog[open] .entry.logged") as HTMLElement;
     row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 5, clientY: 5 }));
     await clickText("Clear this entry");
     expect(db.checkIns.find((c: any) => c.day === "2027-01-04").value).toBeNull();
     await clickText("Close");
-    // Task done.
-    const box = $("input[aria-label='Book the dentist']") as HTMLInputElement;
-    box.checked = true; box.dispatchEvent(new Event("change"));
-    await tick();
-    expect(db.tasks[0].versions.at(-1)).toMatchObject({ status: "done", doneOn: "2027-01-05" });
-    // Dialogs open.
+    // Settings: the faith preference, and Elevated there for any goal.
     await clickText("Settings");
     expect($("dialog[open]").textContent).toContain("Deep work");
-    // The faith preference can be changed any time in Settings.
     const pressed = () => $$("dialog[open] .choice[aria-pressed='true'] .choice-text").map((c) => c.textContent);
     expect(pressed()).toEqual(["Include faith and God", "Christian"]);
-    $$("dialog[open] .choice").find((c) => c.querySelector(".choice-text")?.textContent === "Leave it out")!.click();
-    await tick();
+    await pickChoice("Leave it out", $("dialog[open]"));
     expect(db.profile).toMatchObject({ faith: "none", tradition: null });
-    expect(pressed()).toEqual(["Leave it out"]);
     await clickText("Change Deep work");
+    expect($("dialog[open] input[aria-label='Elevated']")).not.toBeNull();
     type($("dialog[open] input[aria-label='Why']") as HTMLInputElement, "More realistic");
     await submit($("dialog[open] .goal-form") as HTMLFormElement);
     expect(db.goals[0].versions.at(-1)).toMatchObject({ reason: "More realistic", effectiveOn: "2027-01-05" });
     await clickText("Close");
+    // One-off tasks come from the dashboard.
     await clickText("Add task");
     type($("dialog[open] input[aria-label='Name']") as HTMLInputElement, "File the taxes");
     await submit($("dialog[open] .goal-form") as HTMLFormElement);
-    expect(db.tasks).toHaveLength(2);
-    expect(db.tasks[1].plannedAt).toBeNull();
+    expect(db.tasks).toHaveLength(1);
+    expect(db.tasks[0].plannedAt).toBeNull();
+    // A memory added from the dashboard: no meeting, this year to start.
+    await clickText("Add a memory");
+    type($("dialog[open] textarea") as HTMLTextAreaElement, "First snow on the hills");
+    await submit($("dialog[open] .memory-form") as HTMLFormElement);
+    expect(db.memories.at(-1)).toMatchObject({ meetingId: null, year: 2027, text: "First snow on the hills", onDashboard: true });
+    // Past: the stones, and the pool of every memory with its year and where it came from.
     await clickText("Past");
     expect($("dialog[open]").textContent).toContain("first quarterly meeting");
     expect($("dialog[open] .past-stone").textContent).toContain("The first meeting");
+    const pool = $("dialog[open] .memories-pool").textContent!;
+    expect(pool).toContain("First snow on the hills 2027 · Added on the dashboard");
+    expect(pool).toContain("A long lunch by the lake 2026 · From the first meeting");
+    expect(pool).toContain("not on the dashboard");
+    // One added from the dashboard can be changed: its words and its year.
+    await clickText('Change "First snow on the hills"');
+    type($$("dialog[open]").at(-1)!.querySelector("input[aria-label='The year it belongs to']") as HTMLInputElement, "2026");
+    await submit($$("dialog[open]").at(-1)!.querySelector(".memory-form") as HTMLFormElement);
+    expect(db.memories.at(-1)).toMatchObject({ text: "First snow on the hills", year: 2026 });
+    expect($("dialog[open] .memories-pool").textContent).toContain("First snow on the hills 2026 · Added on the dashboard");
     await clickText("Write it again");
     expect($("dialog[open] .past-stone .note").textContent).toMatch(/No folder is chosen/);
     await clickText("Close");
@@ -533,52 +701,63 @@ describe("the interface, end to end", () => {
     await clickText("Start the meeting");
     const meeting = db.meetings.at(-1);
     expect(meeting).toMatchObject({ kind: "quarterly", periodStart: "2027-01-04" });
-    // The draw is saved when the meeting starts (ADR-0016).
-    expect(db.draws).toHaveLength(DRAW.count.quarterly);
+    // The draw and the memory prompts are saved when the meeting starts (ADR-0016, ADR-0024).
+    expect(db.draws.filter((d: any) => d.meetingId === meeting.id)).toHaveLength(DRAW.count.quarterly);
+    expect(db.spots.filter((x: any) => x.meetingId === meeting.id).length).toBeGreaterThanOrEqual(3);
     // Drawn as the preference now says: leave it out, so nothing spiritual or of faith.
     const { parsePrompts } = await import("../../app/src/logic/content.ts");
     const { readFileSync } = await import("node:fs");
     const tagged = new Set(parsePrompts(readFileSync("content/meetings/quarterly-pool.txt", "utf8")).filter((p) => p.tags.length > 0).map((p) => p.text));
     expect(tagged.size).toBeGreaterThan(0);
-    expect(db.draws.filter((d: any) => tagged.has(d.prompt))).toEqual([]);
+    expect(db.draws.filter((d: any) => d.meetingId === meeting.id && tagged.has(d.prompt))).toEqual([]);
     expect(step()).toBe("opening");
     expect(document.body.textContent).toContain("Welcome back, Sam.");
     await clickText("Begin");
-    // The questionnaire first, then the drawn questions.
+    // The questionnaire first, then the drawn questions, with memory prompts between.
     const asked: string[] = [];
-    while (step()?.startsWith("question:")) {
+    let memories = 0;
+    while (step()?.startsWith("question:") || step()?.startsWith("memory:")) {
+      if (step()!.startsWith("memory:")) {
+        memories += 1;
+        if (memories === 1) type($("textarea") as HTMLTextAreaElement, "A long walk on the first warm day");
+        await clickText(memories === 1 ? "Continue" : "Skip this one");
+        continue;
+      }
       asked.push($("h1").textContent!);
-      type($("textarea") as HTMLTextAreaElement, `Answer ${asked.length}`);
+      fillAll(() => `Answer ${asked.length}`);
       await clickText("Continue");
     }
-    expect(asked.slice(-DRAW.count.quarterly)).toEqual(db.draws.map((d: any) => d.prompt));
+    expect(memories).toBeGreaterThanOrEqual(3);
+    expect(asked.slice(-DRAW.count.quarterly)).toEqual(db.draws.filter((d: any) => d.meetingId === meeting.id).map((d: any) => d.prompt));
     expect(step()).toBe("felt-overall");
-    type($(".felt-score") as HTMLInputElement, "70");
-    await clickText("Lock in 70");
+    expect(document.body.textContent).not.toMatch(/lock/i);
+    await setSlider(70);
     await clickText("Continue");
-    expect(step()).toBe("felt-categories");
-    expect($$(".felt-name").map((n) => n.textContent)).toEqual(["Work", "Body", "Home"]);
+    expect(step()).toBe("felt-categories:0");
+    expect($(".paged h2").textContent).toBe("Career");
 
-    // Leave, and come back to the very same step.
+    // Leave, and come back to the very same page.
     await clickText("Leave for now");
     expect($(".countdown").textContent).toBe("Your meeting is waiting where you left it.");
     await clickText("Carry on with the meeting");
-    expect(step()).toBe("felt-categories");
-    expect($(".felt-locked")).toBeNull();
-    for (const box of $$(".felt")) {
-      type(box.querySelector(".felt-score") as HTMLInputElement, "60");
-      (box.querySelector("button") as HTMLElement).click();
-      await tick();
+    expect($(".paged h2").textContent).toBe("Career");
+    for (let i = 0; i < 3; i++) {
+      await setSlider(60);
+      await clickText("Continue");
     }
+    expect(step()).toBe("felt-goals:0");
+    expect($$(".felt-name").map((n) => n.textContent)).toEqual(["Deep work"]);
+    await setSlider(50);
     await clickText("Continue");
-    expect(step()).toBe("felt-goals");
-    for (const box of $$(".felt")) {
-      type(box.querySelector(".felt-score") as HTMLInputElement, "50");
-      (box.querySelector("button") as HTMLElement).click();
-      await tick();
-    }
+    expect($$(".felt-name").map((n) => n.textContent)).toEqual(["Words"]);
+    await setSlider(50);
+    await clickText("Continue");
+    // Nothing is set yet: they are drafts until the calm screen before the reveal.
+    expect(db.felt.filter((f: any) => f.meetingId === meeting.id)).toHaveLength(0);
+    expect(step()).toBe("commit");
+    expect($("h1").textContent).toBe("Before the reveal");
+    await clickText("Show what I tracked");
     expect(db.felt.filter((f: any) => f.meetingId === meeting.id).map((f: any) => f.scope)).toEqual(["overall", "category", "category", "category", "goal", "goal"]);
-    await clickText("Continue");
 
     // The reveal: overall first, then the areas, then the goals.
     expect(step()).toBe("reveal");
@@ -587,38 +766,39 @@ describe("the interface, end to end", () => {
     const kinds = $$(".reveal li").map((l) => l.className.replace("reveal-row ", ""));
     expect(kinds.slice(0, 6)).toEqual(["reveal-overall", "reveal-area", "reveal-area", "reveal-area", "reveal-goal", "reveal-goal"]);
     expect($(".reveal-overall").textContent).toContain("felt70");
-    // Home had no goals: watched, shown plainly, not a missing or bad score.
-    const home = $$(".reveal-area").find((r) => r.querySelector(".reveal-name")?.textContent === "Home")!;
+    // Housekeeping had no goals: watched, shown plainly, not a missing or bad score.
+    const home = $$(".reveal-area").find((r) => r.querySelector(".reveal-name")?.textContent === "Housekeeping")!;
     expect(home.querySelector(".reveal-words")!.textContent).toBe("Watched, with no goals: nothing to track, and that's fine.");
     expect($(".reveal").textContent).not.toMatch(/NaN/);
+    // Going back, the felt scores show where they were set, and can't be moved.
+    await clickText("Back");
+    expect(step()).toBe("commit");
+    expect($(".step-commit").textContent).toContain("Your felt scores are set.");
     await clickText("Continue");
-
-    expect(step()).toBe("memories");
-    type($("input[aria-label='A new memory']") as HTMLInputElement, "A long walk on the first warm day");
+    expect(step()).toBe("reveal");
     await clickText("Continue");
 
     // The task still open is carried forward or dropped, with why.
     expect(step()).toBe("tasks");
     expect($(".task-review").textContent).toContain("File the taxes");
-    expect($(".task-review").textContent).not.toContain("Book the dentist");
     await clickText("Continue");
     expect(step()).toBe("tasks");
     await clickText("Carry forward");
     expect($(".task-decision .note").textContent).toMatch(/why/);
     type($("input[aria-label='Why, for File the taxes']") as HTMLInputElement, "Waiting on a form");
     await clickText("Carry forward");
-    expect(db.tasks[1].versions.at(-1)).toMatchObject({ quarter: "2027-Q2", status: "open", reason: "Waiting on a form", meetingId: meeting.id });
+    expect(db.tasks[0].versions.at(-1)).toMatchObject({ quarter: "2027-Q2", status: "open", reason: "Waiting on a form", meetingId: meeting.id });
     await clickText("Continue");
 
     // A change at the meeting needs a reason, and takes effect next quarter.
     expect(step()).toBe("changes");
-    await clickText("Change Work");
-    type($("input[aria-label='Area name']") as HTMLInputElement, "Career");
+    await clickText("Change Career");
+    type($("input[aria-label='Area name']") as HTMLInputElement, "Craft");
     await submit($(".goal-form") as HTMLFormElement);
     expect($(".goal-form .note").textContent).toMatch(/why/);
     type($(".goal-form input[aria-label='Why']") as HTMLInputElement, "It is more than the job");
     await submit($(".goal-form") as HTMLFormElement);
-    expect(db.categories[0].versions.at(-1)).toMatchObject({ name: "Career", effectiveOn: "2027-03-29", meetingId: meeting.id, reason: "It is more than the job" });
+    expect(db.categories[0].versions.at(-1)).toMatchObject({ name: "Craft", effectiveOn: "2027-03-29", meetingId: meeting.id, reason: "It is more than the job" });
     await clickText("Continue");
 
     expect(step()).toBe("focus");
@@ -644,16 +824,17 @@ describe("the interface, end to end", () => {
     db.folderProblem = null;
     expect(meeting.finishedAt).not.toBeNull();
     expect($("h1").textContent).toBe("A small stone is laid.");
+    expect($(".step-laid .duration").textContent).toMatch(/^This meeting took (a few minutes|about .+)\.$/);
     expect($(".report-status").textContent).toBe("The file couldn't be written (no space left). Waystone keeps its own copy, so nothing is lost.");
     const report = db.reports.find((r: any) => r.meetingId === meeting.id);
     expect(report.fileName).toBe("2027-03-24 Waystone, a small stone (Q1 2027).md");
     expect(report.markdown).toContain("# A small stone: Q1 2027");
     expect(report.markdown).toContain("| **Overall** | 70 |");
-    expect(report.markdown).toContain("| Home | 60 | – | Watched, with no goals: nothing to track, and that's fine. |");
+    expect(report.markdown).toContain("| Housekeeping | 60 | – | Watched, with no goals: nothing to track, and that's fine. |");
     expect(report.markdown).not.toMatch(/NaN/);
     expect(report.markdown).toContain("Answer 1");
     expect(report.markdown).toContain("- A long walk on the first warm day");
-    expect(report.markdown).toContain("Work changed 29 Mar: renamed to Career: It is more than the job");
+    expect(report.markdown).toContain("Career changed 29 Mar: renamed to Craft: It is more than the job");
     expect(report.markdown).toContain("Carried the task File the taxes forward to Q2 2027: Waiting on a form");
     expect(report.markdown).toContain("The focus: **Body**.");
     expect(report.markdown).not.toContain("Elevated");
@@ -662,17 +843,10 @@ describe("the interface, end to end", () => {
     expect($(".countdown").textContent).toBe("Quarterly meeting in 91 days, on 23 June.");
   });
 
-  it("holds the yearly meeting over two days, sharpening the trajectory with reasons", async () => {
+  it("holds the yearly meeting in two halves, sharpening the trajectory with reasons", async () => {
     const { renderDashboard } = await import("../../app/src/screens/dashboard.ts");
     const { createClient } = await import("../../app/src/data/client.ts");
     const step = () => db.steps.at(-1)?.step;
-    const lockAll = async (score: string) => {
-      for (const box of $$(".felt")) {
-        type(box.querySelector(".felt-score") as HTMLInputElement, score);
-        (box.querySelector("button") as HTMLElement).click();
-        await tick();
-      }
-    };
     vi.setSystemTime(new Date(2027, 11, 30, 10));
     await renderDashboard($("#app"), createClient());
     await tick();
@@ -694,46 +868,57 @@ describe("the interface, end to end", () => {
     await clickText("Start the meeting");
     const meeting = db.meetings.at(-1);
     expect(meeting).toMatchObject({ kind: "yearly", periodStart: "2027-01-01" });
-    expect($(".step-day").textContent).toBe("2027, day one: looking back");
+    expect($(".step-day").textContent).toBe("2027, first half: looking back");
     await clickText("Begin");
-    while (step()?.startsWith("question:")) {
-      type($("textarea") as HTMLTextAreaElement, "Words");
+    while (step()?.startsWith("question:") || step()?.startsWith("memory:")) {
+      if (step()!.startsWith("memory:")) await clickText("Skip this one");
+      else {
+        fillAll(() => "Words");
+        await clickText("Continue");
+      }
+    }
+    expect(step()).toBe("felt-overall");
+    await setSlider(65);
+    await clickText("Continue");
+    while (step()?.startsWith("felt-")) {
+      for (const slider of $$("[role='slider']")) await setSlider(65, slider);
       await clickText("Continue");
     }
-    for (const felt of ["felt-overall", "felt-categories", "felt-goals"]) {
-      expect(step()).toBe(felt);
-      await lockAll("65");
-      await clickText("Continue");
-    }
+    expect(step()).toBe("commit");
+    await clickText("Show what I tracked");
     expect(step()).toBe("reveal");
     await clickText("Show the rest");
     await clickText("Continue");
-    await clickText("Continue");
     expect(step()).toBe("send-off");
-    expect($(".duration").textContent).toMatch(/^Today took/);
-    await clickText("Start day two");
-    expect($(".step-day").textContent).toBe("2027, day two: looking forward");
+    expect($("h1").textContent).toBe("Halfway");
+    expect($(".duration").textContent).toMatch(/^So far:/);
+    await clickText("Carry on now");
+    expect($(".step-day").textContent).toBe("2027, second half: looking forward");
     await clickText("Begin");
     expect(step()).toBe("tasks");
     type($("input[aria-label='Why, for File the taxes']") as HTMLInputElement, "Done another way");
     await clickText("Drop");
-    expect(db.tasks[1].versions.at(-1)).toMatchObject({ status: "dropped", reason: "Done another way" });
+    expect(db.tasks[0].versions.at(-1)).toMatchObject({ status: "dropped", reason: "Done another way" });
     await clickText("Continue");
     expect(step()).toBe("changes");
     await clickText("Continue");
     expect(step()).toBe("vision");
-    expect(($("textarea") as HTMLTextAreaElement).value).toBe("A quiet house by the sea, near friends");
-    type($("textarea") as HTMLTextAreaElement, "A quiet house by the sea, with a boat");
+    expect(($("textarea[aria-label='Your 30-year vision']") as HTMLTextAreaElement).value).toBe("A quiet house by the sea, near friends");
+    expect(($("textarea[aria-label='Your 30-year vision, for Craft']") as HTMLTextAreaElement).value).toBe("Work I'm proud of, on my own terms");
+    type($("textarea[aria-label='Your 30-year vision']") as HTMLTextAreaElement, "A quiet house by the sea, with a boat");
     await clickText("Continue");
     expect($(".step > .note").textContent).toMatch(/why/);
     type($("input[aria-label='Why it changed']") as HTMLInputElement, "Sailing stuck");
     await clickText("Continue");
     expect(step()).toBe("ten-year");
-    const vision = db.trajectory.find((t: any) => t.kind === "vision");
+    const vision = db.trajectory.find((t: any) => t.kind === "vision" && t.categoryId === null);
     expect(vision.versions.at(-1)).toMatchObject({ text: "A quiet house by the sea, with a boat", reason: "Sailing stuck", effectiveOn: "2028-01-01", meetingId: meeting.id });
     await clickText("Continue");
     await clickText("Continue");
-    expect(step()).toBe("stepping-stones");
+    expect(step()).toBe("stones-far");
+    expect(($("input[aria-label='Stepping stone 1']") as HTMLInputElement).value).toBe("Move to the coast");
+    await clickText("Continue");
+    expect(step()).toBe("stones-near");
     await clickText("Continue");
     expect(step()).toBe("focus");
     $$(".segment").find((b) => b.textContent === "No single focus")!.click();

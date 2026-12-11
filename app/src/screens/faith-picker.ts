@@ -7,25 +7,8 @@
 import type { FaithPreference } from "../data/types.ts";
 import { FAITH_CHOICES, FAITH_QUESTION, GENERAL, GENERAL_TEXT, TRADITION_QUESTION, traditionName } from "../logic/faith.ts";
 import { h } from "../ui/dom.ts";
+import { choices } from "../ui/inputs.ts";
 import { TRADITIONS } from "./questions.ts";
-
-/** A row of choices, each with a short line on what it means; the picked one pressed. */
-function choices<V extends string>(label: string, options: readonly { value: V; text: string; detail?: string }[], current: V | undefined, onPick: (value: V) => void): HTMLElement {
-  const group = h("div", { class: "segmented choices", role: "group", "aria-label": label });
-  const draw = (picked: V | undefined) =>
-    group.replaceChildren(
-      ...options.map((o) =>
-        h(
-          "button",
-          { type: "button", class: "segment choice", "aria-pressed": String(o.value === picked), onclick: () => (draw(o.value), onPick(o.value)) },
-          h("span", { class: "choice-text" }, o.text),
-          o.detail ? h("span", { class: "choice-detail" }, o.detail) : null,
-        ),
-      ),
-    );
-  draw(current);
-  return group;
-}
 
 /**
  * The question, and the tradition question when it applies. `current` is

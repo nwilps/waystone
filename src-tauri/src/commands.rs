@@ -109,13 +109,40 @@ pub fn list_memories(db: State<Database>, meeting_id: String) -> Result<Vec<stor
 }
 
 #[tauri::command]
-pub fn add_memory(db: State<Database>, meeting_id: String, text: String) -> Result<store::Memory> {
-    with(&db, |c| store::add_memory(c, &meeting_id, &text))
+pub fn list_all_memories(db: State<Database>) -> Result<Vec<store::Memory>> {
+    with(&db, |c| store::all_memories(c))
 }
 
 #[tauri::command]
-pub fn edit_memory(db: State<Database>, id: String, text: String) -> Result<()> {
-    with(&db, |c| store::edit_memory(c, &id, &text))
+pub fn add_memory(db: State<Database>, input: store::NewMemory) -> Result<store::Memory> {
+    with(&db, |c| store::add_memory(c, &input))
+}
+
+#[tauri::command]
+pub fn edit_memory(db: State<Database>, id: String, text: String, year: Option<i64>) -> Result<()> {
+    with(&db, |c| store::edit_memory(c, &id, &text, year))
+}
+
+#[tauri::command]
+pub fn set_memory_on_dashboard(db: State<Database>, id: String, on: bool) -> Result<()> {
+    with(&db, |c| store::set_memory_on_dashboard(c, &id, on))
+}
+
+#[tauri::command]
+pub fn list_memory_spots(
+    db: State<Database>,
+    meeting_id: String,
+) -> Result<Vec<store::MemorySpot>> {
+    with(&db, |c| store::memory_spots(c, &meeting_id))
+}
+
+#[tauri::command]
+pub fn save_memory_spots(
+    db: State<Database>,
+    meeting_id: String,
+    spots: Vec<store::NewMemorySpot>,
+) -> Result<Vec<store::MemorySpot>> {
+    with(&db, |c| store::save_memory_spots(c, &meeting_id, &spots))
 }
 
 #[tauri::command]
@@ -134,6 +161,20 @@ pub fn enter_felt_score(
     input: store::NewFeltScore,
 ) -> Result<store::FeltScore> {
     with(&db, |c| store::enter_felt_score(c, &input))
+}
+
+#[tauri::command]
+pub fn commit_felt_scores(
+    db: State<Database>,
+    meeting_id: String,
+    scores: Vec<store::FeltToCommit>,
+) -> Result<Vec<store::FeltScore>> {
+    with(&db, |c| store::commit_felt_scores(c, &meeting_id, &scores))
+}
+
+#[tauri::command]
+pub fn list_drafts(db: State<Database>, prefix: String) -> Result<Vec<store::Draft>> {
+    with(&db, |c| store::drafts(c, &prefix))
 }
 
 #[tauri::command]
@@ -381,6 +422,11 @@ pub fn set_report_folder(db: State<Database>, folder: Option<String>) -> Result<
 #[tauri::command]
 pub fn set_early_meetings(db: State<Database>, on: bool) -> Result<store::Settings> {
     with(&db, |c| store::set_early_meetings(c, on))
+}
+
+#[tauri::command]
+pub fn set_signals_offered(db: State<Database>, on: bool) -> Result<store::Settings> {
+    with(&db, |c| store::set_signals_offered(c, on))
 }
 
 /// Asks for the report folder with the system's folder picker. Cancelling

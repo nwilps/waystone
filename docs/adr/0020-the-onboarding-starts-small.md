@@ -3,6 +3,9 @@
 *Decided 2026-12-09 with Noah. Changes ADR-0018: the goals suggested per area, the load check's
 tone and thresholds, and how an area with no goals is shown.*
 
+*Changed by ADR-0026: "No goal here yet" is the "Just watch it for now" card, and four to six
+areas is the suggestion.*
+
 **Not every area needs a goal to start.** The areas step and the guided goals say so plainly: an
 area can have no goals at all and simply be watched for a quarter. Each area's goals page has a "No
 goal here yet" button, shown while the area has none, which moves on to the next area the way

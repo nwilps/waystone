@@ -1,6 +1,6 @@
 /**
  * The Past view (ADR-0015): the stones laid so far, newest first, each with
- * its report. Waystone keeps an untouched copy of every report (ADR-0002), so
+ * its report; and the pool of every memory (ADR-0024). Waystone keeps an untouched copy of every report (ADR-0002), so
  * one deleted or changed beyond recognition can be written out again.
  *
  * Charts of past quarters and the cairn-shaped history come later
@@ -10,9 +10,11 @@ import { FileText } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Meeting, ReportCopy } from "../data/types.ts";
 import { slotOf } from "../logic/meetings.ts";
+import { localDay } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, fill, h, longDay, note } from "../ui/dom.ts";
 import { writeMissingReport } from "./report-writer.ts";
+import { memoriesPool } from "./memories.ts";
 import { reportWords } from "./stone-laid.ts";
 
 /** "The first meeting", "Q1 2027 meeting", "2027 yearly meeting". */
@@ -52,6 +54,7 @@ export async function pastDialog(client: Client): Promise<void> {
   };
   fill(
     dialog.body,
+    h("h3", {}, "Stones"),
     held.length === 0
       ? h("p", {}, "Nothing here yet.")
       : h("ul", { class: "plan-list" }, held.map((m) => row(m, reports.find((r) => r.meetingId === m.id)))),
@@ -60,5 +63,7 @@ export async function pastDialog(client: Client): Promise<void> {
       : held.some((m) => m.kind === "quarterly")
         ? null
         : h("p", { class: "quiet" }, "Each meeting lays a stone here, starting with your first quarterly meeting."),
+    h("h3", {}, "Memories"),
+    await memoriesPool(client, localDay()),
   );
 }

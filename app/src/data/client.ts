@@ -32,15 +32,33 @@ export function createClient(invoke: Invoke = tauriInvoke) {
       invoke<void>("save_answer", { meetingId, bucket, prompt, answer }),
 
     listMemories: (meetingId: string) => invoke<T.Memory[]>("list_memories", { meetingId }),
-    addMemory: (meetingId: string, text: string) => invoke<T.Memory>("add_memory", { meetingId, text }),
-    editMemory: (id: string, text: string) => invoke<void>("edit_memory", { id, text }),
+    /** Every memory, from every meeting and the dashboard, newest first (ADR-0024). */
+    listAllMemories: () => invoke<T.Memory[]>("list_all_memories"),
+    addMemory: (input: T.NewMemory) => invoke<T.Memory>("add_memory", { input }),
+    /** A memory's words, and its year when given. Fixed once its meeting is over. */
+    editMemory: (id: string, text: string, year?: number | null) => invoke<void>("edit_memory", { id, text, year: year ?? null }),
+    /** Whether the memory may be the dashboard's memory of the day; changeable any time. */
+    setMemoryOnDashboard: (id: string, on: boolean) => invoke<void>("set_memory_on_dashboard", { id, on }),
     removeMemory: (id: string) => invoke<void>("remove_memory", { id }),
+    listMemorySpots: (meetingId: string) => invoke<T.MemorySpot[]>("list_memory_spots", { meetingId }),
+    /** Saves a meeting's memory prompts once; later calls return the first ones. */
+    saveMemorySpots: (meetingId: string, spots: readonly T.NewMemorySpot[]) =>
+      invoke<T.MemorySpot[]>("save_memory_spots", { meetingId, spots }),
 
     listFeltScores: (meetingId: string) => invoke<T.FeltScore[]>("list_felt_scores", { meetingId }),
     enterFeltScore: (input: T.NewFeltScore) => invoke<T.FeltScore>("enter_felt_score", { input }),
+    /**
+     * Sets felt scores for good (ADR-0023): enters each one not already set
+     * and clears the meeting's felt drafts (`felt:<meetingId>:…`), together
+     * or not at all. Returns every felt score of the meeting.
+     */
+    commitFeltScores: (meetingId: string, scores: readonly T.FeltToCommit[]) =>
+      invoke<T.FeltScore[]>("commit_felt_scores", { meetingId, scores }),
 
     getDraft: (key: string) => invoke<string | null>("get_draft", { key }),
     saveDraft: (key: string, text: string | null) => invoke<void>("save_draft", { key, text }),
+    /** Every draft whose key starts with `prefix`. */
+    listDrafts: (prefix: string) => invoke<T.Draft[]>("list_drafts", { prefix }),
 
     listCategories: () => invoke<T.Category[]>("list_categories"),
     saveCategoryVersion: (input: T.NewCategoryVersion) => invoke<T.Category>("save_category_version", { input }),
@@ -87,6 +105,7 @@ export function createClient(invoke: Invoke = tauriInvoke) {
     setReportFolder: (folder: string | null) => invoke<T.Settings>("set_report_folder", { folder }),
     chooseReportFolder: () => invoke<T.Settings>("choose_report_folder"),
     setEarlyMeetings: (on: boolean) => invoke<T.Settings>("set_early_meetings", { on }),
+    setSignalsOffered: (on: boolean) => invoke<T.Settings>("set_signals_offered", { on }),
 
     listReports: () => invoke<T.ReportCopy[]>("list_reports"),
     saveReport: (meetingId: string, fileName: string, markdown: string) =>

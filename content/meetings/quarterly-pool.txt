@@ -4,6 +4,12 @@
 # for each meeting, avoiding recent repeats. One question per line, grouped
 # under a [bucket] line; bucket names are never shown.
 #
+# Follow-ups (ADR-0026): a line starting with "+ " directly under a question
+# is a follow-up, shown on the same screen as its own field and saved as its
+# own answer under the same bucket. A question drawn from the pool brings its
+# follow-ups with it. A hard question is used sparingly: as a gentle
+# follow-up, and never as the first question of a meeting.
+#
 # Tags (ADR-0021): a question can end with quiet @tags, and a [bucket] line
 # can too, tagging every question under it. Tags are never shown. Untagged
 # questions are for everyone, gratitude included. @spiritual is for
@@ -14,16 +20,20 @@
 
 [time]
 Where did most of your time go?
++ Is that where you would like it to have gone?
 What took less time than you expected?
 What did you keep putting off?
++ What would make it easier to begin?
 
 [energy]
 What gave you energy?
 What drained you?
++ Only if you'd like: was there a day it all felt like too much? What helped, or would have?
 
 [people]
 Who did you spend the most time with?
 Who would you like to see more of?
++ What is one small way to make that happen?
 
 [learning]
 What did you learn?
@@ -32,6 +42,7 @@ What surprised you?
 [meaning] @spiritual
 What gave this quarter some meaning?
 When did you find some stillness?
++ What brought you there?
 
 [faith] @faith
 Where did you notice God at work this quarter?
@@ -39,3 +50,4 @@ How was your prayer life this quarter?
 
 [faith-christian] @faith:christian
 Which passage of Scripture spoke to you this quarter?
++ What was it about those words?

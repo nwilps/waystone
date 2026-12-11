@@ -1,35 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { GOALS_PER_AREA, GOAL_QUESTIONS, NO_GOAL_YET, WATCHING, areaProgress, areaPrompt, goalCountWords, whatHundredMeans } from "../../../app/src/logic/guided-goals.ts";
+import { GOALS_PER_AREA, GOAL_KINDS, NO_GOAL_YET, PRIORITY_WORDS, WATCHING, areaProgress, areaPrompt, goalCountWords, priorityQuestion, whatHundredMeans } from "../../../app/src/logic/guided-goals.ts";
 import { STYLE_CHOICES } from "../../../app/src/logic/styles.ts";
 
-describe("the guided goals (ADR-0018)", () => {
-  it("open each area with a free-write and say where you are", () => {
-    expect(areaPrompt("Health", 2027)).toBe("What would make 2027 a great year for Health?");
+describe("the guided goals (ADR-0018, ADR-0026)", () => {
+  it("open each area with one small field, picturing it, and say where you are", () => {
+    expect(areaPrompt("Health", 2027)).toBe("Picture the end of 2027. What is one thing that would tell you Health went well?");
     expect(areaProgress(1, 5)).toBe("Area 2 of 5");
   });
 
-  it("pick a style by a plain question, covering every goal style and tasks", () => {
-    expect(GOAL_QUESTIONS.map((q) => q.question)).toEqual([
-      "Something you do regularly?",
-      "Something to do less of?",
-      "A finish line you can measure?",
-      "Hard to measure, judged by feel?",
-      "A one-off job?",
+  it("pick the kind of goal from cards, each with a short name and a real example, covering every goal style", () => {
+    expect(GOAL_KINDS.map((k) => [k.name, k.example])).toEqual([
+      ["Regular habit", "Run 3 times a week"],
+      ["Do less of", "No more than 2 takeout meals a week"],
+      ["Finish line", "Write 50,000 words"],
+      ["Judged by feel", "Feel calmer at work, rated daily"],
     ]);
-    const offered = GOAL_QUESTIONS.flatMap((q) => q.choices).sort();
-    expect(offered).toEqual(STYLE_CHOICES.map((c) => c.key).filter((k) => k !== "signal").sort());
+    const offered = GOAL_KINDS.flatMap((k) => k.choices).sort();
+    // One-off tasks are added from the dashboard, and Signals at the first check-in.
+    expect(offered).toEqual(STYLE_CHOICES.map((c) => c.key).filter((k) => k !== "signal" && k !== "task").sort());
+  });
+
+  it("ask priority as a plain question", () => {
+    expect(priorityQuestion("Health")).toBe("Within Health, how much does this one count?");
+    expect(PRIORITY_WORDS.map((p) => [p.text, p.value])).toEqual([["A little", "Low"], ["Some", "Medium"], ["A lot", "High"]]);
   });
 
   it("suggest one goal an area, without stopping more (ADR-0020)", () => {
     expect(GOALS_PER_AREA.suggested).toBe(1);
-    expect(goalCountWords(0)).toBe("Pull one goal out of what you wrote, if one stands out. Or none yet: this area can simply be watched for a quarter.");
+    expect(goalCountWords(0)).toBe("One goal is plenty, if one stands out. Or none yet: this area can simply be watched for a quarter.");
     expect(goalCountWords(1)).toBe("One is plenty to start. You can add more at any quarterly meeting.");
     expect(goalCountWords(2)).toMatch(/^That's 2\. You can keep them all/);
     expect(goalCountWords(5)).toMatch(/^That's 5\./);
   });
 
   it("let an area go with no goal, shown plainly as watched", () => {
-    expect(NO_GOAL_YET).toBe("No goal here yet");
+    expect(NO_GOAL_YET).toBe("Just watch it for now");
     expect(WATCHING).toBe("Watching this quarter");
     // None of the words for zero goals ask for one.
     expect(goalCountWords(0)).not.toMatch(/please|need|must|at least/i);
