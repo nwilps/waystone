@@ -21,11 +21,10 @@
  * and the resume rule live in `logic/meetings.ts`.
  */
 import { ArrowRight, FastForward, Pause, X } from "lucide";
-import quarterlyScript from "../../../content/meetings/quarterly-script.txt?raw";
-import yearlyScript from "../../../content/meetings/yearly-script.txt?raw";
 import type { Client } from "../data/client.ts";
 import type { Category, FeltScore, Meeting, MeetingState, MemorySpot, Profile, StepReached } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
+import { contentText } from "../logic/content-files.ts";
 import { headed, parseScript, type Prompt } from "../logic/content.ts";
 import { DRAW, drawQuestions } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
@@ -51,7 +50,6 @@ import { memoryStep, stonesStep, trajectoryStep, writingStep, type AreaLine } fr
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
-const SCRIPTS: Readonly<Record<MeetingKind, string>> = { quarterly: quarterlyScript, yearly: yearlyScript };
 
 /**
  * The meeting's random questions: drawn once, when it starts, from the
@@ -141,7 +139,7 @@ function script(context: Context, section: string): string[] {
     year: slot.label,
     "next-year": yearly ? String(Number(slot.label) + 1) : slot.planQuarter.slice(0, 4),
   };
-  return parseScript(SCRIPTS[slot.kind], fill).get(section) ?? [];
+  return parseScript(contentText(`meetings/${slot.kind}-script.txt`), fill).get(section) ?? [];
 }
 
 async function pageFor(step: string, context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {

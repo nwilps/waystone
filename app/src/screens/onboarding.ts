@@ -24,11 +24,11 @@
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
 import { Ban, Eye, Flag, Merge, Pause, Pencil, Plus, Repeat, Sparkles, Stone, X } from "lucide";
-import scriptText from "../../../content/onboarding/script.txt?raw";
 import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
 import { birthDateParts, parseBirthDate } from "../logic/birth-date.ts";
+import { contentText } from "../logic/content-files.ts";
 import { fieldsOf, headed, parseScript, type Prompt } from "../logic/content.ts";
 import { drawFields } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
@@ -178,7 +178,7 @@ function script(context: Context, section: string): string[] {
     year: context.years.reviewLabel,
     "next-year": String(context.years.planYear),
   };
-  return parseScript(scriptText, fill).get(section) ?? [];
+  return parseScript(contentText("onboarding/script.txt"), fill).get(section) ?? [];
 }
 
 /** A screen that only explains: its heading and words from the script, and anything to show with them. */

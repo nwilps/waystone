@@ -9,15 +9,7 @@
  * each step are written here, and a test checks every step has both.
  * Pure: no DOM.
  */
-import onboardingScript from "../../../content/onboarding/script.txt?raw";
-import onboardingPromptsText from "../../../content/onboarding/day-one-prompts.txt?raw";
-import quarterlyPool from "../../../content/meetings/quarterly-pool.txt?raw";
-import quarterlyQuestionnaire from "../../../content/meetings/quarterly-questionnaire.txt?raw";
-import quarterlyScript from "../../../content/meetings/quarterly-script.txt?raw";
-import yearlyPool from "../../../content/meetings/yearly-pool.txt?raw";
-import yearlyQuestionnaire from "../../../content/meetings/yearly-questionnaire.txt?raw";
-import yearlyScript from "../../../content/meetings/yearly-script.txt?raw";
-import nudgesText from "../../../content/memory-nudges.txt?raw";
+import { contentText } from "../logic/content-files.ts";
 import type { NewMemorySpot } from "../data/types.ts";
 import { parsePrompts, parseScript, parseSections, type Prompt } from "../logic/content.ts";
 import { DRAW } from "../logic/draw.ts";
@@ -57,12 +49,21 @@ export interface FlowSection {
 /** Invented example values for the placeholders. */
 export const EXAMPLE = { name: "Sam", year: "2026", quarter: "Q1 2027" } as const;
 
+// Read when drawn, so the map (and the wording editor's preview, ADR-0027) shows the words as they are now.
+const prompts = (path: string) => parsePrompts(contentText(path));
 const PROMPTS = {
-  onboarding: parsePrompts(onboardingPromptsText),
-  quarterly: { questionnaire: parsePrompts(quarterlyQuestionnaire), pool: parsePrompts(quarterlyPool) },
-  yearly: { questionnaire: parsePrompts(yearlyQuestionnaire), pool: parsePrompts(yearlyPool) },
+  get onboarding() {
+    return prompts("onboarding/day-one-prompts.txt");
+  },
+  get quarterly() {
+    return { questionnaire: prompts("meetings/quarterly-questionnaire.txt"), pool: prompts("meetings/quarterly-pool.txt") };
+  },
+  get yearly() {
+    return { questionnaire: prompts("meetings/yearly-questionnaire.txt"), pool: prompts("meetings/yearly-pool.txt") };
+  },
 };
-const SCRIPTS: Readonly<Record<FlowKind, string>> = { onboarding: onboardingScript, quarterly: quarterlyScript, yearly: yearlyScript };
+/** Where each script lives under `content/`. */
+export const SCRIPT_PATHS: Readonly<Record<FlowKind, string>> = { onboarding: "onboarding/script.txt", quarterly: "meetings/quarterly-script.txt", yearly: "meetings/yearly-script.txt" };
 
 const pick = (prompts: readonly Prompt[], preview: Preview) => (preview === "every" ? [...prompts] : forPreference(prompts, preview));
 
@@ -73,7 +74,7 @@ const pick = (prompts: readonly Prompt[], preview: Preview) => (preview === "eve
 export function exampleSpotRows(questions: number): NewMemorySpot[] {
   let seed = 7;
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const nudges = parseSections(nudgesText).flatMap((s) => s.lines);
+  const nudges = parseSections(contentText("memory-nudges.txt")).flatMap((s) => s.lines);
   return drawMemorySpots(questions, nudges, random);
 }
 
@@ -210,7 +211,7 @@ function fillFor(kind: FlowKind): Record<string, string> {
 
 function onboardingSection(preview: Preview): FlowSection {
   const prompts = pick(PROMPTS.onboarding, preview);
-  const script = parseScript(SCRIPTS.onboarding, fillFor("onboarding"));
+  const script = parseScript(contentText(SCRIPT_PATHS.onboarding), fillFor("onboarding"));
   const steps = onboardingSteps(prompts.length, exampleSpots(prompts.length)).map((step): FlowStep => {
     const reflect = reflectIndex(step);
     // The first reflection carries the reflect script; the review ends with the reveal's.
@@ -241,7 +242,7 @@ function onboardingSection(preview: Preview): FlowSection {
 function meetingSection(kind: MeetingKind, preview: Preview): FlowSection {
   const questionnaire = pick(PROMPTS[kind].questionnaire, preview);
   const pool = pick(PROMPTS[kind].pool, preview);
-  const script = parseScript(SCRIPTS[kind], fillFor(kind));
+  const script = parseScript(contentText(SCRIPT_PATHS[kind]), fillFor(kind));
   const count = questionnaire.length + DRAW.count[kind];
   const steps = meetingSteps(kind, count, exampleSpots(count)).map((step): FlowStep => {
     const index = questionIndex(step);

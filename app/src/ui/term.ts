@@ -5,11 +5,14 @@
  * never linked before the screen that teaches them; which ones may be linked
  * is decided in `logic/glossary.ts`.
  */
-import glossaryText from "../../../content/glossary.txt?raw";
+import { contentText } from "../logic/content-files.ts";
 import { linkWords, parseGlossary } from "../logic/glossary.ts";
 import { h } from "./dom.ts";
 
-export const GLOSSARY = parseGlossary(glossaryText);
+/** Each word's reminder, as the glossary has it now. */
+const glossary = () => parseGlossary(contentText("glossary.txt"));
+
+export const GLOSSARY = glossary();
 
 /** Every word the glossary holds. */
 export const ALL_WORDS: readonly string[] = [...GLOSSARY.keys()];
@@ -20,7 +23,7 @@ export const ALL_WORDS: readonly string[] = [...GLOSSARY.keys()];
  * are; a screen reader hears it as the word's description.
  */
 export function term(text: string, word: string): HTMLElement {
-  const tip = GLOSSARY.get(word) ?? "";
+  const tip = glossary().get(word) ?? "";
   const element = h("span", { class: "term", tabindex: 0, "data-tip": tip, "aria-description": tip }, text);
   element.addEventListener("click", () => element.classList.toggle("term-open"));
   element.addEventListener("keydown", (event) => {
