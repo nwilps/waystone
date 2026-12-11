@@ -4,10 +4,11 @@
  * and what the user enters; a preview of each faith preference; Copy and Save
  * as Markdown; and "Jump here" into a scratch run. Temporary.
  */
-import { ArrowLeft, Copy, Footprints, Save } from "lucide";
+import { ArrowLeft, Copy, Flag, Footprints, Save } from "lucide";
 import type { Client } from "../data/client.ts";
 import { TRADITIONS } from "../screens/questions.ts";
-import { button, fill, h, note } from "../ui/dom.ts";
+import { button, fill, h, icon, note } from "../ui/dom.ts";
+import { CHANGE_LIST_PATH, emptyChangeList, flagOf, flagWords, parseChangeList } from "./changes.ts";
 import { dayWords, flowMap, flowMarkdown, previewIndex, previews, type FlowStep, type Preview } from "./flow-map.ts";
 import { jumpHere } from "./scratch.ts";
 import type { Prompt } from "../logic/content.ts";
@@ -31,6 +32,8 @@ export async function renderFlowMap(root: HTMLElement, client: Client, onBack: (
   let chosen = chosenAt ?? previewIndex(options, profile!.faith, profile!.tradition, TRADITIONS);
   const problem = note();
   problem.say(message);
+  // Screens flagged in the wording editor's change list carry a marker (ADR-0027).
+  const changes = await client.devReadContent(CHANGE_LIST_PATH).then(parseChangeList, () => emptyChangeList());
   const select = h("select", { "aria-label": "Questions for" }, options.map((o, i) => h("option", { value: String(i), selected: i === chosen }, o.label)));
   const sections = h("div", { class: "dev-flow-sections" });
   const preview = (): Preview => options[chosen]!.preview;
@@ -38,13 +41,20 @@ export async function renderFlowMap(root: HTMLElement, client: Client, onBack: (
 
   const stepCard = (step: FlowStep, n: number) => {
     const said = note();
+    const flag = flagOf(changes, `${step.kind}/${step.step}`);
     return h(
       "article",
       { class: "dev-flow-step" },
       h(
         "header",
         { class: "plan-item" },
-        h("h3", {}, `${n}. ${step.name}`, h("span", { class: "entry-detail" }, ` ${dayWords(step) ? `${dayWords(step)} · ` : ""}${step.step}`)),
+        h(
+          "h3",
+          {},
+          `${n}. ${step.name}`,
+          h("span", { class: "entry-detail" }, ` ${dayWords(step) ? `${dayWords(step)} · ` : ""}${step.step}`),
+          flag ? h("span", { class: "dev-flag", title: flag.note || null }, " ", icon(Flag), ` Flagged: ${flagWords(flag)}`) : null,
+        ),
         button("Jump here", async () => {
           let why: string | null;
           try {

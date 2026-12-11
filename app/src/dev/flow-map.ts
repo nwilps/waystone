@@ -201,7 +201,7 @@ function sectionOf(step: string): string {
   return step;
 }
 
-function fillFor(kind: FlowKind): Record<string, string> {
+export function fillFor(kind: FlowKind): Record<string, string> {
   const year = Number(EXAMPLE.year);
   if (kind === "onboarding") return { name: EXAMPLE.name, year: EXAMPLE.year, "next-year": String(year + 1) };
   // As the meeting screen fills them: a quarter's "year" is its label.
