@@ -4,6 +4,8 @@
 
 *Added to by ADR-0017: a fresh install opens on the dashboard, empty until the first meeting.*
 
+*Added to by ADR-0024: a memory of the day on the dashboard, and a Memories pool in Past.*
+
 **The dashboard is the home screen:** today's check-in, goals by category with this week's plain
 counts only (ADR-0010), Signals to rate, and a countdown to the next meeting. Fast and plain on
 purpose.

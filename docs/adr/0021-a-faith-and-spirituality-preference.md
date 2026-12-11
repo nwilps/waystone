@@ -3,6 +3,9 @@
 *Decided 2026-12-09 with Noah. Adds to ADR-0004's content files (quiet tags) and to ADR-0012's
 first screen.*
 
+*Changed by ADR-0026: the question has its own screen, after the name and birth date, in new
+words.*
+
 **Asked on the first screen, after the name and birthday.** "Some reflections can touch on faith
 and spirituality. What would you like?"
 

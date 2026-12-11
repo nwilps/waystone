@@ -2,6 +2,9 @@
 
 *Decided 2026-12-08 with Noah. Amends ADR-0007's running progress. The felt-score scale is set by ADR-0012.*
 
+*Changed by ADR-0023: felt scores are no longer locked as they are entered; they are drafts
+until a calm screen just before the reveal, and are set on a slider.*
+
 The current quarter's scores stay hidden until its meeting.
 
 - **During the quarter**, each goal shows only this week's progress in plain counts ("3 of 4
