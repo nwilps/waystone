@@ -25,6 +25,7 @@ import type { Client } from "../data/client.ts";
 import type { Category, FeltScore, Meeting, MeetingState, MemorySpot, Profile, StepReached } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
 import { contentText } from "../logic/content-files.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { headed, parseScript, type Prompt } from "../logic/content.ts";
 import { DRAW, drawQuestions } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
@@ -50,6 +51,7 @@ import { memoryStep, stonesStep, trajectoryStep, writingStep, type AreaLine } fr
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
+const t = copyFrom("interface/meetings.txt");
 
 /**
  * The meeting's random questions: drawn once, when it starts, from the
@@ -99,7 +101,7 @@ interface Context {
 
 export async function renderMeeting(root: HTMLElement, client: Client, meeting: Meeting, onDone: () => void): Promise<void> {
   const slot = slotOf(meeting);
-  if (!slot) throw new Error("Waystone doesn't know when that meeting belongs.");
+  if (!slot) throw new Error(t("common.no-slot"));
   const [questions, state, profile] = await Promise.all([questionDraw(client, meeting), client.getMeeting(meeting.id), client.getProfile()]);
   const all = [...meetingQuestions(meeting.kind, preferenceIn(profile)).questionnaire, ...questions];
   const spots = spotsFor(await memorySpots(client, meeting, all.length), all.length);
@@ -117,13 +119,13 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
       pageFor: (step, _arrived, goTo) => pageFor(step, context, goTo),
       label: (step) => {
         const day = meetingDayOf(meeting.kind, step);
-        if (day === null) return `The ${slot.label} meeting`;
-        return day === 1 ? `${slot.label}, first half: looking back` : `${slot.label}, second half: looking forward`;
+        if (day === null) return t("common.meeting-label", { label: slot.label });
+        return day === 1 ? t("common.first-half-label", { label: slot.label }) : t("common.second-half-label", { label: slot.label });
       },
       // Every Waystone word was taught at the onboarding (ADR-0026).
       words: () => ALL_WORDS,
       // Everything is saved already: leaving only closes the screen.
-      corner: () => h("div", { class: "corner" }, button("Leave for now", () => onDone(), { icon: Pause, className: "button quiet" })),
+      corner: () => h("div", { class: "corner" }, button(t("common.leave"),() => onDone(), { icon: Pause, className: "button quiet" })),
     },
     context.reached.length === 0 ? steps[0]! : resumeMeeting(steps, context.reached),
   );
@@ -147,7 +149,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
   const index = questionIndex(step);
   if (index !== null) {
     const prompt = context.questions[index]!;
-    return writingStep(client, meeting.id, prompt, `${index + 1} of ${context.questions.length}`, index === 0 ? script(context, "questions") : []);
+    return writingStep(client, meeting.id, prompt, t("question.progress", { number: index + 1, count: context.questions.length }), index === 0 ? script(context, "questions") : []);
   }
   const spotAt = memoryIndex(step);
   if (spotAt !== null) {
@@ -158,7 +160,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
   const onward = (name: string) => () => goTo(nextStep(context.steps, name) ?? name);
   switch (step) {
     case "opening":
-      return { lines: script(context, "opening"), body: [cairn(slot.kind === "yearly" ? 3 : 1)], nextText: "Begin" };
+      return { lines: script(context, "opening"), body: [cairn(slot.kind === "yearly" ? 3 : 1)], nextText: t("common.begin") };
     case "felt-overall":
       return feltOverallPage(context);
     case "felt-categories":
@@ -175,14 +177,14 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
       return {
         heading,
         lines,
-        body: [cairn(1), minutes === null ? null : h("p", { class: "duration" }, `So far: ${aboutDuration(minutes)}.`)],
-        nextText: "Carry on now",
+        body: [cairn(1), minutes === null ? null : h("p", { class: "duration" }, t("send-off.so-far", { duration: aboutDuration(minutes) }))],
+        nextText: t("send-off.carry-on"),
         quietNext: true,
-        aside: button("Stop here for now", () => context.onDone(), { icon: Pause, className: "button quiet" }),
+        aside: button(t("send-off.stop"),() => context.onDone(), { icon: Pause, className: "button quiet" }),
       };
     }
     case "day-two":
-      return { lines: script(context, "day-two"), body: [], nextText: "Begin" };
+      return { lines: script(context, "day-two"), body: [], nextText: t("common.begin") };
     case "tasks":
       return tasksPage(context);
     case "changes":
@@ -211,7 +213,7 @@ function ageLine(context: Context, kind: keyof typeof MARKS): string | null {
   const birthday = context.profile.birthday;
   if (!birthday) return null;
   const mark = markAge(birthday, Number(context.slot.label) + 1, MARKS[kind]);
-  return `By the end of ${mark.year} you'll be ${mark.age}.`;
+  return t("common.age-line", { year: mark.year, age: mark.age });
 }
 
 // ---------------------------------------------------------------- felt scores
@@ -240,7 +242,7 @@ function feltField(context: Context, state: Awaited<ReturnType<typeof feltState>
   const set = setFor(state.set, scope, id);
   const draft = state.drafts.get(key);
   let score = set?.score ?? draft?.score ?? null;
-  const why = withWhy ? h("textarea", { class: "writing short", rows: 2, "aria-label": `Why, for ${label}`, placeholder: "What made it feel that way? (if you like)", value: set?.note ?? draft?.note ?? "", disabled: !!set }) : null;
+  const why = withWhy ? h("textarea", { class: "writing short", rows: 2, "aria-label": t("felt-categories.why-label", { name: label }), placeholder: t("felt-categories.why-placeholder"), value: set?.note ?? draft?.note ?? "", disabled: !!set }) : null;
   const save = autosave(() => (score === null || set ? Promise.resolve() : context.client.saveDraft(key, feltDraftText({ score, note: why?.value.trim() || null }))));
   const slider = feltSlider({ label, value: score, fixed: !!set, onChange: (s) => ((score = s), save.change(undefined)) });
   why?.addEventListener("input", () => save.change(undefined));
@@ -248,12 +250,12 @@ function feltField(context: Context, state: Awaited<ReturnType<typeof feltState>
 }
 
 async function feltOverallPage(context: Context): Promise<Page> {
-  const field = feltField(context, await feltState(context), "overall", null, `How ${context.slot.label} felt`, false);
+  const field = feltField(context, await feltState(context), "overall", null, t("common.how-felt", { name: context.slot.label }), false);
   return {
     lines: script(context, "felt-overall"),
     body: [field.element],
     save: field.save,
-    ready: async () => (field.value() === null ? "Move the slider to where it felt, then let go." : null),
+    ready: async () => (field.value() === null ? t("common.move-slider") : null),
   };
 }
 
@@ -270,12 +272,12 @@ async function feltAreasPage(context: Context, onward: () => Promise<void>): Pro
     count: async () => (areas = await areasUnderReview(context)).length,
     render: async (index) => {
       const area = areas[index];
-      if (!area) return { body: [h("p", { class: "quiet" }, "No areas were tracked in this stretch.")] };
-      const field = feltField(context, await feltState(context), "category", area.id, `How ${area.name} felt`, true);
+      if (!area) return { body: [h("p", { class: "quiet" }, t("felt-categories.none"))] };
+      const field = feltField(context, await feltState(context), "category", area.id, t("common.how-felt", { name: area.name }), true);
       return {
-        body: [h("p", { class: "progress" }, `Area ${index + 1} of ${areas.length}`), h("h2", {}, area.name), field.element],
+        body: [h("p", { class: "progress" }, t("common.area-progress", { number: index + 1, count: areas.length })), h("h2", {}, area.name), field.element],
         save: field.save,
-        ready: async () => (field.value() === null ? "Move the slider to where it felt, then let go." : null),
+        ready: async () => (field.value() === null ? t("common.move-slider") : null),
       };
     },
     onward,
@@ -296,17 +298,17 @@ async function feltGoalsPage(context: Context, onward: () => Promise<void>): Pro
     count: async () => (areas = (await areasUnderReview(context)).filter((a) => a.goals.length > 0)).length,
     render: async (index) => {
       const area = areas[index];
-      if (!area) return { body: [h("p", { class: "quiet" }, "No goals were tracked in this stretch.")] };
+      if (!area) return { body: [h("p", { class: "quiet" }, t("felt-goals.none"))] };
       const state = await feltState(context);
-      const fields = area.goals.map((g) => ({ name: g.name, field: feltField(context, state, "goal", g.id, `How ${g.name} felt`, false) }));
+      const fields = area.goals.map((g) => ({ name: g.name, field: feltField(context, state, "goal", g.id, t("common.how-felt", { name: g.name }), false) }));
       return {
         body: [
-          h("p", { class: "progress" }, `Area ${index + 1} of ${areas.length}`),
+          h("p", { class: "progress" }, t("common.area-progress", { number: index + 1, count: areas.length })),
           h("h2", {}, area.name),
           h("ul", { class: "felt-list" }, fields.map((f) => h("li", {}, h("span", { class: "felt-name" }, f.name), f.field.element))),
         ],
         save: async () => void (await Promise.all(fields.map((f) => f.field.save()))),
-        ready: async () => (fields.every((f) => f.field.value() !== null) ? null : "Move each slider to where it felt, then let go."),
+        ready: async () => (fields.every((f) => f.field.value() !== null) ? null : t("felt-goals.move-sliders")),
       };
     },
     onward,
@@ -328,16 +330,16 @@ async function commitPage(context: Context): Promise<Page> {
   const done = setFor(state.set, "overall", null) && areas.every((a) => setFor(state.set, "category", a.id)) && state.drafts.size === 0;
   return {
     heading,
-    lines: done ? ["Your felt scores are set. Next, what you tracked."] : lines,
+    lines: done ? [t("commit.set")] : lines,
     body: [],
-    nextText: done ? "Continue" : "Show what I tracked",
+    nextText: done ? t("commit.continue") : t("commit.show"),
     ready: async () => {
       if (done) return null;
-      if (!has("overall", null)) return "Set how the whole stretch felt first: go back to it.";
+      if (!has("overall", null)) return t("commit.missing-overall");
       const missing = areas.find((a) => !has("category", a.id)) ?? null;
-      if (missing) return `Set how ${missing.name} felt first: go back to it.`;
+      if (missing) return t("commit.missing", { name: missing.name });
       const goal = areas.flatMap((a) => a.goals).find((g) => !has("goal", g.id));
-      if (goal) return `Set how ${goal.name} felt first: go back to it.`;
+      if (goal) return t("commit.missing", { name: goal.name });
       const drafts = await client.listDrafts(feltPrefix(meeting.id));
       await client.commitFeltScores(
         meeting.id,
@@ -358,8 +360,8 @@ function beatRow(beat: Beat): HTMLElement {
     "li",
     { class: `reveal-row reveal-${beat.kind}` },
     h("span", { class: "reveal-name" }, beat.kind === "goal" && beat.area ? h("span", { class: "entry-detail" }, `${beat.area} · `) : null, beat.name),
-    h("span", { class: "reveal-felt" }, h("span", { class: "chips-label" }, "felt"), shown(beat.felt)),
-    h("span", { class: "reveal-tracked" }, h("span", { class: "chips-label" }, "tracked"), shown(beat.tracked)),
+    h("span", { class: "reveal-felt" }, h("span", { class: "chips-label" }, t("reveal.felt")), shown(beat.felt)),
+    h("span", { class: "reveal-tracked" }, h("span", { class: "chips-label" }, t("reveal.tracked")), shown(beat.tracked)),
     h("span", { class: "reveal-words" }, beat.words),
     beat.overflow !== null ? h("span", { class: "reveal-overflow" }, overflowWords(beat.overflow)) : null,
   );
@@ -379,7 +381,7 @@ async function revealPage(context: Context): Promise<Page> {
   const seen = context.reached.filter((r) => r.step === "reveal").length > 1;
   let next = seen ? beats.length : 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const rest = button("Show the rest", () => {
+  const rest = button(t("reveal.show-rest"), () => {
     clearTimeout(timer);
     while (next < beats.length) list.append(beatRow(beats[next++]!));
     rest.remove();
@@ -409,14 +411,14 @@ async function tasksPage(context: Context): Promise<Page> {
   const draw = async () => {
     const [tasks, categories] = await Promise.all([client.listTasks(), client.listCategories()]);
     const review = tasksToReview(tasks, slot.reviewQuarters, meeting.id);
-    fill(list, review.length === 0 ? h("li", { class: "quiet" }, "No tasks were left open.") : review.map((r) => taskRow(r, categories)));
+    fill(list, review.length === 0 ? h("li", { class: "quiet" }, t("tasks.none")) : review.map((r) => taskRow(r, categories)));
   };
   const taskRow = (r: ReviewedTask, categories: readonly Category[]) => {
     const problem = note();
     const area = categories.find((c) => c.id === r.version.categoryId);
-    const reason = h("input", { type: "text", class: "wide", "aria-label": `Why, for ${r.version.title}`, placeholder: "Why? (it goes in the report)", value: r.decision ? r.version.reason ?? "" : "" });
+    const reason = h("input", { type: "text", class: "wide", "aria-label": t("tasks.why-label", { title: r.version.title }), placeholder: t("common.why-in-report"), value: r.decision ? r.version.reason ?? "" : "" });
     const decide = async (how: "carried" | "dropped") => {
-      if (!reason.value.trim()) return problem.say("Say why, so the record shows it.");
+      if (!reason.value.trim()) return problem.say(t("common.say-why"));
       try {
         await client.saveTaskVersion(
           how === "carried"
@@ -428,7 +430,7 @@ async function tasksPage(context: Context): Promise<Page> {
         problem.say(String(error));
       }
     };
-    const decided = r.decision === "carried" ? `Carried into ${quarterLabel(slot.planQuarter)}.` : r.decision === "dropped" ? "Dropped." : null;
+    const decided = r.decision === "carried" ? t("tasks.carried", { quarter: quarterLabel(slot.planQuarter) }) : r.decision === "dropped" ? t("tasks.dropped") : null;
     return h(
       "li",
       { class: "task-decision" },
@@ -436,15 +438,15 @@ async function tasksPage(context: Context): Promise<Page> {
         "span",
         {},
         r.version.title,
-        h("span", { class: "entry-detail" }, ` ${area ? latest(area)?.name ?? "" : ""}${r.version.dueOn ? `, due ${r.version.dueOn}` : ""}`),
+        h("span", { class: "entry-detail" }, ` ${area ? latest(area)?.name ?? "" : ""}${r.version.dueOn ? t("tasks.due", { date: r.version.dueOn }) : ""}`),
       ),
       decided ? h("span", { class: "felt-locked" }, decided) : null,
       reason,
       h(
         "div",
         { class: "actions" },
-        button("Carry forward", () => void decide("carried"), { icon: ArrowRight, className: r.decision === "carried" ? "button" : "button quiet" }),
-        button("Drop", () => void decide("dropped"), { icon: X, className: r.decision === "dropped" ? "button" : "button quiet" }),
+        button(t("tasks.carry"), () => void decide("carried"), { icon: ArrowRight, className: r.decision === "carried" ? "button" : "button quiet" }),
+        button(t("tasks.drop"),() => void decide("dropped"), { icon: X, className: r.decision === "dropped" ? "button" : "button quiet" }),
       ),
       problem.element,
     );
@@ -453,7 +455,7 @@ async function tasksPage(context: Context): Promise<Page> {
   return {
     lines: script(context, "tasks"),
     body: [list],
-    ready: async () => (allDecided(tasksToReview(await client.listTasks(), slot.reviewQuarters, meeting.id)) ? null : "Carry forward or drop each open task, with why."),
+    ready: async () => (allDecided(tasksToReview(await client.listTasks(), slot.reviewQuarters, meeting.id)) ? null : t("tasks.undecided")),
   };
 }
 
@@ -463,20 +465,20 @@ async function focusPage(context: Context): Promise<Page> {
   const { client, meeting, slot } = context;
   const [categories, chosen] = await Promise.all([client.listCategories(), client.getFocus(slot.planQuarter)]);
   const areas = activeItems(categories, slot.planStart);
-  const options = [...areas.map(({ item, version }) => ({ value: item.id, text: version.name })), { value: "", text: "No single focus" }];
+  const options = [...areas.map(({ item, version }) => ({ value: item.id, text: version.name })), { value: "", text: t("focus.none") }];
   let picked: string | undefined = chosen ? chosen.categoryId ?? "" : undefined;
-  const why = h("input", { type: "text", class: "wide", "aria-label": "Why this focus", placeholder: "Why this one? (it goes in the report)", value: chosen?.reason ?? "" });
+  const why = h("input", { type: "text", class: "wide", "aria-label": t("focus.why-label"), placeholder: t("focus.why-placeholder"), value: chosen?.reason ?? "" });
   return {
     lines: script(context, "focus"),
-    body: [segmented(`The focus for ${quarterLabel(slot.planQuarter)}`, options, picked, (id) => (picked = id)), h("label", { class: "field" }, "Why ", why)],
+    body: [segmented(t("focus.label", { quarter: quarterLabel(slot.planQuarter) }), options, picked, (id) => (picked = id)), h("label", { class: "field" }, t("common.why") + " ", why)],
     save: async () => {
       if (picked === undefined || (picked && !why.value.trim())) return;
       if (chosen && (chosen.categoryId ?? "") === picked && (chosen.reason ?? "") === why.value.trim()) return;
       await client.chooseFocus(slot.planQuarter, picked || null, why.value.trim() || null, meeting.id);
     },
     ready: async () => {
-      if (picked === undefined) return "Pick an area to lead, or no single focus.";
-      return picked && !why.value.trim() ? "Say why this one, so the record shows it." : null;
+      if (picked === undefined) return t("focus.unpicked");
+      return picked && !why.value.trim() ? t("focus.say-why") : null;
     },
   };
 }
@@ -489,12 +491,12 @@ function closePage(context: Context): Page {
   return {
     lines: script(context, "close"),
     body: [cairn(yearly ? 3 : 1)],
-    nextText: yearly ? "Lay this year's stone" : "Lay the stone",
+    nextText: yearly ? t("close.lay-yearly") : t("close.lay"),
     finish: async () => {
       const finished = await finishWithReport(client, meeting);
       const minutes = activeMinutes(context.reached);
-      const took = minutes === null ? null : h("p", { class: "duration" }, `This meeting took ${aboutDuration(minutes)}.`);
-      stoneLaid(context.screen, client, finished.meeting.id, finished.report, yearly ? "This year's stone is laid." : "A small stone is laid.", context.onDone, yearly, took);
+      const took = minutes === null ? null : h("p", { class: "duration" }, t("close.took", { duration: aboutDuration(minutes) }));
+      stoneLaid(context.screen, client, finished.meeting.id, finished.report, yearly ? t("close.laid-yearly") : t("close.laid"),context.onDone, yearly, took);
     },
   };
 }

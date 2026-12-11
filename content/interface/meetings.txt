@@ -1,0 +1,550 @@
+# DRAFT: placeholder wording for Noah to replace. Nothing here is final.
+#
+# The words on the quarterly and yearly meetings' screens, the plan editor
+# (Settings and the meetings' changes step), and the report written at the
+# end of each meeting (ADR-0027). The meetings' scripted moments are in
+# meetings/; these are the buttons, labels, hints and sentences around them.
+#
+# Format: a [key] line, then the words on ONE line under it. A key names
+# where the words are used: the meeting step first, "common." for words on
+# several steps, "plan." for the plan editor, "report." for the report.
+# {placeholders} are filled in by the app. Lines starting with # are
+# comments.
+
+# ---- every step
+
+[common.meeting-label]
+The {label} meeting
+
+[common.first-half-label]
+{label}, first half: looking back
+
+[common.second-half-label]
+{label}, second half: looking forward
+
+[common.leave]
+Leave for now
+
+[common.no-slot]
+Waystone doesn't know when that meeting belongs.
+
+[common.begin]
+Begin
+
+# ---- the dashboard's line about the meeting
+
+[common.status-resume]
+Your meeting is waiting where you left it.
+
+[common.status-due]
+Your {label} meeting is ready.
+
+[common.status-missed]
+Your {label} meeting is waiting. Its days have passed, but it can still be held.
+
+# ---- question
+
+[question.progress]
+{number} of {count}
+
+# ---- felt-overall, felt-categories, felt-goals
+
+[common.how-felt]
+How {name} felt
+
+[common.move-slider]
+Move the slider to where it felt, then let go.
+
+[common.area-progress]
+Area {number} of {count}
+
+[felt-categories.none]
+No areas were tracked in this stretch.
+
+[felt-categories.why-label]
+Why, for {name}
+
+[felt-categories.why-placeholder]
+What made it feel that way? (if you like)
+
+[felt-goals.none]
+No goals were tracked in this stretch.
+
+[felt-goals.move-sliders]
+Move each slider to where it felt, then let go.
+
+# ---- commit
+
+[commit.set]
+Your felt scores are set. Next, what you tracked.
+
+[commit.continue]
+Continue
+
+[commit.show]
+Show what I tracked
+
+[commit.missing-overall]
+Set how the whole stretch felt first: go back to it.
+
+[commit.missing]
+Set how {name} felt first: go back to it.
+
+# ---- reveal
+
+[reveal.overall]
+Overall
+
+[reveal.felt]
+felt
+
+[reveal.tracked]
+tracked
+
+[reveal.show-rest]
+Show the rest
+
+[reveal.nothing-logged]
+Nothing was logged, so there is no tracked score.
+
+[reveal.no-felt]
+No felt score to set it against.
+
+[reveal.close]
+Close to how it felt.
+
+[reveal.point]
+{count} point
+
+[reveal.points]
+{count} points
+
+[reveal.better]
+{points} better than it felt.
+
+[reveal.below]
+{points} below how it felt.
+
+[reveal.watched]
+Watched, with no goals: nothing to track, and that's fine.
+
+[reveal.all-watched]
+Every area was watched, with no goals: nothing to track yet.
+
+[reveal.biggest]
+The biggest gap: {name}, {gap}
+
+[reveal.overflow]
+Over the top: {overflow}. It counts as 100 in the scores; maybe the target can rise.
+
+# ---- send-off
+
+[send-off.so-far]
+So far: {duration}.
+
+[send-off.carry-on]
+Carry on now
+
+[send-off.stop]
+Stop here for now
+
+# ---- tasks
+
+[tasks.none]
+No tasks were left open.
+
+[tasks.why-label]
+Why, for {title}
+
+[common.why-in-report]
+Why? (it goes in the report)
+
+[common.say-why]
+Say why, so the record shows it.
+
+[tasks.carried]
+Carried into {quarter}.
+
+[tasks.dropped]
+Dropped.
+
+[tasks.due]
+, due {date}
+
+[tasks.carry]
+Carry forward
+
+[tasks.drop]
+Drop
+
+[tasks.undecided]
+Carry forward or drop each open task, with why.
+
+# ---- vision, ten-year, five-year
+
+[common.age-line]
+By the end of {year} you'll be {age}.
+
+# ---- focus
+
+[focus.none]
+No single focus
+
+[focus.why-label]
+Why this focus
+
+[focus.why-placeholder]
+Why this one? (it goes in the report)
+
+[focus.label]
+The focus for {quarter}
+
+[common.why]
+Why
+
+[focus.unpicked]
+Pick an area to lead, or no single focus.
+
+[focus.say-why]
+Say why this one, so the record shows it.
+
+# ---- close
+
+[close.lay-yearly]
+Lay this year's stone
+
+[close.lay]
+Lay the stone
+
+[close.took]
+This meeting took {duration}.
+
+[close.laid-yearly]
+This year's stone is laid.
+
+[close.laid]
+A small stone is laid.
+
+# ---- the plan editor (changes, and Settings)
+
+[plan.heading]
+Areas, goals and Signals
+
+[plan.signals]
+Signals
+
+[plan.add-meeting]
+Add a goal, task or Signal
+
+[plan.add]
+Add a goal or Signal
+
+[plan.add-submit]
+Add
+
+[plan.area-detail]
+{level}, tasks weigh {priority}
+
+[plan.goal-detail]
+{style}, {priority} priority
+
+[plan.elevated]
+, Elevated
+
+[plan.change]
+Change {name}
+
+[plan.stop-tracking]
+Stop tracking {name}
+
+[plan.stop-rating]
+Stop rating {name}
+
+[plan.retire]
+Retire {name}
+
+[plan.new-area]
+New area
+
+[plan.why-add]
+Why add it
+
+[plan.why-short]
+Why?
+
+[plan.add-area]
+Add area
+
+[plan.area-name]
+Area name
+
+[plan.name]
+Name
+
+[plan.level]
+Level
+
+[plan.tasks-weigh]
+Its tasks weigh
+
+[plan.tasks-priority]
+Tasks priority
+
+[plan.from]
+From
+
+[plan.why-optional]
+Why? (optional; it goes in the next report)
+
+[plan.give-name]
+Give it a name.
+
+[plan.save]
+Save the change
+
+[plan.cancel]
+Cancel
+
+[plan.stop-what]
+Stop {what}. It stays in your history.
+
+[plan.what-tracking]
+tracking {name}
+
+[plan.what-rating]
+rating {name}
+
+[plan.what-area]
+the area {name}
+
+[plan.why-next-report]
+Why? (it goes in the next report)
+
+[plan.stop]
+Stop
+
+# ---- the report
+
+[report.file-yearly]
+{date} Waystone, this year's stone ({label})
+
+[report.file-quarterly]
+{date} Waystone, a small stone ({label})
+
+[report.title-yearly]
+This year's stone: {label}
+
+[report.title-quarterly]
+A small stone: {label}
+
+[report.kind-first]
+The first yearly meeting
+
+[report.kind-yearly]
+Yearly meeting
+
+[report.kind-quarterly]
+Quarterly meeting
+
+[report.age]
+age {age}
+
+[report.took]
+took {duration}
+
+[report.scores]
+Scores
+
+[report.felt-only]
+Felt scores only: this was the first meeting, before anything was tracked.
+
+[report.felt-first]
+Felt first, blind; then what was tracked.
+
+[report.col-felt]
+Felt
+
+[report.col-why]
+Why
+
+[report.col-tracked]
+Tracked
+
+[report.col-gap]
+The gap
+
+[report.col-area]
+Area
+
+[report.col-goal]
+Goal
+
+[report.overall]
+Overall
+
+[report.by-area]
+By area
+
+[report.area-note]
+{name}, felt: {note}
+
+[report.by-goal]
+By goal
+
+[report.reflection]
+Reflection
+
+[report.nothing-written]
+Nothing written this time.
+
+[report.memories]
+Memories
+
+[report.no-memories]
+None this time.
+
+[report.changes]
+Changes
+
+[report.first-changes]
+This is the first stone, so nothing has changed yet.
+
+[report.no-changes]
+Nothing changed since the last meeting.
+
+[report.plan]
+The plan going forward
+
+[report.focus]
+The focus: {focus}.
+
+[report.no-focus]
+No single focus.
+
+[report.watching]
+No goals yet: watching it this quarter.
+
+[report.goal]
+{name}: {target}, {priority} priority
+
+[report.elevated]
+, Elevated
+
+[report.due]
+due {date}
+
+[report.carried]
+carried forward
+
+[report.added]
+added {date}
+
+[report.trajectory]
+The trajectory
+
+[report.vision]
+30-year vision:
+
+[report.ten-year]
+10-year mark:
+
+[report.five-year]
+5-year mark:
+
+[report.still-to-come]
+still to come
+
+[report.stones-far]
+Stepping stones, five to ten years:
+
+[report.stones-near]
+Stepping stones, now to five years:
+
+[report.stones]
+Stepping stones:
+
+# ---- the report's changes, in words
+
+[report.another-area]
+another area
+
+[report.area-added]
+Added the area {name} ({level}) {on}
+
+[report.area-retired]
+Retired the area {name} {on}
+
+[report.renamed]
+renamed to {name}
+
+[report.from-to]
+from {before} to {after}
+
+[report.area-tasks]
+its tasks from {before} to {after} priority
+
+[report.changed]
+{name} changed {on}: {parts}
+
+[report.goal-added]
+Added the goal {name} to {area} {on}, {style}
+
+[report.goal-stopped]
+Stopped tracking {name} {on}
+
+[report.priority]
+from {before} to {after} priority
+
+[report.elevated-on]
+marked Elevated
+
+[report.elevated-off]
+no longer Elevated
+
+[report.moved]
+moved to {area}
+
+[report.signal-added]
+Started rating the Signal {name} {on}
+
+[report.signal-stopped]
+Stopped rating {name} {on}
+
+[report.signal-renamed]
+{name} renamed {on} to {new-name}
+
+[report.task-dropped]
+Dropped the task {title}
+
+[report.task-carried]
+Carried the task {title} forward to {quarter}
+
+[report.stone-added]
+Added the stepping stone "{text}"
+
+[report.stone-far-out]
+, five to ten years out
+
+[report.stone-aside]
+Set aside the stepping stone "{text}"
+
+[report.stone-reworded]
+Reworded the stepping stone "{before}" to "{after}"
+
+[report.your-vision]
+Your 30-year vision
+
+[report.your-ten-year]
+Your 10-year mark
+
+[report.your-five-year]
+Your 5-year mark
+
+[report.for-area]
+for {name}
+
+[report.trajectory-changed]
+{what} changed: "{text}"
+
+[report.trajectory-written]
+{what} was written: "{text}"

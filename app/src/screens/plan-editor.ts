@@ -12,11 +12,14 @@ import { Pencil, Plus, Square } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import type { Category, CategoryVersion, Goal, GoalVersion, Level, Priority, Signal, VersionStamp } from "../data/types.ts";
+import { copyFrom } from "../logic/copy.ts";
 import { describeConfig, type StyleChoice } from "../logic/styles.ts";
 import { latest } from "../logic/versions.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { segmented } from "../ui/inputs.ts";
 import { goalForm, PRIORITIES, type GoalFormResult } from "./goal-form.ts";
+
+const t = copyFrom("interface/meetings.txt");
 
 const GOAL_STYLES: readonly StyleChoice[] = ["frequency", "negative-frequency", "concrete", "vague", "rating"];
 export const LEVELS: readonly { value: Level; text: string }[] = [
@@ -96,20 +99,20 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
 
   const retireForm = (what: string, onRetire: (reason: string, from: Day) => Promise<unknown>) => {
     const problem = note();
-    const reason = h("input", { type: "text", class: "wide", "aria-label": "Why", placeholder: "Why? (it goes in the next report)" });
-    const from = h("input", { type: "date", "aria-label": "From", value: today });
+    const reason = h("input", { type: "text", class: "wide", "aria-label": t("common.why"), placeholder: t("plan.why-next-report") });
+    const from = h("input", { type: "date", "aria-label": t("plan.from"), value: today });
     const form = h(
       "form",
       { class: "goal-form" },
-      h("p", {}, `Stop ${what}. It stays in your history.`),
-      meeting ? null : h("label", { class: "field" }, "From ", from),
-      h("label", { class: "field" }, "Why ", reason),
-      h("div", { class: "actions" }, button("Cancel", () => slot.replaceChildren(), { className: "button quiet" }), button("Stop", () => undefined, { type: "submit" })),
+      h("p", {}, t("plan.stop-what", { what })),
+      meeting ? null : h("label", { class: "field" }, t("plan.from") + " ", from),
+      h("label", { class: "field" }, t("common.why") + " ", reason),
+      h("div", { class: "actions" }, button(t("plan.cancel"), () => slot.replaceChildren(), { className: "button quiet" }), button(t("plan.stop"), () => undefined, { type: "submit" })),
       problem.element,
     );
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!reason.value.trim()) return problem.say("Say why, so the record shows it.");
+      if (!reason.value.trim()) return problem.say(t("common.say-why"));
       try {
         await onRetire(reason.value, meeting ? meeting.planStart : from.value || today);
         redraw();
@@ -124,25 +127,25 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
     const problem = note();
     let level: Level = v.level;
     let tasks: Priority = v.tasksPriority;
-    const name = h("input", { type: "text", class: "wide", "aria-label": "Area name", value: v.name });
-    const from = h("input", { type: "date", "aria-label": "From", value: today });
-    const reason = h("input", { type: "text", class: "wide", "aria-label": "Why", placeholder: meeting ? "Why? (it goes in the report)" : "Why? (optional; it goes in the next report)" });
+    const name = h("input", { type: "text", class: "wide", "aria-label": t("plan.area-name"), value: v.name });
+    const from = h("input", { type: "date", "aria-label": t("plan.from"), value: today });
+    const reason = h("input", { type: "text", class: "wide", "aria-label": t("common.why"), placeholder: meeting ? t("common.why-in-report") : t("plan.why-optional") });
     const form = h(
       "form",
       { class: "goal-form" },
-      h("label", { class: "field" }, "Name ", name),
-      h("div", { class: "field" }, "Level ", segmented("Level", LEVELS, level, (l) => (level = l))),
-      h("div", { class: "field" }, "Its tasks weigh ", segmented("Tasks priority", PRIORITIES, tasks, (p) => (tasks = p))),
-      meeting ? null : h("label", { class: "field" }, "From ", from),
-      h("label", { class: "field" }, "Why ", reason),
-      h("div", { class: "actions" }, button("Cancel", () => slot.replaceChildren(), { className: "button quiet" }), button("Save the change", () => undefined, { type: "submit" })),
+      h("label", { class: "field" }, t("plan.name") + " ", name),
+      h("div", { class: "field" }, t("plan.level") + " ", segmented(t("plan.level"), LEVELS, level, (l) => (level = l))),
+      h("div", { class: "field" }, t("plan.tasks-weigh") + " ", segmented(t("plan.tasks-priority"), PRIORITIES, tasks, (p) => (tasks = p))),
+      meeting ? null : h("label", { class: "field" }, t("plan.from") + " ", from),
+      h("label", { class: "field" }, t("common.why") + " ", reason),
+      h("div", { class: "actions" }, button(t("plan.cancel"), () => slot.replaceChildren(), { className: "button quiet" }), button(t("plan.save"), () => undefined, { type: "submit" })),
       problem.element,
     );
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!name.value.trim()) return problem.say("Give it a name.");
+      if (!name.value.trim()) return problem.say(t("plan.give-name"));
       if (name.value.trim() === v.name && level === v.level && tasks === v.tasksPriority) return slot.replaceChildren();
-      if (meeting && !reason.value.trim()) return problem.say("Say why, so the record shows it.");
+      if (meeting && !reason.value.trim()) return problem.say(t("common.say-why"));
       try {
         await client.saveCategoryVersion({ categoryId: category.id, name: name.value, level, tasksPriority: tasks, ...stamp({ effectiveOn: from.value || today, reason: reason.value.trim() || undefined }) });
         redraw();
@@ -159,12 +162,12 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
     return h(
       "li",
       { class: "plan-item" },
-      h("span", {}, v.name, h("span", { class: "entry-detail" }, ` ${describeConfig(v.config)}, ${v.priority.toLowerCase()} priority${v.elevated ? ", Elevated" : ""}`)),
-      button(`Change ${v.name}`, () =>
-        show(goalForm({ categories: areas, editing: v, choices: GOAL_STYLES, dated, whyRequired: !!meeting, submitText: "Save the change", onCancel: () => slot.replaceChildren(), onSubmit: (r) => save(goal.id, r, v) })),
+      h("span", {}, v.name, h("span", { class: "entry-detail" }, ` ${t("plan.goal-detail", { style: describeConfig(v.config), priority: v.priority.toLowerCase() })}${v.elevated ? t("plan.elevated") : ""}`)),
+      button(t("plan.change", { name: v.name }), () =>
+        show(goalForm({ categories: areas, editing: v, choices: GOAL_STYLES, dated, whyRequired: !!meeting, submitText: t("plan.save"), onCancel: () => slot.replaceChildren(), onSubmit: (r) => save(goal.id, r, v) })),
       { icon: Pencil, iconOnly: true, className: "icon-button" }),
-      button(`Stop tracking ${v.name}`, () =>
-        show(retireForm(`tracking ${v.name}`, (reason, from) => client.saveGoalVersion({ ...v, goalId: goal.id, effectiveOn: from, retired: true, reason, meetingId: meeting?.id ?? null }))),
+      button(t("plan.stop-tracking", { name: v.name }), () =>
+        show(retireForm(t("plan.what-tracking", { name: v.name }),(reason, from) => client.saveGoalVersion({ ...v, goalId: goal.id, effectiveOn: from, retired: true, reason, meetingId: meeting?.id ?? null }))),
       { icon: Square, iconOnly: true, className: "icon-button" }),
     );
   };
@@ -175,20 +178,20 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
       "li",
       { class: "plan-item" },
       h("span", {}, v.name),
-      button(`Stop rating ${v.name}`, () =>
-        show(retireForm(`rating ${v.name}`, (reason, from) => client.saveSignalVersion({ signalId: signal.id, name: v.name, effectiveOn: from, retired: true, reason, meetingId: meeting?.id ?? null }))),
+      button(t("plan.stop-rating", { name: v.name }), () =>
+        show(retireForm(t("plan.what-rating", { name: v.name }),(reason, from) => client.saveSignalVersion({ signalId: signal.id, name: v.name, effectiveOn: from, retired: true, reason, meetingId: meeting?.id ?? null }))),
       { icon: Square, iconOnly: true, className: "icon-button" }),
     );
   };
 
-  const areaName = h("input", { type: "text", "aria-label": "New area", placeholder: "New area" });
-  const areaWhy = meeting ? h("input", { type: "text", "aria-label": "Why add it", placeholder: "Why?" }) : null;
+  const areaName = h("input", { type: "text", "aria-label": t("plan.new-area"), placeholder: t("plan.new-area") });
+  const areaWhy = meeting ? h("input", { type: "text", "aria-label": t("plan.why-add"), placeholder: t("plan.why-short") }) : null;
   const areaProblem = note();
-  const addArea = h("form", { class: "inline-form" }, areaName, areaWhy, button("Add area", () => undefined, { icon: Plus, type: "submit", className: "button quiet" }), areaProblem.element);
+  const addArea = h("form", { class: "inline-form" }, areaName, areaWhy, button(t("plan.add-area"), () => undefined, { icon: Plus, type: "submit", className: "button quiet" }), areaProblem.element);
   addArea.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!areaName.value.trim()) return;
-    if (areaWhy && !areaWhy.value.trim()) return areaProblem.say("Say why, so the record shows it.");
+    if (areaWhy && !areaWhy.value.trim()) return areaProblem.say(t("common.say-why"));
     try {
       await client.saveCategoryVersion({ categoryId: null, name: areaName.value, level: "Important", ...stamp({ reason: areaWhy?.value.trim() }) });
       redraw();
@@ -206,10 +209,10 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
       h(
         "h4",
         { class: "plan-item" },
-        h("span", {}, v.name, h("span", { class: "entry-detail" }, ` ${v.level}, tasks weigh ${v.tasksPriority.toLowerCase()}`)),
-        button(`Change ${v.name}`, () => show(areaForm(category, v)), { icon: Pencil, iconOnly: true, className: "icon-button" }),
-        button(`Retire ${v.name}`, () =>
-          show(retireForm(`the area ${v.name}`, (reason, from) => client.saveCategoryVersion({ categoryId: category.id, name: v.name, level: v.level, tasksPriority: v.tasksPriority, effectiveOn: from, retired: true, reason, meetingId: meeting?.id ?? null }))),
+        h("span", {}, v.name, h("span", { class: "entry-detail" }, ` ${t("plan.area-detail", { level: v.level, priority: v.tasksPriority.toLowerCase() })}`)),
+        button(t("plan.change", { name: v.name }), () => show(areaForm(category, v)), { icon: Pencil, iconOnly: true, className: "icon-button" }),
+        button(t("plan.retire", { name: v.name }), () =>
+          show(retireForm(t("plan.what-area", { name: v.name }),(reason, from) => client.saveCategoryVersion({ categoryId: category.id, name: v.name, level: v.level, tasksPriority: v.tasksPriority, effectiveOn: from, retired: true, reason, meetingId: meeting?.id ?? null }))),
         { icon: Square, iconOnly: true, className: "icon-button" }),
       ),
       h("ul", { class: "plan-list" }, own.map(goalItem)),
@@ -220,15 +223,15 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
 
   fill(
     section,
-    h("h3", {}, "Areas, goals and Signals"),
+    h("h3", {}, t("plan.heading")),
     areas.map(area),
-    liveSignals.length > 0 ? h("div", { class: "plan-area" }, h("h4", {}, "Signals"), h("ul", { class: "plan-list" }, liveSignals.map(signalItem))) : null,
+    liveSignals.length > 0 ? h("div", { class: "plan-area" }, h("h4", {}, t("plan.signals")),h("ul", { class: "plan-list" }, liveSignals.map(signalItem))) : null,
     h(
       "div",
       { class: "actions" },
       areas.length > 0
-        ? button(meeting ? "Add a goal, task or Signal" : "Add a goal or Signal", () =>
-            show(goalForm({ categories: areas, choices: addChoices, dated, whyRequired: !!meeting, submitText: "Add", onCancel: () => slot.replaceChildren(), onSubmit: (r) => save(null, r) })),
+        ? button(meeting ? t("plan.add-meeting") : t("plan.add"), () =>
+            show(goalForm({ categories: areas, choices: addChoices, dated, whyRequired: !!meeting, submitText: t("plan.add-submit"),onCancel: () => slot.replaceChildren(), onSubmit: (r) => save(null, r) })),
           { icon: Plus, className: "button quiet" })
         : null,
       addArea,
