@@ -510,66 +510,191 @@ pub fn save_answer(
     Ok(())
 }
 
+/// One moment, in one sentence (ADR-0024): from a meeting's memory prompt, or
+/// added from the dashboard with no meeting.
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Memory {
     pub id: String,
+    pub meeting_id: Option<String>,
+    pub spot_id: Option<String>,
     pub text: String,
+    pub year: i64,
+    pub on_dashboard: bool,
     pub created_at: String,
 }
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewMemory {
+    #[serde(default)]
+    pub meeting_id: Option<String>,
+    #[serde(default)]
+    pub spot_id: Option<String>,
+    pub text: String,
+    /// Defaults to the year under review at a meeting; needed without one.
+    #[serde(default)]
+    pub year: Option<i64>,
+    #[serde(default)]
+    pub on_dashboard: Option<bool>,
+}
+
+#[cfg(test)]
+impl NewMemory {
+    /// A memory at a meeting, for tests.
+    pub fn at(meeting_id: &str, text: &str) -> Self {
+        NewMemory {
+            meeting_id: Some(meeting_id.into()),
+            text: text.into(),
+            ..Default::default()
+        }
+    }
+}
+
+/// A memory is one sentence: 240 characters at most (ADR-0024).
+pub const MEMORY_LENGTH: usize = 240;
 
 fn one_line(text: &str) -> Result<String> {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.is_empty() {
         Err("A memory needs a few words.".into())
+    } else if line.chars().count() > MEMORY_LENGTH {
+        Err("A memory is one sentence: 240 characters at most.".into())
     } else {
         Ok(line)
     }
 }
 
-pub fn memories(connection: &Connection, meeting_id: &str) -> Result<Vec<Memory>> {
+fn check_year(year: i64) -> Result<i64> {
+    if (1900..=2999).contains(&year) {
+        Ok(year)
+    } else {
+        Err("That year doesn't look right.".into())
+    }
+}
+
+const MEMORY_COLUMNS: &str = "id, meeting_id, spot_id, text, year, on_dashboard, created_at";
+
+fn memory_row(row: &Row) -> rusqlite::Result<Memory> {
+    Ok(Memory {
+        id: row.get(0)?,
+        meeting_id: row.get(1)?,
+        spot_id: row.get(2)?,
+        text: row.get(3)?,
+        year: row.get(4)?,
+        on_dashboard: row.get(5)?,
+        created_at: row.get(6)?,
+    })
+}
+
+fn memories_where(connection: &Connection, filter: &str, args: &[&str]) -> Result<Vec<Memory>> {
     let mut statement = connection
-        .prepare("SELECT id, text, created_at FROM memories WHERE meeting_id = ?1 ORDER BY created_at, id")
+        .prepare(&format!("SELECT {MEMORY_COLUMNS} FROM memories {filter}"))
         .map_err(sql)?;
     let rows = statement
-        .query_map([meeting_id], |row| {
-            Ok(Memory {
-                id: row.get(0)?,
-                text: row.get(1)?,
-                created_at: row.get(2)?,
-            })
-        })
+        .query_map(rusqlite::params_from_iter(args.iter()), memory_row)
         .map_err(sql)?;
     rows.collect::<rusqlite::Result<_>>().map_err(sql)
 }
 
-pub fn add_memory(connection: &Connection, meeting_id: &str, text: &str) -> Result<Memory> {
-    open_meeting(connection, meeting_id)?;
-    let text = one_line(text)?;
+fn memory(connection: &Connection, id: &str) -> Result<Memory> {
+    memories_where(connection, "WHERE id = ?1", &[id])?
+        .pop()
+        .ok_or_else(|| "That memory no longer exists.".into())
+}
+
+/// A meeting's memories, oldest first.
+pub fn memories(connection: &Connection, meeting_id: &str) -> Result<Vec<Memory>> {
+    memories_where(
+        connection,
+        "WHERE meeting_id = ?1 ORDER BY created_at, id",
+        &[meeting_id],
+    )
+}
+
+/// Every memory, from every meeting and the dashboard, newest first.
+pub fn all_memories(connection: &Connection) -> Result<Vec<Memory>> {
+    memories_where(connection, "ORDER BY created_at DESC, id DESC", &[])
+}
+
+/// Adds a memory. At a meeting's memory prompt, a second answer replaces the
+/// first: one memory per prompt.
+pub fn add_memory(connection: &Connection, input: &NewMemory) -> Result<Memory> {
+    let text = one_line(&input.text)?;
+    let year = match (&input.meeting_id, input.year) {
+        (_, Some(year)) => check_year(year)?,
+        (Some(meeting_id), None) => connection
+            .query_row(
+                "SELECT CAST(substr(period_end, 1, 4) AS INTEGER) FROM meetings WHERE id = ?1",
+                [meeting_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(sql)?
+            .ok_or_else(|| "That meeting doesn't exist.".to_string())?,
+        (None, None) => return Err("Which year does it belong to?".into()),
+    };
+    if let Some(meeting_id) = &input.meeting_id {
+        open_meeting(connection, meeting_id)?;
+    } else if input.spot_id.is_some() {
+        return Err("A memory prompt belongs to a meeting.".into());
+    }
+    let on_dashboard = input.on_dashboard.unwrap_or(true);
     let at = now(connection)?;
+    if let Some(spot_id) = &input.spot_id {
+        let existing: Option<String> = connection
+            .query_row(
+                "SELECT id FROM memories WHERE spot_id = ?1",
+                [spot_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(sql)?;
+        if let Some(id) = existing {
+            connection
+                .execute(
+                    "UPDATE memories SET text = ?2, year = ?3, on_dashboard = ?4, updated_at = ?5 WHERE id = ?1",
+                    params![id, text, year, on_dashboard, at],
+                )
+                .map_err(sql)?;
+            return memory(connection, &id);
+        }
+    }
     let id: String = connection
         .query_row(
-            "INSERT INTO memories (meeting_id, text, created_at, updated_at, device_id)
-             VALUES (?1, ?2, ?3, ?3, ?4) RETURNING id",
-            params![meeting_id, text, at, device(connection)?],
+            "INSERT INTO memories (meeting_id, spot_id, text, year, on_dashboard, created_at, updated_at, device_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7) RETURNING id",
+            params![input.meeting_id, input.spot_id, text, year, on_dashboard, at, device(connection)?],
             |row| row.get(0),
         )
         .map_err(sql)?;
-    Ok(Memory {
-        id,
-        text,
-        created_at: at,
-    })
+    memory(connection, &id)
 }
 
-pub fn edit_memory(connection: &Connection, id: &str, text: &str) -> Result<()> {
+/// A memory's words, and its year when given.
+pub fn edit_memory(connection: &Connection, id: &str, text: &str, year: Option<i64>) -> Result<()> {
     let text = one_line(text)?;
+    let year = year.map(check_year).transpose()?;
     connection
         .execute(
-            "UPDATE memories SET text = ?2, updated_at = ?3 WHERE id = ?1",
-            params![id, text, now(connection)?],
+            "UPDATE memories SET text = ?2, year = coalesce(?3, year), updated_at = ?4 WHERE id = ?1",
+            params![id, text, year, now(connection)?],
         )
         .map_err(sql)?;
+    Ok(())
+}
+
+/// Whether a memory may be the dashboard's memory of the day. Changeable any time.
+pub fn set_memory_on_dashboard(connection: &Connection, id: &str, on: bool) -> Result<()> {
+    let changed = connection
+        .execute(
+            "UPDATE memories SET on_dashboard = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, on, now(connection)?],
+        )
+        .map_err(sql)?;
+    if changed == 0 {
+        return Err("That memory no longer exists.".into());
+    }
     Ok(())
 }
 
@@ -578,6 +703,72 @@ pub fn remove_memory(connection: &Connection, id: &str) -> Result<()> {
         .execute("DELETE FROM memories WHERE id = ?1", [id])
         .map_err(sql)?;
     Ok(())
+}
+
+/// Where a meeting's memory prompt falls, drawn once when it starts (ADR-0024).
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MemorySpot {
+    pub id: String,
+    pub meeting_id: String,
+    pub position: i64,
+    pub nudge: String,
+    pub drawn_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewMemorySpot {
+    pub position: i64,
+    pub nudge: String,
+}
+
+pub fn memory_spots(connection: &Connection, meeting_id: &str) -> Result<Vec<MemorySpot>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT id, meeting_id, position, nudge, drawn_at FROM memory_spots
+             WHERE meeting_id = ?1 ORDER BY position",
+        )
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([meeting_id], |row| {
+            Ok(MemorySpot {
+                id: row.get(0)?,
+                meeting_id: row.get(1)?,
+                position: row.get(2)?,
+                nudge: row.get(3)?,
+                drawn_at: row.get(4)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+/// Saves a meeting's memory prompts once; later calls return the first ones.
+pub fn save_memory_spots(
+    connection: &mut Connection,
+    meeting_id: &str,
+    spots: &[NewMemorySpot],
+) -> Result<Vec<MemorySpot>> {
+    open_meeting(connection, meeting_id)?;
+    let existing = memory_spots(connection, meeting_id)?;
+    if !existing.is_empty() {
+        return Ok(existing);
+    }
+    let transaction = connection.transaction().map_err(sql)?;
+    let at = now(&transaction)?;
+    let device_id = device(&transaction)?;
+    for spot in spots {
+        transaction
+            .execute(
+                "INSERT INTO memory_spots (meeting_id, position, nudge, drawn_at, device_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![meeting_id, spot.position, spot.nudge.trim(), at, device_id],
+            )
+            .map_err(sql)?;
+    }
+    transaction.commit().map_err(sql)?;
+    memory_spots(connection, meeting_id)
 }
 
 // ---------------------------------------------------------------- felt scores
@@ -626,7 +817,8 @@ pub fn felt_scores(connection: &Connection, meeting_id: &str) -> Result<Vec<Felt
     rows.collect::<rusqlite::Result<_>>().map_err(sql)
 }
 
-/// Enters a felt score, 0 to 100 (ADR-0012). It locks at once (ADR-0010).
+/// Enters a felt score, 0 to 100 (ADR-0012). Once entered it is set for good
+/// (ADR-0010); until then the app keeps it as a draft (ADR-0023).
 pub fn enter_felt_score(connection: &Connection, input: &NewFeltScore) -> Result<FeltScore> {
     open_meeting(connection, &input.meeting_id)?;
     if !(0.0..=100.0).contains(&input.score) {
@@ -642,7 +834,7 @@ pub fn enter_felt_score(connection: &Connection, input: &NewFeltScore) -> Result
         )
         .map_err(|error| match error {
             rusqlite::Error::SqliteFailure(e, _) if e.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE => {
-                "That score is already locked in.".to_string()
+                "That score is already set.".to_string()
             }
             other => sql(other),
         })?;
@@ -656,6 +848,56 @@ pub fn enter_felt_score(connection: &Connection, input: &NewFeltScore) -> Result
     })
 }
 
+/// A felt score to commit, without its meeting (ADR-0023).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeltToCommit {
+    pub scope: String,
+    #[serde(default)]
+    pub category_id: Option<String>,
+    #[serde(default)]
+    pub goal_id: Option<String>,
+    pub score: f64,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// Sets a meeting's felt scores for good (ADR-0023): enters each one not set
+/// already and clears the meeting's felt drafts, together or not at all.
+pub fn commit_felt_scores(
+    connection: &mut Connection,
+    meeting_id: &str,
+    scores: &[FeltToCommit],
+) -> Result<Vec<FeltScore>> {
+    open_meeting(connection, meeting_id)?;
+    let transaction = connection.transaction().map_err(sql)?;
+    let existing = felt_scores(&transaction, meeting_id)?;
+    for score in scores {
+        let set = existing.iter().any(|f| {
+            f.scope == score.scope
+                && f.category_id == score.category_id
+                && f.goal_id == score.goal_id
+        });
+        if set {
+            continue;
+        }
+        enter_felt_score(
+            &transaction,
+            &NewFeltScore {
+                meeting_id: meeting_id.into(),
+                scope: score.scope.clone(),
+                category_id: score.category_id.clone(),
+                goal_id: score.goal_id.clone(),
+                score: score.score,
+                note: score.note.clone(),
+            },
+        )?;
+    }
+    delete_drafts(&transaction, &format!("felt:{meeting_id}:"))?;
+    transaction.commit().map_err(sql)?;
+    felt_scores(connection, meeting_id)
+}
+
 // ---------------------------------------------------------------- drafts
 
 pub fn draft(connection: &Connection, key: &str) -> Result<Option<String>> {
@@ -665,6 +907,39 @@ pub fn draft(connection: &Connection, key: &str) -> Result<Option<String>> {
         })
         .optional()
         .map_err(sql)
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Draft {
+    pub key: String,
+    pub text: String,
+}
+
+/// Every draft whose key starts with `prefix`.
+pub fn drafts(connection: &Connection, prefix: &str) -> Result<Vec<Draft>> {
+    let mut statement = connection
+        .prepare("SELECT key, text FROM drafts WHERE substr(key, 1, length(?1)) = ?1 ORDER BY key")
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([prefix], |row| {
+            Ok(Draft {
+                key: row.get(0)?,
+                text: row.get(1)?,
+            })
+        })
+        .map_err(sql)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(sql)
+}
+
+fn delete_drafts(connection: &Connection, prefix: &str) -> Result<()> {
+    connection
+        .execute(
+            "DELETE FROM drafts WHERE substr(key, 1, length(?1)) = ?1",
+            [prefix],
+        )
+        .map_err(sql)?;
+    Ok(())
 }
 
 /// Keeps text while it is typed. Saving `None` clears the draft.
@@ -1112,6 +1387,10 @@ pub struct TrajectoryVersion {
 pub struct TrajectoryItem {
     pub id: String,
     pub kind: String,
+    /// A vision or mark's area (ADR-0025); none for the whole-life line.
+    pub category_id: Option<String>,
+    /// A stepping stone's stage, 'near' or 'far'; none for the others.
+    pub stage: Option<String>,
     pub created_at: String,
     pub versions: Vec<TrajectoryVersion>,
 }
@@ -1122,6 +1401,12 @@ pub struct NewTrajectoryVersion {
     /// None creates the item; for the vision and the marks, the existing one is used.
     pub item_id: Option<String>,
     pub kind: String,
+    /// A vision or mark's area; fixed once the item is created.
+    #[serde(default)]
+    pub category_id: Option<String>,
+    /// Needed to create a stepping stone; fixed once created.
+    #[serde(default)]
+    pub stage: Option<String>,
     pub text: String,
     #[serde(default)]
     pub position: i64,
@@ -1132,7 +1417,7 @@ pub struct NewTrajectoryVersion {
 pub fn trajectory(connection: &Connection) -> Result<Vec<TrajectoryItem>> {
     let mut statement = connection
         .prepare(&format!(
-            "SELECT t.id, t.created_at, t.kind, v.text, v.position, {}
+            "SELECT t.id, t.created_at, t.kind, t.category_id, t.stage, v.text, v.position, {}
              FROM trajectory_items t JOIN trajectory_versions v ON v.item_id = t.id
              ORDER BY t.created_at, t.id, v.effective_on, v.recorded_at, v.id",
             STAMP
@@ -1148,11 +1433,15 @@ pub fn trajectory(connection: &Connection) -> Result<Vec<TrajectoryItem>> {
                 row.get::<_, String>(0)?,
                 row.get(1)?,
                 (
-                    row.get::<_, String>(2)?,
+                    (
+                        row.get::<_, String>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                    ),
                     TrajectoryVersion {
-                        text: row.get(3)?,
-                        position: row.get(4)?,
-                        stamp: stamp(row, 5)?,
+                        text: row.get(5)?,
+                        position: row.get(6)?,
+                        stamp: stamp(row, 7)?,
                     },
                 ),
             ))
@@ -1162,11 +1451,16 @@ pub fn trajectory(connection: &Connection) -> Result<Vec<TrajectoryItem>> {
         .map_err(sql)?;
     Ok(group(rows)
         .into_iter()
-        .map(|(id, created_at, versions)| TrajectoryItem {
-            id,
-            created_at,
-            kind: versions[0].0.clone(),
-            versions: versions.into_iter().map(|(_, v)| v).collect(),
+        .map(|(id, created_at, versions)| {
+            let (kind, category_id, stage) = versions[0].0.clone();
+            TrajectoryItem {
+                id,
+                created_at,
+                kind,
+                category_id,
+                stage,
+                versions: versions.into_iter().map(|(_, v)| v).collect(),
+            }
         })
         .collect())
 }
@@ -1181,19 +1475,26 @@ pub fn save_trajectory_version(
     if item_id.is_none() && input.kind != "stepping-stone" {
         item_id = transaction
             .query_row(
-                "SELECT id FROM trajectory_items WHERE kind = ?1",
-                [&input.kind],
+                "SELECT id FROM trajectory_items WHERE kind = ?1 AND category_id IS ?2",
+                params![input.kind, input.category_id],
                 |row| row.get(0),
             )
             .optional()
             .map_err(sql)?;
     }
-    let id = identity(
-        &transaction,
-        "trajectory_items",
-        &item_id,
-        &[("kind", &input.kind)],
-    )?;
+    if item_id.is_none() && input.kind == "stepping-stone" && input.stage.is_none() {
+        return Err("Say which stretch the stepping stone is for.".into());
+    }
+    let mut extra = vec![("kind", input.kind.as_str())];
+    if let Some(category_id) = &input.category_id {
+        extra.push(("category_id", category_id));
+    }
+    if input.kind == "stepping-stone" {
+        if let Some(stage) = &input.stage {
+            extra.push(("stage", stage));
+        }
+    }
+    let id = identity(&transaction, "trajectory_items", &item_id, &extra)?;
     transaction
         .execute(
             "INSERT INTO trajectory_versions
@@ -1844,8 +2145,11 @@ pub struct Settings {
     pub report_folder: Option<String>,
     /// Lets the next meeting start before its days, for trying it out.
     pub early_meetings: bool,
+    /// Whether the first check-in has offered Signals yet.
+    pub signals_offered: bool,
 }
 
+const SIGNALS_OFFERED: &str = "signals_offered";
 const REPORT_FOLDER: &str = "report_folder";
 const EARLY_MEETINGS: &str = "early_meetings";
 
@@ -1875,6 +2179,7 @@ pub fn settings(connection: &Connection) -> Result<Settings> {
     Ok(Settings {
         report_folder: setting(connection, REPORT_FOLDER)?,
         early_meetings: setting(connection, EARLY_MEETINGS)?.as_deref() == Some("1"),
+        signals_offered: setting(connection, SIGNALS_OFFERED)?.as_deref() == Some("1"),
     })
 }
 
@@ -1892,6 +2197,11 @@ pub fn set_report_folder(connection: &Connection, folder: Option<&str>) -> Resul
 
 pub fn set_early_meetings(connection: &Connection, on: bool) -> Result<Settings> {
     set_setting(connection, EARLY_MEETINGS, on.then_some("1"))?;
+    settings(connection)
+}
+
+pub fn set_signals_offered(connection: &Connection, on: bool) -> Result<Settings> {
+    set_setting(connection, SIGNALS_OFFERED, on.then_some("1"))?;
     settings(connection)
 }
 
@@ -2059,21 +2369,25 @@ mod tests {
         assert_eq!(saved.len(), 1);
         assert_eq!(saved[0].answer, "The garden, mostly");
 
-        let memory = add_memory(&connection, &meeting.id, "  Swimming in\nthe lake ").unwrap();
+        let memory = add_memory(
+            &connection,
+            &NewMemory::at(&meeting.id, "  Swimming in\nthe lake "),
+        )
+        .unwrap();
         assert_eq!(memory.text, "Swimming in the lake");
-        edit_memory(&connection, &memory.id, "Swimming in the cold lake").unwrap();
-        let spare = add_memory(&connection, &meeting.id, "A typo").unwrap();
+        edit_memory(&connection, &memory.id, "Swimming in the cold lake", None).unwrap();
+        let spare = add_memory(&connection, &NewMemory::at(&meeting.id, "A typo")).unwrap();
         remove_memory(&connection, &spare.id).unwrap();
         assert_eq!(memories(&connection, &meeting.id).unwrap().len(), 1);
 
         finish_meeting(&connection, &meeting.id).unwrap();
         assert!(save_answer(&connection, &meeting.id, "year", "What surprised you?", "x").is_err());
-        assert!(edit_memory(&connection, &memory.id, "Changed later").is_err());
+        assert!(edit_memory(&connection, &memory.id, "Changed later", None).is_err());
         assert!(remove_memory(&connection, &memory.id).is_err());
     }
 
     #[test]
-    fn locks_felt_scores_from_0_to_100() {
+    fn sets_felt_scores_from_0_to_100_for_good() {
         let mut connection = fresh();
         let meeting = begin_onboarding(&connection, "2025-12-29", "2027-01-03")
             .unwrap()
@@ -2092,7 +2406,7 @@ mod tests {
         assert_eq!(entered.note, None);
         assert_eq!(
             enter_felt_score(&connection, &overall(80.0)).unwrap_err(),
-            "That score is already locked in."
+            "That score is already set."
         );
 
         let health = category(&mut connection, "Health");
@@ -2246,6 +2560,8 @@ mod tests {
         let vision = |text: &str| NewTrajectoryVersion {
             item_id: None,
             kind: "vision".into(),
+            category_id: None,
+            stage: None,
             text: text.into(),
             position: 0,
             change: change("2026-12-31"),
@@ -2261,6 +2577,7 @@ mod tests {
                 &mut connection,
                 &NewTrajectoryVersion {
                     kind: "stepping-stone".into(),
+                    stage: Some("near".into()),
                     position: i as i64,
                     ..vision(text)
                 },
@@ -2498,5 +2815,341 @@ mod tests {
         // A meeting already started is finished, not skipped.
         begin_meeting(&connection, "quarterly", "2027-01-04", "2027-04-04").unwrap();
         assert!(skip_meeting(&connection, "quarterly", "2027-01-04", "2027-04-04", "No").is_err());
+    }
+
+    fn onboarding_meeting(connection: &Connection) -> Meeting {
+        begin_onboarding(connection, "2026-01-01", "2026-12-31")
+            .unwrap()
+            .meeting
+            .unwrap()
+    }
+
+    #[test]
+    fn keeps_memories_with_a_year_from_a_meeting_or_the_dashboard() {
+        let connection = fresh();
+        let meeting = onboarding_meeting(&connection);
+        let at_meeting =
+            add_memory(&connection, &NewMemory::at(&meeting.id, "Rain on the tent")).unwrap();
+        assert_eq!(at_meeting.year, 2026);
+        assert!(at_meeting.on_dashboard);
+        assert_eq!(at_meeting.meeting_id.as_deref(), Some(meeting.id.as_str()));
+
+        let loose = NewMemory {
+            text: "A long lunch with Ada".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            add_memory(&connection, &loose).unwrap_err(),
+            "Which year does it belong to?"
+        );
+        let dashboard = add_memory(
+            &connection,
+            &NewMemory {
+                year: Some(2027),
+                ..loose
+            },
+        )
+        .unwrap();
+        assert_eq!(dashboard.meeting_id, None);
+        assert_eq!(dashboard.year, 2027);
+
+        let long = "a".repeat(MEMORY_LENGTH + 1);
+        assert!(add_memory(&connection, &NewMemory::at(&meeting.id, &long)).is_err());
+        assert!(add_memory(
+            &connection,
+            &NewMemory::at(&meeting.id, &"a".repeat(MEMORY_LENGTH))
+        )
+        .is_ok());
+
+        // Newest first, across meetings and the dashboard.
+        let all = all_memories(&connection).unwrap();
+        assert_eq!(all.len(), 3);
+        assert_eq!(all[1].id, dashboard.id);
+
+        finish_meeting(&connection, &meeting.id).unwrap();
+        // Fixed once the meeting is over, apart from the dashboard.
+        assert!(edit_memory(&connection, &at_meeting.id, "Rain on the roof", None).is_err());
+        assert!(remove_memory(&connection, &at_meeting.id).is_err());
+        set_memory_on_dashboard(&connection, &at_meeting.id, false).unwrap();
+        assert!(!memories(&connection, &meeting.id).unwrap()[0].on_dashboard);
+        // A dashboard memory stays editable, year and all.
+        edit_memory(
+            &connection,
+            &dashboard.id,
+            "A long lunch with Ada and Lin",
+            Some(2026),
+        )
+        .unwrap();
+        let edited = all_memories(&connection)
+            .unwrap()
+            .into_iter()
+            .find(|m| m.id == dashboard.id)
+            .unwrap();
+        assert_eq!(
+            (edited.text.as_str(), edited.year),
+            ("A long lunch with Ada and Lin", 2026)
+        );
+        remove_memory(&connection, &dashboard.id).unwrap();
+        assert!(set_memory_on_dashboard(&connection, &dashboard.id, true).is_err());
+    }
+
+    #[test]
+    fn saves_memory_prompts_once_and_one_memory_each() {
+        let mut connection = fresh();
+        let meeting = onboarding_meeting(&connection);
+        let spots = |list: &[(i64, &str)]| {
+            list.iter()
+                .map(|(position, nudge)| NewMemorySpot {
+                    position: *position,
+                    nudge: (*nudge).into(),
+                })
+                .collect::<Vec<_>>()
+        };
+        let first = save_memory_spots(
+            &mut connection,
+            &meeting.id,
+            &spots(&[(4, "a small one"), (1, "a hard one")]),
+        )
+        .unwrap();
+        assert_eq!(first.iter().map(|s| s.position).collect::<Vec<_>>(), [1, 4]);
+        let again =
+            save_memory_spots(&mut connection, &meeting.id, &spots(&[(2, "a funny one")])).unwrap();
+        assert_eq!(again, first);
+
+        let at_spot = |text: &str| NewMemory {
+            spot_id: Some(first[0].id.clone()),
+            ..NewMemory::at(&meeting.id, text)
+        };
+        let one = add_memory(&connection, &at_spot("The ferry in fog")).unwrap();
+        let two = add_memory(&connection, &at_spot("The ferry in thick fog")).unwrap();
+        assert_eq!(one.id, two.id);
+        assert_eq!(memories(&connection, &meeting.id).unwrap().len(), 1);
+        assert_eq!(two.text, "The ferry in thick fog");
+        // A prompt belongs to a meeting.
+        assert!(add_memory(
+            &connection,
+            &NewMemory {
+                spot_id: Some(first[1].id.clone()),
+                year: Some(2026),
+                text: "x".into(),
+                ..Default::default()
+            }
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn lists_drafts_by_prefix() {
+        let connection = fresh();
+        save_draft(&connection, "felt:m1:overall", Some("{\"score\":60}")).unwrap();
+        save_draft(&connection, "felt:m10:overall", Some("{\"score\":20}")).unwrap();
+        save_draft(&connection, "felt_%:x", Some("odd")).unwrap();
+        let found = drafts(&connection, "felt:m1:").unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].key, "felt:m1:overall");
+        // No wildcards: an underscore or percent is just itself.
+        assert_eq!(drafts(&connection, "felt_%").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn commits_felt_scores_together_and_clears_their_drafts() {
+        let mut connection = fresh();
+        let meeting = onboarding_meeting(&connection);
+        let health = category(&mut connection, "Health");
+        let felt = |scope: &str, category: Option<String>, score: f64| FeltToCommit {
+            scope: scope.into(),
+            category_id: category,
+            goal_id: None,
+            score,
+            note: None,
+        };
+        save_draft(
+            &connection,
+            &format!("felt:{}:overall", meeting.id),
+            Some("70"),
+        )
+        .unwrap();
+        save_draft(&connection, "felt:another:overall", Some("40")).unwrap();
+
+        // A bad score commits nothing and keeps the drafts.
+        assert!(commit_felt_scores(
+            &mut connection,
+            &meeting.id,
+            &[
+                felt("overall", None, 70.0),
+                felt("category", Some(health.id.clone()), 140.0)
+            ]
+        )
+        .is_err());
+        assert!(felt_scores(&connection, &meeting.id).unwrap().is_empty());
+        assert_eq!(drafts(&connection, "felt:").unwrap().len(), 2);
+
+        enter_felt_score(
+            &connection,
+            &NewFeltScore {
+                meeting_id: meeting.id.clone(),
+                scope: "overall".into(),
+                category_id: None,
+                goal_id: None,
+                score: 55.0,
+                note: None,
+            },
+        )
+        .unwrap();
+        let all = commit_felt_scores(
+            &mut connection,
+            &meeting.id,
+            &[
+                felt("overall", None, 70.0),
+                felt("category", Some(health.id.clone()), 62.0),
+            ],
+        )
+        .unwrap();
+        assert_eq!(all.len(), 2);
+        // The one already set stays as it was.
+        assert_eq!(
+            all.iter().find(|f| f.scope == "overall").unwrap().score,
+            55.0
+        );
+        // Only this meeting's felt drafts are cleared.
+        let left = drafts(&connection, "felt:").unwrap();
+        assert_eq!(
+            left.iter().map(|d| d.key.as_str()).collect::<Vec<_>>(),
+            ["felt:another:overall"]
+        );
+        finish_meeting(&connection, &meeting.id).unwrap();
+        assert!(commit_felt_scores(&mut connection, &meeting.id, &[]).is_err());
+    }
+
+    fn line(
+        kind: &str,
+        category_id: Option<&str>,
+        stage: Option<&str>,
+        text: &str,
+    ) -> NewTrajectoryVersion {
+        NewTrajectoryVersion {
+            item_id: None,
+            kind: kind.into(),
+            category_id: category_id.map(String::from),
+            stage: stage.map(String::from),
+            text: text.into(),
+            position: 0,
+            change: change("2026-12-31"),
+        }
+    }
+
+    #[test]
+    fn keeps_a_whole_life_line_and_one_line_per_area_for_each_mark() {
+        let mut connection = fresh();
+        let health = category(&mut connection, "Health");
+        let whole = save_trajectory_version(
+            &mut connection,
+            &line("five-year", None, None, "Settled and well"),
+        )
+        .unwrap();
+        let area = save_trajectory_version(
+            &mut connection,
+            &line("five-year", Some(&health.id), None, "Running weekly"),
+        )
+        .unwrap();
+        let area_again = save_trajectory_version(
+            &mut connection,
+            &line("five-year", Some(&health.id), None, "Running twice a week"),
+        )
+        .unwrap();
+        let whole_again = save_trajectory_version(
+            &mut connection,
+            &line("five-year", None, None, "Settled, well, near the sea"),
+        )
+        .unwrap();
+        assert_ne!(whole.id, area.id);
+        assert_eq!(area.id, area_again.id);
+        assert_eq!(whole.id, whole_again.id);
+        assert_eq!(area_again.category_id.as_deref(), Some(health.id.as_str()));
+        assert_eq!(area_again.versions.len(), 2);
+        assert_eq!(whole.category_id, None);
+        assert_eq!(whole.stage, None);
+    }
+
+    #[test]
+    fn keeps_stepping_stones_in_two_stages_three_live_at_most() {
+        let mut connection = fresh();
+        assert_eq!(
+            save_trajectory_version(
+                &mut connection,
+                &line("stepping-stone", None, None, "Learn to sail")
+            )
+            .unwrap_err(),
+            "Say which stretch the stepping stone is for."
+        );
+        let near: Vec<TrajectoryItem> = ["Learn to sail", "Save a deposit", "Finish the course"]
+            .iter()
+            .map(|t| {
+                save_trajectory_version(
+                    &mut connection,
+                    &line("stepping-stone", None, Some("near"), t),
+                )
+                .unwrap()
+            })
+            .collect();
+        assert_eq!(near[0].stage.as_deref(), Some("near"));
+        assert_eq!(
+            save_trajectory_version(
+                &mut connection,
+                &line("stepping-stone", None, Some("near"), "A fourth")
+            )
+            .unwrap_err(),
+            "A stage holds three stepping stones at most."
+        );
+        // The far stage has its own three.
+        save_trajectory_version(
+            &mut connection,
+            &line("stepping-stone", None, Some("far"), "Buy a boat"),
+        )
+        .unwrap();
+        // A live stone can always be edited.
+        save_trajectory_version(
+            &mut connection,
+            &NewTrajectoryVersion {
+                item_id: Some(near[0].id.clone()),
+                ..line("stepping-stone", None, None, "Learn to sail well")
+            },
+        )
+        .unwrap();
+        // Retiring one frees its place.
+        save_trajectory_version(
+            &mut connection,
+            &NewTrajectoryVersion {
+                item_id: Some(near[1].id.clone()),
+                change: Change {
+                    retired: true,
+                    reason: Some("Changed plans".into()),
+                    ..change("2026-12-31")
+                },
+                ..line("stepping-stone", None, None, "Save a deposit")
+            },
+        )
+        .unwrap();
+        save_trajectory_version(
+            &mut connection,
+            &line("stepping-stone", None, Some("near"), "Move house"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn remembers_whether_signals_were_offered() {
+        let connection = fresh();
+        assert!(!settings(&connection).unwrap().signals_offered);
+        assert!(
+            set_signals_offered(&connection, true)
+                .unwrap()
+                .signals_offered
+        );
+        assert!(
+            !set_signals_offered(&connection, false)
+                .unwrap()
+                .signals_offered
+        );
     }
 }

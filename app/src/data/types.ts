@@ -51,10 +51,53 @@ export interface Answer {
   readonly updatedAt: string;
 }
 
+/**
+ * One moment, in one sentence (ADR-0024). A meeting's memories come from its
+ * memory prompts; one added from the dashboard has no meeting. Every memory
+ * carries the year it belongs to.
+ */
 export interface Memory {
   readonly id: string;
+  /** Null for a memory added from the dashboard. */
+  readonly meetingId: string | null;
+  /** The memory prompt it answered, if any. */
+  readonly spotId: string | null;
   readonly text: string;
+  readonly year: number;
+  /** False when it is kept out of the dashboard's memory of the day. */
+  readonly onDashboard: boolean;
   readonly createdAt: string;
+}
+
+export interface NewMemory {
+  readonly meetingId?: string | null;
+  readonly spotId?: string | null;
+  readonly text: string;
+  /** Defaults to the year under review at a meeting; needed without one. */
+  readonly year?: number | null;
+  readonly onDashboard?: boolean;
+}
+
+/** Where a meeting's memory prompt falls, drawn once when it starts (ADR-0024). */
+export interface MemorySpot {
+  readonly id: string;
+  readonly meetingId: string;
+  /** After which question or reflection, counting from 0. */
+  readonly position: number;
+  /** The kind of memory it nudges toward ("a small one"). */
+  readonly nudge: string;
+  readonly drawnAt: string;
+}
+
+export interface NewMemorySpot {
+  readonly position: number;
+  readonly nudge: string;
+}
+
+/** A draft kept while something is still being decided (ADR-0014). */
+export interface Draft {
+  readonly key: string;
+  readonly text: string;
 }
 
 export type FeltScope = "overall" | "category" | "goal";
@@ -66,6 +109,15 @@ export interface FeltScore {
   readonly score: number;
   readonly note: string | null;
   readonly enteredAt: string;
+}
+
+/** A felt score to commit: the scope and what it is for, with its score (ADR-0023). */
+export interface FeltToCommit {
+  readonly scope: FeltScope;
+  readonly categoryId?: string | null;
+  readonly goalId?: string | null;
+  readonly score: number;
+  readonly note?: string | null;
 }
 
 export interface NewFeltScore {
@@ -165,17 +217,28 @@ export interface TrajectoryVersion extends VersionStamp {
   readonly position: number;
 }
 
+/** A stepping stone's stage (ADR-0025): now to five years, or five to ten. */
+export type StoneStage = "near" | "far";
+
 export interface TrajectoryItem {
   readonly id: string;
   readonly kind: TrajectoryKind;
+  /** A vision or mark's area line (ADR-0025); null for the whole-life one. */
+  readonly categoryId: string | null;
+  /** A stepping stone's stage; null for the vision and the marks. */
+  readonly stage: StoneStage | null;
   readonly createdAt: string;
   readonly versions: readonly TrajectoryVersion[];
 }
 
 export interface NewTrajectoryVersion extends Change {
-  /** Null creates a stepping stone, or finds the one vision or mark of its kind. */
+  /** Null creates a stepping stone, or finds the one vision or mark of its kind and area. */
   readonly itemId: string | null;
   readonly kind: TrajectoryKind;
+  /** A vision or mark's area; none for the whole-life line. Fixed once created. */
+  readonly categoryId?: string | null;
+  /** Needed to create a stepping stone; fixed once created. At most three live stones a stage. */
+  readonly stage?: StoneStage | null;
   readonly text: string;
   readonly position?: number;
 }
@@ -274,6 +337,8 @@ export interface Settings {
   readonly reportFolder: string | null;
   /** Lets the next meeting start before its days, for trying it out. */
   readonly earlyMeetings: boolean;
+  /** Whether the first check-in has offered Signals yet (they are no longer set up at the onboarding). */
+  readonly signalsOffered: boolean;
 }
 
 /** Waystone's own copy of a report (ADR-0002). */
