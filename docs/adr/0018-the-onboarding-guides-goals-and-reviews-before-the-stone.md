@@ -9,6 +9,9 @@ load check encourages starting small, with lower thresholds.*
 *Changed by ADR-0026: each area's goals are two pages with kind cards and a plain priority,
 Signals leave the onboarding, the load check is a card, and the review's Edit buttons are plain.*
 
+*Changed by ADR-0028: each area's goals are one screen with six goal cards; priority and Elevate
+have their own optional screens after the focus.*
+
 **Day one's prompts touch the areas of a life.** The guided writing still looks back by feeling,
 memory and gratitude, and between its prompts it now touches the areas most lives have: health,
 work, money, relationships and people, creativity and play, home, learning, and inner life. One

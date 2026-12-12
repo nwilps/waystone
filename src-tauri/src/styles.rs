@@ -51,9 +51,13 @@ pub fn check_config(style: &str, config: &Value) -> Result<(), String> {
                 _ => false,
             }
         }
+        // The starting rating (ADR-0028) is optional: goals set before it have none.
         "rating" => {
             one_of(config, "cadence", &["daily", "weekly"])
                 && number(config, "target").is_some_and(is_rating)
+                && config
+                    .get("start")
+                    .map_or(true, |s| s.as_f64().is_some_and(is_rating))
         }
         _ => {
             return Err(format!(
@@ -127,6 +131,19 @@ mod tests {
         ];
         for (style, config) in good {
             assert_eq!(check_config(style, &config), Ok(()), "{config}");
+        }
+    }
+
+    #[test]
+    fn keeps_a_rating_goals_starting_rating_and_needs_none() {
+        let with = json!({"style": "rating", "cadence": "daily", "target": 6, "start": 4});
+        assert_eq!(check_config("rating", &with), Ok(()));
+        // Goals set before the starting rating (ADR-0028) have none, and stay valid.
+        let without = json!({"style": "rating", "cadence": "daily", "target": 8});
+        assert_eq!(check_config("rating", &without), Ok(()));
+        for bad in [json!(0), json!(11), json!(4.5), json!("four")] {
+            let config = json!({"style": "rating", "cadence": "daily", "target": 6, "start": bad});
+            assert!(check_config("rating", &config).is_err(), "{config}");
         }
     }
 

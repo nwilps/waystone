@@ -98,11 +98,20 @@ describe("meeting steps", () => {
   it("open with the questionnaire and its memory prompts, then felt scores, a calm commit, then the reveal (ADR-0023, ADR-0024)", () => {
     expect(meetingSteps("quarterly", 2, [1])).toEqual([
       "opening", "question:0", "question:1", "memory:1", "felt-overall", "felt-categories", "felt-goals", "commit", "reveal",
-      "tasks", "changes", "focus", "close",
+      "tasks", "targets", "changes", "focus", "close",
     ]);
     const yearly = meetingSteps("yearly", 1);
     expect(yearly.slice(0, 7)).toEqual(["opening", "question:0", "felt-overall", "felt-categories", "felt-goals", "commit", "reveal"]);
-    expect(yearly.slice(7)).toEqual(["send-off", "day-two", "tasks", "changes", "vision", "ten-year", "five-year", "stones-far", "stones-near", "focus", "close"]);
+    expect(yearly.slice(7)).toEqual(["send-off", "day-two", "tasks", "changes", "vision", "ten-year", "five-year", "stones-near", "stones-far", "focus", "close"]);
+  });
+
+  it("ask whether rated goals' targets still fit at a quarterly meeting, only when there are some (ADR-0028)", () => {
+    expect(meetingSteps("quarterly", 0, [], false)).toEqual(["opening", "felt-overall", "felt-categories", "felt-goals", "commit", "reveal", "tasks", "changes", "focus", "close"]);
+    expect(meetingSteps("yearly", 0)).not.toContain("targets");
+    const at = (step: string) => ({ step, reachedAt: "2027-03-24T09:00:00.000Z" });
+    // Left on the targets step, and no goal is rated 1 to 10 now: the changes carry on.
+    expect(resumeMeeting(meetingSteps("quarterly", 0, [], false), [at("targets")])).toBe("changes");
+    expect(resumeMeeting(meetingSteps("quarterly", 0), [at("targets")])).toBe("targets");
   });
 
   it("resume at the exact step, or the last question that still exists", () => {
@@ -122,6 +131,6 @@ describe("meeting steps", () => {
     // Memories came after the reveal; the step after the reveal carries on.
     expect(resumeMeeting(meetingSteps("quarterly", 2), [at("memories")])).toBe("tasks");
     expect(resumeMeeting(meetingSteps("yearly", 2), [at("memories")])).toBe("send-off");
-    expect(resumeMeeting(meetingSteps("yearly", 2), [at("stepping-stones")])).toBe("stones-far");
+    expect(resumeMeeting(meetingSteps("yearly", 2), [at("stepping-stones")])).toBe("stones-near");
   });
 });

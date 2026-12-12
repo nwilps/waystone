@@ -47,9 +47,12 @@ describe("the flow map", () => {
     expect(onboarding!.steps.find((s) => s.step === "profile")!.day).toBe(0);
     expect(onboarding!.steps.find((s) => s.step === "opening")!.day).toBe(1);
     expect(onboarding!.steps.find((s) => s.step === "review")!.day).toBe(2);
-    // Every new step of the redesign is on the map (ADR-0026).
+    // Every new step of the redesigns is on the map (ADR-0026, ADR-0028), and the merged ones are gone.
     const names = onboarding!.steps.map((s) => s.step);
-    for (const step of ["faith", "cairn", "halfway", "second-half", "areas-intro", "levels-intro", "direction", "toward-ten", "toward-five", "stones-intro", "stones-far", "stones-near", "goals-intro"]) expect(names).toContain(step);
+    for (const step of ["faith", "cairn", "halfway", "areas-intro", "levels", "direction", "toward-ten", "toward-five", "stones-intro", "stones-near", "stones-far", "goals-intro", "area-goals", "order", "elevate"]) expect(names).toContain(step);
+    for (const step of ["second-half", "levels-intro", "goals"]) expect(names).not.toContain(step);
+    expect(names.indexOf("stones-near")).toBeLessThan(names.indexOf("stones-far"));
+    expect(flowMap(none)[1]!.steps.map((s) => s.step)).toContain("targets");
     expect(flowMap(none)[1]!.steps.map((s) => s.step)).toContain("commit");
   });
 

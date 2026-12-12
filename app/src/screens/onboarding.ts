@@ -6,24 +6,26 @@
  * the opening, the reflections (one screen each, a field per follow-up,
  * the ones the preference allows), memory prompts at spots drawn once and
  * kept (ADR-0024), and how the year felt, on the slider. The halfway point
- * offers a rest. The second half looks forward: areas, how each one felt
- * (one area a screen), their levels, the direction from the 30-year vision
- * to the 5-year mark, by area, the stepping stones in two stages (ADR-0025),
- * goals guided area by area, an optional focus, the load check as a card,
- * and a review whose last button lays the first stone (ADR-0018).
+ * offers a rest and begins the second half; an onboarding left there
+ * reopens there, as the welcome back (ADR-0028). The second half looks
+ * forward: areas, how each one felt (one area a screen), their levels, the
+ * direction from the 30-year vision to the 5-year mark, by area, the
+ * stepping stones in two stages, now to five years first (ADR-0025,
+ * ADR-0028), goals one area a screen through six cards, an optional focus,
+ * two optional screens to order the goals and elevate one, the load check
+ * as a card, and a review whose last button lays the first stone (ADR-0018).
  *
  * Each Waystone word is taught on its own screen first, and only then
  * underlined (`logic/glossary.ts`). Felt scores stay drafts, changeable from
- * the review, until the first stone is laid (ADR-0023). Signals and one-off
- * tasks aren't set up here: Signals are offered at the first check-in, and
- * tasks are added from the dashboard. Throughout, it starts small
+ * the review, until the first stone is laid (ADR-0023). Signals aren't set
+ * up here: they are offered at the first check-in. Throughout, it starts small
  * (ADR-0020): one goal an area is plenty, and an area can have none.
  *
  * Everything saves as it is entered, and every step reached is recorded, so
  * the onboarding reopens at the exact step it was left on (ADR-0014). The
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
-import { Ban, Eye, Flag, Merge, Pause, Pencil, Plus, Repeat, Sparkles, Stone, X } from "lucide";
+import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Eye, Gauge, GripVertical, Hash, Merge, Pause, Pencil, Plus, Repeat, Stone, X } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
@@ -34,12 +36,13 @@ import { fieldsOf, headed, parseScript, type Prompt } from "../logic/content.ts"
 import { drawFields } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
 import { taughtBefore } from "../logic/glossary.ts";
-import { AREA_BUCKET, GOAL_KINDS, areaProgress, areaPrompt, goalCountWords, priorityQuestion, whatHundredMeans } from "../logic/guided-goals.ts";
+import { AREA_BUCKET, CARD_PERIODS, GOAL_CARDS, areaProgress, areaPrompt, cardDefaults, cardGoal, cardOf, goalCountWords, targetWords, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
 import { areaCount, goalsAcross, loadCheck } from "../logic/load.ts";
 import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
 import { mergedName, planMerge } from "../logic/merge.ts";
 import { halfOf, halfWords, memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
-import { describeConfig, type StyleChoice } from "../logic/styles.ts";
+import { PRIORITY_ORDER, byPriority, elevatedOf, elevationChanges, shifted } from "../logic/order.ts";
+import { describeConfig } from "../logic/styles.ts";
 import { areaCountWords, suggestCategories } from "../logic/suggestions.ts";
 import { activeMinutes, aboutDuration } from "../logic/time.ts";
 import { markText, nearestStone, stonesOf } from "../logic/trajectory.ts";
@@ -51,11 +54,11 @@ import { choices, segmented } from "../ui/inputs.ts";
 import { cairn } from "../ui/cairn.ts";
 import { ALL_WORDS } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
-import { goalForm } from "./goal-form.ts";
+import { taskQuarter } from "./check-in.ts";
 import { NUDGES, onboardingPrompts, preferenceIn } from "./questions.ts";
 import { pagedStep } from "./paged.ts";
 import { finishWithReport } from "./report-writer.ts";
-import { MARK_WORDS, memoryStep, pathDiagram, stoneList, stonesStep, trajectoryStep, writingStep, type AreaLine, type Mark } from "./shared-steps.ts";
+import { MARK_WORDS, memoryStep, pathDiagram, quoted, stoneList, stonesStep, trajectoryStep, writingStep, type AreaLine, type Mark } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
@@ -68,10 +71,12 @@ const levels = (): readonly { value: Level; text: string; detail: string }[] => 
   { value: "Important", text: t("levels.important"), detail: t("levels.important-detail") },
   { value: "Light", text: t("levels.light"), detail: t("levels.light-detail") },
 ];
+/** The three priority groups' names, on Order what matters and the review. */
+const PRIORITY_WORDS = () => ({ High: t("order.high"), Medium: t("order.medium"), Low: t("order.low") }) as const;
 /** Removing something while it is first being set up still leaves a dated record, with this as its reason. */
 const SETUP_REMOVAL = "Removed while setting up the first meeting.";
-/** The kinds of goal, by their Lucide icon. */
-const KIND_ICONS = { regular: Repeat, less: Ban, finish: Flag, feel: Sparkles } as const;
+/** The six goal cards, by their Lucide icon. */
+const CARD_ICONS = { often: Repeat, less: Ban, number: Hash, "show-up": CalendarCheck, rate: Gauge, done: CircleCheck } as const;
 
 interface Context {
   readonly client: Client;
@@ -138,9 +143,9 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
         return context.steps;
       },
       reached: context.reached,
-      pageFor: async (step, _arrived, goTo) => {
+      pageFor: async (step, arrived, goTo) => {
         if (step === "review") context.returnToReview = false;
-        const page = await pageFor(step, context, goTo);
+        const page = await pageFor(step, context, goTo, arrived);
         return context.returnToReview ? { ...page, nextStep: "review" } : page;
       },
       label: (step) => halfWords(halfOf(step)),
@@ -194,7 +199,7 @@ function explain(context: Context, section: string, ...body: (Node | null)[]): P
 const live = (categories: readonly Category[]) => categories.filter((c) => latest(c) && !latest(c)!.retired);
 const areaLines = (categories: readonly Category[]): AreaLine[] => live(categories).map((c) => ({ id: c.id, name: latest(c)!.name, level: latest(c)!.level }));
 
-async function pageFor(step: string, context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {
+async function pageFor(step: string, context: Context, goTo: (step: string) => Promise<void>, arrived: boolean): Promise<Page> {
   const { client, meeting } = context;
   const index = reflectIndex(step);
   if (index !== null) {
@@ -220,14 +225,13 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
     case "felt":
       return yearFeltPage(context);
     case "halfway":
-      return halfwayPage(context);
-    case "second-half":
+      return halfwayPage(context, arrived);
     case "areas-intro":
-    case "levels-intro":
-    case "toward-ten":
-    case "toward-five":
     case "goals-intro":
       return explain(context, step);
+    case "toward-ten":
+    case "toward-five":
+      return towardPage(context, step);
     case "direction":
     case "stones-intro":
       return explain(context, step, pathDiagram());
@@ -248,12 +252,17 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
       const { heading, lines } = headed(script(context, step));
       const core = areaLines(await client.listCategories()).filter((a) => a.level === "Core").map((a) => a.name);
       const hint = core.length > 0 ? t("common.core-areas", { areas: core.join(", ") }) : null;
-      return stonesStep(client, step === "stones-far" ? "far" : "near", where, heading, lines, hint);
+      const examples = step === "stones-near" ? [t("stones-near.example-1"), t("stones-near.example-2"), t("stones-near.example-3")] : [t("stones-far.example-1"), t("stones-far.example-2"), t("stones-far.example-3")];
+      return stonesStep(client, step === "stones-far" ? "far" : "near", where, heading, lines, hint, examples);
     }
-    case "goals":
-      return goalsPage(context, goTo);
+    case "area-goals":
+      return areaGoalsPage(context, goTo);
     case "focus":
       return focusPage(context);
+    case "order":
+      return orderPage(context);
+    case "elevate":
+      return elevatePage(context);
     case "load":
       return loadPage(context);
     case "review":
@@ -352,16 +361,21 @@ async function yearFeltPage(context: Context): Promise<Page> {
   };
 }
 
-function halfwayPage(context: Context): Page {
+/**
+ * The halfway point (ADR-0028): the first half done, a word to step away for
+ * a while, one line on what the second half holds, and one way on. Left
+ * here, the onboarding reopens here, so coming back to it (not arriving
+ * from the step before) also says welcome back.
+ */
+function halfwayPage(context: Context, arrived: boolean): Page {
   const { heading, lines } = headed(script(context, "halfway"));
   const minutes = activeMinutes(context.reached, "halfway");
+  const name = context.profile.name?.trim();
   return {
     heading,
-    lines,
+    lines: !arrived && name ? [t("halfway.welcome-back", { name }), ...lines] : lines,
     body: [cairn(0), minutes === null ? null : h("p", { class: "duration" }, t("halfway.so-far", { duration: aboutDuration(minutes) }))],
-    nextText: t("halfway.carry-on"),
-    quietNext: true,
-    aside: button(t("halfway.stop-here"), () => context.onDone(), { icon: Pause, className: "button quiet" }),
+    nextText: t("halfway.begin"),
   };
 }
 
@@ -609,6 +623,18 @@ function ageLine(context: Context, kind: keyof typeof MARKS): string | null {
   return t("common.age-line", { year: mark.year, age: mark.age });
 }
 
+/**
+ * Toward ten years, toward five (ADR-0028): the line written one step
+ * before, quoted at the top to work from, and a little guidance. Left
+ * unwritten, it is said plainly that this is fine.
+ */
+async function towardPage(context: Context, step: "toward-ten" | "toward-five"): Promise<Page> {
+  const above: Mark = step === "toward-ten" ? "vision" : "ten-year";
+  const text = markText(await context.client.listTrajectory(), above);
+  const none = step === "toward-ten" ? t("toward-ten.none") : t("toward-five.none");
+  return explain(context, step, text ? quoted(MARK_WORDS[above], text) : h("p", { class: "quiet" }, none));
+}
+
 // ---------------------------------------------------------------- goals
 
 const liveGoals = (goals: readonly Goal[]) => goals.filter((g) => latest(g) && !latest(g)!.retired);
@@ -624,104 +650,238 @@ function removeTask(context: Context, t: Task): Promise<unknown> {
   return context.client.saveTaskVersion({ ...v, taskId: t.id, status: "dropped", doneOn: null, reason: SETUP_REMOVAL, meetingId: null });
 }
 
+/** A goal or a planned task, as the area's screen lists it and the composer changes it. */
+type Row = { readonly kind: "goal"; readonly goal: Goal } | { readonly kind: "task"; readonly task: Task };
+
+/** Saves what a composer made: a new goal or task, or a change to one, moving between the two if its card changed. */
+async function saveFromCard(context: Context, areaId: string, name: string, made: Scored, editing: Row | null): Promise<void> {
+  const { client, meeting, years } = context;
+  if ("task" in made) {
+    const dueOn = made.task.dueOn;
+    const quarter = taskQuarter(years.planStart, dueOn);
+    if (editing?.kind === "task") {
+      const v = editing.task.versions.at(-1)!;
+      await client.saveTaskVersion({ ...v, taskId: editing.task.id, title: name, dueOn, quarter, meetingId: null });
+      return;
+    }
+    if (editing?.kind === "goal") await removeGoal(context, editing.goal);
+    await client.saveTaskVersion({ taskId: null, addedOn: context.today, plannedAt: meeting.id, title: name, categoryId: areaId, priority: "Medium", quarter, dueOn, status: "open" });
+    return;
+  }
+  const config = made.config;
+  if (editing?.kind === "goal") {
+    const v = latest(editing.goal)!;
+    await client.saveGoalVersion({ ...v, goalId: editing.goal.id, name, style: config.style, config, effectiveOn: years.planStart, meetingId: null });
+    return;
+  }
+  if (editing?.kind === "task") await removeTask(context, editing.task);
+  await client.saveGoalVersion({ goalId: null, categoryId: areaId, name, priority: "Medium", style: config.style, config, effectiveOn: years.planStart });
+}
+
+/** A whole number as typed, or NaN; the card's own rules correct it quietly (`cardGoal`). */
+const typed = (input: HTMLInputElement) => (input.value.trim() === "" ? Number.NaN : Number(input.value));
+
 /**
- * The goals, guided (ADR-0018, ADR-0026): each area on two pages. Picture
- * it, in one small field; then pick one goal, or none, with the area's
- * 5-year line and the nearest stepping stone quoted above. The kind of goal
- * is a card; "Just watch it for now" is a card of equal weight, which moves
- * on with none, the area watched for a quarter (ADR-0020).
+ * The fill-in sentence for one card (ADR-0028): only its one or two blanks,
+ * each starting at its default, read back through `values()`. "Rate how I
+ * did" also asks where the user would put themselves now, and says the
+ * target it makes.
  */
-async function goalsPage(context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {
+function cardBlanks(key: CardKey, start: CardValues, changed: () => void): { element: HTMLElement; values: () => CardValues } {
+  let values = start;
+  const set = (next: Partial<CardValues>) => ((values = { ...values, ...next }), changed());
+  const number = (label: string, value: number | null, min: number, max: number | null, onSet: (input: HTMLInputElement) => void) => {
+    const input = h("input", { type: "number", class: "number", "aria-label": label, value: value === null ? "" : String(value), min: String(min), max: max === null ? null : String(max), step: "1" });
+    input.addEventListener("input", () => onSet(input));
+    return input;
+  };
+  const period = (label: string, options: readonly string[], value: string, onSet: (v: string) => void) =>
+    h("select", { "aria-label": label, onchange: (e: Event) => onSet((e.target as HTMLSelectElement).value) }, options.map((o) => h("option", { value: o, selected: o === value }, o)));
+  const count = () => number(t("area-goals.count-label"), start.count, key === "less" ? 0 : 1, null, (i) => set({ count: typed(i) }));
+  const sentence = (...parts: (Node | string)[]) => h("p", { class: "config" }, ...parts.flatMap((p, i) => (i === 0 ? [p] : [" ", p])));
+  const extra: (Node | null)[] = [];
+  let line: HTMLElement;
+  switch (key) {
+    case "often":
+      line = sentence(count(), t("area-goals.often-times"), period(t("area-goals.per-label"), CARD_PERIODS.often!, start.per, (per) => set({ per })));
+      break;
+    case "less":
+      line = sentence(t("area-goals.less-lead"), count(), t("area-goals.less-per"), period(t("area-goals.per-label"), CARD_PERIODS.less!, start.per, (per) => set({ per })));
+      break;
+    case "number": {
+      const unit = h("input", { type: "text", class: "unit", "aria-label": t("area-goals.number-unit-label"), placeholder: t("area-goals.number-unit-placeholder"), value: start.unit });
+      unit.addEventListener("input", () => set({ unit: unit.value }));
+      line = sentence(count(), unit, t("area-goals.number-per-session"), number(t("area-goals.number-sessions-label"), start.sessions, 1, 7, (i) => set({ sessions: typed(i) })), t("area-goals.number-days"));
+      break;
+    }
+    case "show-up":
+      line = sentence(number(t("area-goals.count-label"), start.count, 1, 7, (i) => set({ count: typed(i) })), t("area-goals.show-up-rest"));
+      break;
+    case "rate": {
+      const target = h("p", { class: "quiet", "aria-live": "polite" }, targetWords(start.start));
+      const now = number(t("area-goals.rate-start-label"), start.start, 1, 10, (i) => {
+        set({ start: i.value.trim() === "" ? null : typed(i) });
+        target.textContent = targetWords(values.start);
+      });
+      const cadences = [
+        { value: "daily", text: t("area-goals.rate-daily") },
+        { value: "weekly", text: t("area-goals.rate-weekly") },
+      ];
+      line = sentence(
+        t("area-goals.rate-cadence"),
+        h("select", { "aria-label": t("area-goals.rate-cadence-label"), onchange: (e: Event) => set({ cadence: (e.target as HTMLSelectElement).value as CardValues["cadence"] }) }, cadences.map((c) => h("option", { value: c.value, selected: c.value === start.cadence }, c.text))),
+      );
+      extra.push(h("label", { class: "field stacked" }, h("span", {}, t("area-goals.rate-start-question")), now, h("span", { class: "quiet" }, t("area-goals.rate-start-hint"))), target);
+      break;
+    }
+    case "done": {
+      const due = h("input", { type: "date", "aria-label": t("area-goals.done-label"), value: start.dueOn ?? "" });
+      due.addEventListener("change", () => set({ dueOn: due.value || null }));
+      line = sentence(t("area-goals.done-by"), due);
+      extra.push(h("p", { class: "quiet" }, t("area-goals.done-hint")));
+      break;
+    }
+  }
+  return { element: h("div", { class: "fill-in" }, line, ...extra), values: () => values };
+}
+
+/**
+ * The goals, one area a screen (ADR-0028). At the top, one small optional
+ * field picturing the area; below, its goals as small rows, each changed or
+ * removed in place. A goal is added in one composer: one sentence, then one
+ * of six cards, and only that card's blanks slide in as a fill-in sentence
+ * with defaults. No priority and no Elevate here: they have their own
+ * optional screens after the focus. An area left with none is watched
+ * (ADR-0020).
+ */
+async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {
   const { client, meeting, years } = context;
   let areas = live(await client.listCategories());
   const page = await paged(
     context,
-    "goals",
-    async () => (areas = live(await client.listCategories())).length * 2,
-    async (index, redraw, move) => {
-      const area = areas[Math.floor(index / 2)];
+    "area-goals",
+    async () => (areas = live(await client.listCategories())).length,
+    async (index, redraw) => {
+      const area = areas[index];
       if (!area) return { body: [] };
       const name = latest(area)!.name;
-      const progress = h("p", { class: "progress" }, areaProgress(Math.floor(index / 2), areas.length));
-      if (index % 2 === 0) {
-        const prompt = areaPrompt(name, years.planYear);
-        const answers = await client.listAnswers(meeting.id);
-        const text = h("textarea", { class: "writing short", rows: 3, "aria-label": prompt, value: answers.find((a) => a.prompt === prompt)?.answer ?? "" });
-        const save = autosave((value: string) => client.saveAnswer(meeting.id, AREA_BUCKET, prompt, value));
-        text.addEventListener("input", () => save.change(text.value));
-        return { body: [progress, h("h2", {}, name), h("label", { class: "field stacked" }, h("span", {}, prompt), text)], save: save.flush };
-      }
-      const [goals, tasks, items] = await Promise.all([client.listGoals(), client.listTasks(), client.listTrajectory()]);
-      const own = liveGoals(goals).filter((g) => latest(g)!.categoryId === area.id);
-      const ownTasks = plannedTasks(tasks, meeting.id).filter((t) => t.versions.at(-1)!.categoryId === area.id);
-      const fiveYear = markText(items, "five-year", area.id);
+      const prompt = areaPrompt(name, years.planYear);
+      const [answers, goals, tasks, items] = await Promise.all([client.listAnswers(meeting.id), client.listGoals(), client.listTasks(), client.listTrajectory()]);
+      const description = h("textarea", { class: "writing short", rows: 2, "aria-label": prompt, value: answers.find((a) => a.prompt === prompt)?.answer ?? "" });
+      const saveDescription = autosave((value: string) => client.saveAnswer(meeting.id, AREA_BUCKET, prompt, value));
+      description.addEventListener("input", () => saveDescription.change(description.value));
+      const rows: Row[] = [
+        ...liveGoals(goals).filter((g) => latest(g)!.categoryId === area.id).map((goal): Row => ({ kind: "goal", goal })),
+        ...plannedTasks(tasks, meeting.id).filter((task) => task.versions.at(-1)!.categoryId === area.id).map((task): Row => ({ kind: "task", task })),
+      ];
+      const fiveYear = markText(items, "five-year", area.id) || markText(items, "five-year");
       const stone = nearestStone(items);
+
+      // The composer: one sentence, a card, then that card's blanks.
       const slot = h("div", { class: "form-slot" });
-      const removeButton = (what: string, remove: () => Promise<unknown>) => button(t("common.remove", { what }), async () => (await remove(), redraw()), { icon: X, iconOnly: true, className: "icon-button" });
-      const open = (choices: readonly StyleChoice[]) =>
-        slot.replaceChildren(
-          goalForm({
-            categories: areas,
-            categoryId: area.id,
-            choices,
-            fixedCategory: true,
-            showMeaning: true,
-            noElevated: true,
-            plainPriority: priorityQuestion(name),
-            submitText: t("common.add"),
-            onCancel: () => slot.replaceChildren(),
-            onSubmit: async (r) => {
-              await client.saveGoalVersion({ goalId: null, categoryId: r.categoryId, name: r.name, priority: r.priority, style: r.config!.style, config: r.config!, effectiveOn: years.planStart });
-              await redraw();
-            },
-          }),
+      let open: { sentence: HTMLInputElement } | null = null;
+      const openComposer = (editing: Row | null) => {
+        const was = editing ? (editing.kind === "goal" ? { name: latest(editing.goal)!.name, ...cardOf({ config: latest(editing.goal)!.config }) } : { name: editing.task.versions.at(-1)!.title, ...cardOf({ task: { dueOn: editing.task.versions.at(-1)!.dueOn } }) }) : null;
+        let key: CardKey | null = was?.key ?? null;
+        let blanks: ReturnType<typeof cardBlanks> | null = null;
+        const problem = note();
+        const sentence = h("input", { type: "text", class: "wide", "aria-label": t("area-goals.sentence-label"), placeholder: t("area-goals.sentence-placeholder"), value: was?.name ?? "" });
+        const blanksSlot = h("div", {});
+        const meaning = h("p", { class: "meaning", "aria-live": "polite" });
+        const drawMeaning = () => (meaning.textContent = key && blanks ? whatHundredMeans(sentence.value, cardGoal(key, blanks.values())) : "");
+        const cards = h("div", { class: "kind-cards", role: "group", "aria-label": t("area-goals.cards-label") });
+        const drawCards = () =>
+          fill(
+            cards,
+            GOAL_CARDS.map((c) =>
+              h(
+                "button",
+                { type: "button", class: "kind-card", "aria-pressed": String(c.key === key), onclick: () => pick(c.key) },
+                icon(CARD_ICONS[c.key]),
+                h("span", { class: "choice-text" }, c.name),
+                h("span", { class: "choice-detail" }, `“${c.example}”`),
+              ),
+            ),
+          );
+        const pick = (picked: CardKey, start: CardValues = cardDefaults(picked)) => {
+          key = picked;
+          blanks = cardBlanks(picked, start, drawMeaning);
+          blanksSlot.replaceChildren(blanks.element);
+          drawCards();
+          drawMeaning();
+          problem.say(null);
+        };
+        sentence.addEventListener("input", drawMeaning);
+        const form = h(
+          "form",
+          { class: "goal-composer" },
+          h("label", { class: "field stacked" }, h("span", {}, t("area-goals.sentence-label")), sentence),
+          h("div", { class: "field stacked" }, h("span", {}, t("area-goals.cards-label")), cards),
+          blanksSlot,
+          meaning,
+          h(
+            "div",
+            { class: "actions" },
+            rows.length > 0 || editing ? button(t("area-goals.cancel"), () => (slot.replaceChildren(addButton()), (open = null)), { className: "button quiet" }) : null,
+            button(t("area-goals.save"), () => undefined, { icon: Plus, type: "submit" }),
+          ),
+          problem.element,
         );
-      const none = own.length + ownTasks.length === 0;
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const words = sentence.value.trim();
+          if (!words) return problem.say(t("area-goals.write-it"));
+          if (!key || !blanks) return problem.say(t("area-goals.pick-card"));
+          try {
+            await saveFromCard(context, area.id, words, cardGoal(key, blanks.values()), editing);
+            open = null;
+            await redraw();
+          } catch (error) {
+            problem.say(error instanceof Error ? error.message : String(error));
+          }
+        });
+        if (was) pick(was.key, was.values);
+        else drawCards();
+        slot.replaceChildren(form);
+        open = { sentence };
+        if (editing || rows.length > 0) queueMicrotask(() => sentence.focus());
+      };
+      const addButton = () => button(rows.length > 0 ? t("area-goals.add-another") : t("area-goals.add-goal"), () => openComposer(null), { icon: Plus, className: "button quiet" });
+
+      const rowItem = (row: Row) => {
+        const [label, detail, meaning, remove] =
+          row.kind === "goal"
+            ? [latest(row.goal)!.name, describeConfig(latest(row.goal)!.config), whatHundredMeans(latest(row.goal)!.name, { config: latest(row.goal)!.config }), () => removeGoal(context, row.goal)]
+            : [row.task.versions.at(-1)!.title, t("common.one-off"), whatHundredMeans(row.task.versions.at(-1)!.title, { task: { dueOn: row.task.versions.at(-1)!.dueOn } }), () => removeTask(context, row.task)];
+        return h(
+          "li",
+          { class: "plan-item" },
+          h("span", {}, label, h("span", { class: "entry-detail" }, ` ${detail}`), h("span", { class: "meaning" }, meaning)),
+          button(t("area-goals.change", { what: label }), () => openComposer(row), { icon: Pencil, iconOnly: true, className: "icon-button" }),
+          button(t("common.remove", { what: label }), async () => (await remove(), redraw()), { icon: X, iconOnly: true, className: "icon-button" }),
+        );
+      };
+      if (rows.length === 0) openComposer(null);
+      else slot.replaceChildren(addButton());
       return {
         body: [
-          progress,
+          h("p", { class: "progress" }, areaProgress(index, areas.length)),
           h("h2", {}, name),
+          h("label", { class: "field stacked" }, h("span", {}, prompt), description, h("span", { class: "quiet" }, t("area-goals.description-hint"))),
           h(
             "div",
             { class: "quotes" },
-            fiveYear || markText(items, "five-year")
-              ? h("blockquote", { class: "above" }, h("span", { class: "chips-label" }, fiveYear ? t("goals.five-year-mark-for", { area: name }) : MARK_WORDS["five-year"]), h("p", {}, fiveYear || markText(items, "five-year")))
-              : null,
-            stone ? h("blockquote", { class: "above" }, h("span", { class: "chips-label" }, t("goals.nearest-stone")), h("p", {}, stone)) : null,
+            fiveYear ? quoted(markText(items, "five-year", area.id) ? t("goals.five-year-mark-for", { area: name }) : MARK_WORDS["five-year"], fiveYear) : null,
+            stone ? quoted(t("goals.nearest-stone"), stone) : null,
           ),
-          h("p", { class: "script" }, script(context, "goals")[0] ?? ""),
-          h(
-            "ul",
-            { class: "plan-list" },
-            own.map((g) => {
-              const v = latest(g)!;
-              return h("li", { class: "plan-item" }, h("span", {}, v.name, h("span", { class: "entry-detail" }, ` ${describeConfig(v.config)}`), h("span", { class: "meaning" }, whatHundredMeans(v.name, { config: v.config }))), removeButton(v.name, () => removeGoal(context, g)));
-            }),
-            // One-off tasks are added from the dashboard now; any planned here before stay listed.
-            ownTasks.map((task) => {
-              const v = task.versions.at(-1)!;
-              return h("li", { class: "plan-item" }, h("span", {}, v.title, h("span", { class: "entry-detail" }, ` ${t("common.one-off")}`)), removeButton(v.title, () => removeTask(context, task)));
-            }),
-          ),
-          none ? null : h("p", { class: "quiet goal-count" }, goalCountWords(own.length + ownTasks.length)),
-          h(
-            "div",
-            { class: "kind-cards", role: "group", "aria-label": t("goals.kind-label", { area: name }) },
-            GOAL_KINDS.map((k) =>
-              h(
-                "button",
-                { type: "button", class: "kind-card", onclick: () => open(k.choices) },
-                icon(KIND_ICONS[k.key as keyof typeof KIND_ICONS]),
-                h("span", { class: "choice-text" }, k.name),
-                h("span", { class: "choice-detail" }, `“${k.example}”`),
-              ),
-            ),
-            none
-              ? h("button", { type: "button", class: "kind-card kind-watch", onclick: () => void move(index + 1) }, icon(Eye), h("span", { class: "choice-text" }, t("goals.no-goal-yet")), h("span", { class: "choice-detail" }, t("goals.no-goal-yet-detail")))
-              : null,
-          ),
+          h("p", { class: "script" }, script(context, "area-goals")[0] ?? ""),
+          rows.length > 0 ? h("ul", { class: "plan-list" }, rows.map(rowItem)) : null,
+          rows.length > 0 ? h("p", { class: "quiet goal-count" }, goalCountWords(rows.length)) : null,
           slot,
         ],
+        save: saveDescription.flush,
+        // A sentence typed and not kept would be lost on the way: said, not dropped.
+        ready: async () => (open && open.sentence.value.trim() ? t("area-goals.unsaved") : null),
       };
     },
     goTo,
@@ -754,6 +914,118 @@ async function focusPage(context: Context): Promise<Page> {
     save: async () => {
       if (!chosen && picked === "" && !(await client.getFocus(years.firstQuarter))) await client.chooseFocus(years.firstQuarter, null, null, meeting.id);
     },
+  };
+}
+
+/** A goal's priority or elevated flag changed during setup: a new version from the plan's first day, as any goal change. */
+function reviseGoal(context: Context, g: Goal, change: Partial<Pick<Goal["versions"][number], "priority" | "elevated">>): Promise<Goal> {
+  const v = latest(g)!;
+  return context.client.saveGoalVersion({ ...v, ...change, goalId: g.id, effectiveOn: context.years.planStart, meetingId: null });
+}
+
+/**
+ * Order what matters (ADR-0028): optional. Every goal sits in Medium until
+ * moved. A goal can be dragged into High, Medium or Low, or moved a group
+ * at a time with its own buttons, which work from the keyboard. Each move
+ * is the goal's priority, saved as it is made.
+ */
+async function orderPage(context: Context): Promise<Page> {
+  const { client } = context;
+  const { heading, lines } = headed(script(context, "order"));
+  const problem = note();
+  const groups = h("div", { class: "priority-groups", role: "group", "aria-label": t("order.groups-label") });
+  const words = PRIORITY_WORDS();
+  const move = async (g: Goal, priority: Goal["versions"][number]["priority"]) => {
+    if (latest(g)!.priority === priority) return;
+    try {
+      await reviseGoal(context, g, { priority });
+      problem.say(null);
+      await draw();
+    } catch (error) {
+      problem.say(String(error));
+    }
+  };
+  let goals: Goal[] = [];
+  let categories: Category[] = [];
+  const draw = async () => {
+    [goals, categories] = await Promise.all([client.listGoals().then(liveGoals), client.listCategories()]);
+    const areaOf = (g: Goal) => latest(categories.find((c) => c.id === latest(g)!.categoryId)!)?.name ?? "";
+    const grouped = byPriority(goals.map((goal) => ({ goal, priority: latest(goal)!.priority })));
+    fill(
+      groups,
+      PRIORITY_ORDER.map((priority) => {
+        const group = h(
+          "section",
+          { class: "priority-group", "data-priority": priority },
+          h("h3", {}, words[priority]),
+          h(
+            "ul",
+            { class: "plan-list" },
+            grouped[priority].map(({ goal }) => {
+              const name = latest(goal)!.name;
+              const up = shifted(priority, "up");
+              const down = shifted(priority, "down");
+              const item = h(
+                "li",
+                { class: "priority-goal", draggable: "true" },
+                icon(GripVertical),
+                h("span", {}, name, h("span", { class: "entry-detail" }, ` ${areaOf(goal)}`)),
+                up ? button(t("order.up", { what: name }), () => void move(goal, up), { icon: ChevronUp, iconOnly: true, className: "icon-button" }) : null,
+                down ? button(t("order.down", { what: name }), () => void move(goal, down), { icon: ChevronDown, iconOnly: true, className: "icon-button" }) : null,
+              );
+              item.addEventListener("dragstart", (e) => e.dataTransfer?.setData("text/plain", goal.id));
+              return item;
+            }),
+          ),
+        );
+        group.addEventListener("dragover", (e) => (e.preventDefault(), group.classList.add("drop-here")));
+        group.addEventListener("dragleave", () => group.classList.remove("drop-here"));
+        group.addEventListener("drop", (e) => {
+          e.preventDefault();
+          group.classList.remove("drop-here");
+          const goal = goals.find((g) => g.id === e.dataTransfer?.getData("text/plain"));
+          if (goal) void move(goal, priority);
+        });
+        return group;
+      }),
+    );
+  };
+  await draw();
+  return { heading, lines, body: goals.length === 0 ? [h("p", { class: "quiet" }, t("order.no-goals"))] : [groups, problem.element] };
+}
+
+/**
+ * Elevate a goal (ADR-0028): optional, and said to be. At most one goal,
+ * counted toward the overall score directly as well as through its area
+ * (ADR-0006). "No, leave them as they are" is chosen until another is.
+ */
+async function elevatePage(context: Context): Promise<Page> {
+  const { client } = context;
+  const { heading, lines } = headed(script(context, "elevate"));
+  const goals = liveGoals(await client.listGoals());
+  if (goals.length === 0) return { heading, lines, body: [h("p", { class: "quiet" }, t("elevate.no-goals"))] };
+  const problem = note();
+  const flagged = () => goals.map((g) => ({ id: g.id, elevated: latest(g)!.elevated }));
+  const options = [{ value: "", text: t("elevate.none") }, ...goals.map((g) => ({ value: g.id, text: latest(g)!.name }))];
+  return {
+    heading,
+    lines,
+    body: [
+      choices(t("elevate.label"), options, elevatedOf(flagged()) ?? "", (id) =>
+        void (async () => {
+          try {
+            for (const change of elevationChanges(flagged(), id || null)) {
+              const i = goals.findIndex((g) => g.id === change.goal.id);
+              goals[i] = await reviseGoal(context, goals[i]!, { elevated: change.elevated });
+            }
+            problem.say(null);
+          } catch (error) {
+            problem.say(String(error));
+          }
+        })(),
+      ),
+      problem.element,
+    ],
   };
 }
 
@@ -957,7 +1229,7 @@ async function reviewPage(context: Context, goTo: (step: string) => Promise<void
           return h(
             "div",
             { class: "review-area" },
-            h("header", { class: "review-header" }, h("h4", {}, latest(c)!.name), edit(t("review.edit-goals-for", { area: latest(c)!.name }), "goals", i * 2 + 1)),
+            h("header", { class: "review-header" }, h("h4", {}, latest(c)!.name), edit(t("review.edit-goals-for", { area: latest(c)!.name }), "area-goals", i)),
             own.length + ownTasks.length === 0
               ? h("p", { class: "quiet" }, t("review.no-goals", { watching: t("goals.watching").toLowerCase() }))
               : h(
@@ -973,6 +1245,21 @@ async function reviewPage(context: Context, goTo: (step: string) => Promise<void
         }),
       ),
       section(t("common.first-quarter-focus"), edit(t("review.edit-focus"), "focus"), h("p", {}, focusName ?? t("review.no-focus"))),
+      goalCount === 0
+        ? null
+        : section(
+            t("review.order"),
+            edit(t("review.edit-order"), "order"),
+            h(
+              "ul",
+              { class: "plan-list" },
+              PRIORITY_ORDER.flatMap((priority) => {
+                const names = liveGoals(goals).filter((g) => latest(g)!.priority === priority).map((g) => latest(g)!.name);
+                return names.length > 0 ? [h("li", {}, h("span", { class: "entry-detail" }, `${PRIORITY_WORDS()[priority]}: `), names.join(", "))] : [];
+              }),
+            ),
+          ),
+      goalCount === 0 ? null : section(t("review.elevated"), edit(t("review.edit-elevated"), "elevate"), h("p", {}, liveGoals(goals).find((g) => latest(g)!.elevated) ? latest(liveGoals(goals).find((g) => latest(g)!.elevated)!)!.name : t("review.none-elevated"))),
     ],
     nextText: t("review.lay-stone"),
     aside: h("span", { class: "quiet" }, script(context, "review-felt")[0] ?? ""),

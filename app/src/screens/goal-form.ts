@@ -1,12 +1,13 @@
 /**
  * Adding or changing a goal, task or Signal: its name, category, priority,
- * tracking style and the style's settings. Used by the onboarding's goals
- * step and by Settings, where every change is dated and asks why (ADR-0005).
+ * tracking style and the style's settings. Used by Settings, the meetings'
+ * plan editor and Add task; in Settings every change is dated and asks why
+ * (ADR-0005). The onboarding has its own goal cards (ADR-0028).
  */
 import type { StyleConfig } from "../../../src/scoring/types.ts";
 import type { Category, GoalVersion, Priority } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
-import { PRIORITY_WORDS, whatHundredMeans } from "../logic/guided-goals.ts";
+import { whatHundredMeans } from "../logic/guided-goals.ts";
 import { latest } from "../logic/versions.ts";
 import { choiceOf, defaultConfig, STYLE_CHOICES, type StyleChoice } from "../logic/styles.ts";
 import { button, h, note } from "../ui/dom.ts";
@@ -148,8 +149,6 @@ export function goalForm(options: {
   showMeaning?: boolean;
   /** Hides the area: the guided goals add to one area at a time. */
   fixedCategory?: boolean;
-  /** Asks priority as a plain question ("how much does this one count?") instead of by name (ADR-0026). */
-  plainPriority?: string;
   /** Leaves Elevated out: the onboarding doesn't ask it; it is there at meetings and in Settings. */
   noElevated?: boolean;
   submitText: string;
@@ -210,9 +209,7 @@ export function goalForm(options: {
   });
 
   const categoryRow = h("label", { class: "field" }, `${t("goal-form.area")} `, category);
-  const priorityRow = options.plainPriority
-    ? h("div", { class: "field stacked" }, h("span", {}, options.plainPriority), segmented(options.plainPriority, PRIORITY_WORDS, priority, (p) => (priority = p)))
-    : h("div", { class: "field" }, `${t("goal-form.priority")} `, segmented(t("goal-form.priority"), PRIORITIES, priority, (p) => (priority = p)));
+  const priorityRow = h("div", { class: "field" }, `${t("goal-form.priority")} `, segmented(t("goal-form.priority"), PRIORITIES, priority, (p) => (priority = p)));
   const elevated = h("input", { type: "checkbox", "aria-label": t("goal-form.elevated"), checked: editing?.elevated ?? false });
   const elevatedRow = h("label", { class: "field check" }, elevated, ` ${t("goal-form.elevated-detail")}`);
   const effective = h("input", { type: "date", "aria-label": t("goal-form.from"), value: options.dated?.today ?? "" });

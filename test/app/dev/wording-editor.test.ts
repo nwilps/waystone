@@ -197,12 +197,12 @@ describe("the wording editor", () => {
     const panel = $(".dev-wording-flag") as HTMLDetailsElement;
     type(panel.querySelector("select[aria-label='What should happen to this screen']") as HTMLSelectElement, "merge");
     const other = panel.querySelector("select[aria-label='Merge it with']") as HTMLSelectElement;
-    type(other, "onboarding/levels-intro");
+    type(other, "onboarding/direction");
     type(panel.querySelector("textarea") as HTMLTextAreaElement, "Say it once.");
     await clickText("Flag it", panel);
     const list = state.files.get("editor-changes.md") as string;
-    expect(list).toContain("### onboarding/levels\n- Action: merge\n- With: onboarding/levels-intro\n- Screen: The onboarding: Levels\n- Note: Say it once.\n- Date: 2026-12-30\n");
-    expect($$(".dev-wording-pick").find((b) => b.firstChild!.textContent === "Levels")!.textContent).toContain("Merge with onboarding/levels-intro");
+    expect(list).toContain("### onboarding/levels\n- Action: merge\n- With: onboarding/direction\n- Screen: The onboarding: Levels\n- Note: Say it once.\n- Date: 2026-12-30\n");
+    expect($$(".dev-wording-pick").find((b) => b.firstChild!.textContent === "Levels")!.textContent).toContain("Merge with onboarding/direction");
     // The flow map shows the flag too.
     await clickText("Back", $(".dev-wording"));
     await tick(50);
@@ -210,7 +210,7 @@ describe("the wording editor", () => {
     await clickText("Open", $("dialog[open]"));
     await tick(50);
     const levels = $$(".dev-flow-step").find((s) => /^\d+\. Levels /.test(s.querySelector("h3")!.textContent!))!;
-    expect(levels.querySelector(".dev-flag")!.textContent).toContain("Flagged: Merge with onboarding/levels-intro");
+    expect(levels.querySelector(".dev-flag")!.textContent).toContain("Flagged: Merge with onboarding/direction");
     // And clears.
     await clickText("Back", $(".dev-flow"));
     await tick(50);

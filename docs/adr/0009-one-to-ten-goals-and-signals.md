@@ -2,6 +2,10 @@
 
 *Decided 2026-12-08 with Noah.*
 
+*Changed by ADR-0028: a 1–10 goal set at the onboarding keeps its starting rating, its target two
+above it (8 if skipped), and each quarterly meeting asks whether the target still fits. The score
+is still against the target alone.*
+
 The 1–10 style splits in two, by whether the thing is worked on directly.
 
 **1–10 goals** (worked on directly: gratitude, "how well did I handle that"). The user rates daily or

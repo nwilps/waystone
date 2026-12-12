@@ -188,14 +188,18 @@ export function questionIndex(step: string): number | null {
  * sets them, and only then the reveal (ADR-0010, ADR-0023).
  */
 const LOOK_BACK = ["felt-overall", "felt-categories", "felt-goals", "commit", "reveal"] as const;
-const QUARTERLY_END = ["tasks", "changes", "focus", "close"] as const;
+/**
+ * After the tasks, a quarterly meeting asks of each goal rated 1 to 10
+ * whether its target still fits (ADR-0028): a step only when there is one.
+ */
+const QUARTERLY_END = ["tasks", "targets", "changes", "focus", "close"] as const;
 /** The yearly meeting's second half looks forward, like the onboarding's (ADR-0012). */
-export const YEARLY_DAY_TWO = ["day-two", "tasks", "changes", "vision", "ten-year", "five-year", "stones-far", "stones-near", "focus", "close"] as const;
+export const YEARLY_DAY_TWO = ["day-two", "tasks", "changes", "vision", "ten-year", "five-year", "stones-near", "stones-far", "focus", "close"] as const;
 
-export function meetingSteps(kind: MeetingKind, questionCount: number, spots: readonly number[] = []): string[] {
+export function meetingSteps(kind: MeetingKind, questionCount: number, spots: readonly number[] = [], ratedGoals = true): string[] {
   const questions = Array.from({ length: questionCount }, (_, i) => [questionStep(i), ...(spots.includes(i) ? [memoryStep(i)] : [])]).flat();
   return kind === "quarterly"
-    ? ["opening", ...questions, ...LOOK_BACK, ...QUARTERLY_END]
+    ? ["opening", ...questions, ...LOOK_BACK, ...QUARTERLY_END.filter((s) => ratedGoals || s !== "targets")]
     : ["opening", ...questions, ...LOOK_BACK, "send-off", ...YEARLY_DAY_TWO];
 }
 
@@ -218,7 +222,9 @@ export function resumeMeeting(steps: readonly string[], reached: readonly StepRe
   if (name !== last && steps.includes(name)) return name;
   // Memories were a step after the reveal; the step after the reveal carries on.
   if (last === "memories") return steps[steps.indexOf("reveal") + 1] ?? steps[0]!;
-  if (last === "stepping-stones") return "stones-far";
+  if (last === "stepping-stones") return "stones-near";
+  // The targets step, gone since (no goal is rated 1 to 10 now): the step after it.
+  if (last === "targets") return steps.includes("changes") ? "changes" : steps[0]!;
   if (questionIndex(last) !== null || memoryIndex(last) !== null) {
     const questions = steps.filter((s) => questionIndex(s) !== null);
     return questions.at(-1) ?? LOOK_BACK[0];

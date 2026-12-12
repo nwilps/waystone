@@ -30,7 +30,10 @@ const quarterly: ReportInput = {
     label: "Q2 2027",
     focus: "Health",
     areas: [
-      { name: "Health", level: "Core", goals: [{ name: "Run", target: "twice a week", priority: "High", elevated: true }], tasks: [
+      { name: "Health", level: "Core", goals: [
+        { name: "Run", target: "twice a week", priority: "High", elevated: true },
+        { name: "Handling conflict", target: "rated weekly, aiming for 6", priority: "Medium", elevated: false, growth: "You started at 4; lately you've been around 5." },
+      ], tasks: [
         { title: "Book the physio", dueOn: "2027-04-20", carried: true, addedOn: null },
         { title: "Buy shoes", dueOn: null, carried: false, addedOn: "2027-02-03" },
       ] },
@@ -68,6 +71,8 @@ describe("a report", () => {
     expect(md).toContain("- Run changed 5 Apr from 3 times a week to twice a week: knee");
     expect(md).toContain("The focus: **Health**.");
     expect(md).toContain("- Run: twice a week, high priority, Elevated");
+    // A 1–10 goal's growth from where it started (ADR-0028).
+    expect(md).toContain("- Handling conflict: rated weekly, aiming for 6, medium priority. You started at 4; lately you've been around 5.");
     expect(md).toContain("- [ ] Book the physio (due 20 Apr, carried forward)");
     expect(md).toContain("- [ ] Buy shoes (added 3 Feb)");
     expect(md).toContain("- **5-year mark:** still to come");

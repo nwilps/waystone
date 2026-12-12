@@ -11,15 +11,22 @@ const t = copyFrom("interface/onboarding.txt");
 
 /** Before the looking back: who you are, the faith question, the cairn, the opening (ADR-0026). */
 export const BEFORE = ["profile", "faith", "cairn", "opening"] as const;
-/** The first half ends with the year's felt score and the halfway point. */
+/**
+ * The first half ends with the year's felt score and the halfway point, one
+ * screen that both rests and begins the second half (ADR-0028): an
+ * onboarding left there reopens there, so it is the welcome back too.
+ */
 export const FIRST_HALF_END = ["felt", "halfway"] as const;
-/** The second half: looking forward. */
+/**
+ * The second half: looking forward. Levels are explained on their own
+ * screen (ADR-0028); the stepping stones run in time, now to five years
+ * first, both after the 5-year mark they lead to; ordering the goals and
+ * elevating one are optional screens after the focus.
+ */
 export const SECOND_HALF = [
-  "second-half",
   "areas-intro",
   "categories",
   "category-felt",
-  "levels-intro",
   "levels",
   "direction",
   "vision",
@@ -28,11 +35,13 @@ export const SECOND_HALF = [
   "toward-five",
   "five-year",
   "stones-intro",
-  "stones-far",
   "stones-near",
+  "stones-far",
   "goals-intro",
-  "goals",
+  "area-goals",
   "focus",
+  "order",
+  "elevate",
   "load",
   "review",
 ] as const;
@@ -72,11 +81,14 @@ export function pageIndex(step: string, name: string): number | null {
  */
 export function pageOf(steps: readonly string[], reached: readonly StepReached[], name: string, pages: number): number {
   const last = Math.max(0, pages - 1);
+  const old = RENAMED_PAGES[name];
   for (let i = reached.length - 1; i >= 0; i--) {
     const step = reached[i]!.step;
     if (step === name) continue;
     const index = pageIndex(step, name);
     if (index !== null) return Math.min(index, last);
+    const oldIndex = old ? pageIndex(step, old.from) : null;
+    if (oldIndex !== null) return Math.min(old!.page(oldIndex), last);
     return steps.indexOf(step) > steps.indexOf(name) ? last : 0;
   }
   return 0;
@@ -104,14 +116,27 @@ export function halfWords(half: 0 | 1 | 2): string {
   return half === 0 ? t("common.half-before") : half === 1 ? t("common.half-first") : t("common.half-second");
 }
 
-/** Steps of the onboarding before this redesign, and where each one now carries on. */
+/** Steps of the onboarding before a redesign, and where each one now carries on. */
 const RENAMED: Readonly<Record<string, string>> = {
   "send-off": "halfway",
-  "day-two": "second-half",
+  // The second half's own first screen joined the halfway point (ADR-0028).
+  "day-two": "halfway",
+  "second-half": "halfway",
+  // Levels, explained, joined the levels (ADR-0028).
+  "levels-intro": "levels",
   memories: "felt",
-  "stepping-stones": "stones-far",
+  // The stones now begin with now to five years (ADR-0028).
+  "stepping-stones": "stones-near",
+  // The goals were two pages an area; now one screen an area (ADR-0028).
+  goals: "area-goals",
   // The reveal was the last step before the review took its place (ADR-0018).
   reveal: "review",
+};
+
+/** Paged steps renamed since, and how an old page number maps to the new one. */
+const RENAMED_PAGES: Readonly<Record<string, { readonly from: string; readonly page: (old: number) => number }>> = {
+  // Two pages an area (picture it, then the goal) became one.
+  "area-goals": { from: "goals", page: (old) => Math.floor(old / 2) },
 };
 
 /**
@@ -127,7 +152,8 @@ export function resumeStep(steps: readonly string[], reached: readonly StepReach
   if (steps.includes(last)) return last;
   const name = last.split(":")[0]!;
   if (name !== last && steps.includes(name)) return name;
-  if (RENAMED[last] && steps.includes(RENAMED[last]!)) return RENAMED[last]!;
+  const renamed = RENAMED[last] ?? RENAMED[name];
+  if (renamed && steps.includes(renamed)) return renamed;
   if (reflectIndex(last) !== null || memoryIndex(last) !== null) {
     const index = reflectIndex(last) ?? memoryIndex(last)!;
     const prompts = steps.filter((s) => reflectIndex(s) !== null);

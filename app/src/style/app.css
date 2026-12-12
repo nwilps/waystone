@@ -1106,6 +1106,17 @@ button.day-future {
   gap: var(--space-small);
 }
 
+.stone-field-with-example {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.stone-example {
+  font-size: var(--size-small);
+}
+
 .path-end {
   margin: 0;
 }
@@ -1155,6 +1166,72 @@ button.day-future {
 .kind-card .choice-detail {
   color: var(--colour-faint);
   font-size: var(--size-small);
+}
+
+.kind-card[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+  border-width: var(--focus-width);
+}
+
+/* The goals, one area a screen (ADR-0028): one sentence, a card, then its blanks. */
+.goal-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+  padding: var(--space-gap);
+  border: var(--border-width) solid var(--colour-border);
+  border-radius: var(--radius);
+}
+
+.fill-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  animation: rise var(--duration-felt) ease-out both;
+}
+
+.fill-in .config {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  margin: 0;
+}
+
+/* Order what matters (ADR-0028): three groups a goal can be dragged between. */
+.priority-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--width-field), 1fr));
+  gap: var(--space-gap);
+}
+
+.priority-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  min-height: var(--size-stone-large);
+  padding: var(--space-gap);
+  border: var(--border-width) solid var(--colour-border);
+  border-radius: var(--radius);
+}
+
+.priority-group.drop-here {
+  border-color: var(--colour-accent);
+}
+
+.priority-group h3 {
+  margin: 0;
+}
+
+.priority-goal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  cursor: grab;
+}
+
+.priority-goal > span {
+  flex: 1;
 }
 
 .load-card {

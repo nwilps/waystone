@@ -3,7 +3,7 @@
  * the pure `buildReport`, and hands it to the shell, which keeps Waystone's
  * copy and writes the file (ADR-0002).
  */
-import type { Day } from "../../../src/scoring/days.ts";
+import { addDays, type Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import type { Category, Goal, Meeting, ReportWrite, StepReached, Task } from "../data/types.ts";
 import { ageOn } from "../logic/ages.ts";
@@ -16,6 +16,7 @@ import { markText, stonesOf, type Mark } from "../logic/trajectory.ts";
 import { onboardingYears } from "../logic/onboarding.ts";
 import { asOf, isWatched, loggedBy, revealedAt, trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
 import { buildReport, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
+import { RATING_TARGET, growthWords, recentRatings } from "../logic/rating-goals.ts";
 import { describeConfig } from "../logic/styles.ts";
 import { localDay } from "../logic/today.ts";
 import { activeItems, latest } from "../logic/versions.ts";
@@ -135,6 +136,8 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
 
   // The plan: the areas, goals and tasks in effect when the next period starts.
   const planGoals = activeItems(goals, frame.planStart);
+  // A 1–10 goal with a starting rating says how far it has come (ADR-0028).
+  const lately = planGoals.some((g) => g.version.config.style === "rating") ? await client.listCheckIns(addDays(date, -RATING_TARGET.latelyDays), date) : [];
   const planTasks = tasks.filter((t) => {
     const v = currentTask(t);
     return v.status === "open" && v.quarter === frame.planQuarter;
@@ -144,7 +147,7 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     level: focus?.categoryId === item.id ? t("report.focus-level", { level: version.level }) : version.level,
     goals: planGoals
       .filter((g) => g.version.categoryId === item.id)
-      .map((g) => ({ name: g.version.name, target: describeConfig(g.version.config), priority: g.version.priority, elevated: g.version.elevated })),
+      .map((g) => ({ name: g.version.name, target: describeConfig(g.version.config), priority: g.version.priority, elevated: g.version.elevated, growth: growthWords(g.version.config, recentRatings(lately, g.item.id, date)) })),
     tasks: planTasks
       .filter((t) => currentTask(t).categoryId === item.id)
       .map((t) => {

@@ -3,6 +3,8 @@
 *Decided 2026-12-10 by Noah, from the onboarding's dry run. Changes ADR-0012's trajectory (one
 vision, one 10-year and one 5-year mark, stepping stones to the 5-year mark).*
 
+*Changed by ADR-0028: the stages run in time, now to five years first, then five to ten.*
+
 **A line per area.** The 30-year vision and the 10-year and 5-year marks each keep one whole-life
 line, and under it an optional line for each area. Core areas' fields show, Important ones' show
 with a lighter prompt, and Light ones' are folded under "Add a line for {area}?". None is

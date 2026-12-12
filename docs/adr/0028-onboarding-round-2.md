@@ -1,0 +1,102 @@
+# The onboarding, round 2: goal cards, rating targets, merged screens
+
+*Decided 2026-12-11 by Noah, grilled from his notes on the redesigned onboarding (ADR-0026). Changes
+ADR-0026 (the goals step, the halfway point and the second half, levels explained, the stones'
+order, the goal kinds), ADR-0025 (which stage comes first), ADR-0018 (priority asked on the goals
+step) and ADR-0009 (a 1–10 goal keeps its starting rating). The Areas screen's look, the slider and
+the wording are deferred (the end of this ADR).*
+
+**Six goal cards, always in this order.** Each has a plain name, one example and a Lucide icon, and
+sets one tracking style; no style's own name is shown. Do it often (frequency), "Gym 3 times a
+week"; Do it less (negative frequency), "No more than 2 takeout meals a week"; Hit a number
+(concrete), "500 words a session, 4 days a week"; Show up, then rate it (vague), "Guitar 3 times a
+week, rating how each session felt"; Rate how I did (1–10, daily or weekly), "How well I handled
+conflict this week"; Just get it done (a one-off task), "Renew my passport". A card's example never
+sounds like a Signal (calm, mood, energy): those are noticed, not worked on (ADR-0009).
+
+**The goals, one screen an area.** At the top, one optional field picturing the area; below, its
+goals. To add one: type one sentence, pick a card, and only that card's one or two blanks slide in
+as a fill-in sentence with sensible defaults ("Gym [3] times a [week]"), with what scoring 100
+would take under it. No dialog, no wall of dropdowns, no area selector, no priority and no Elevate
+here. A kept goal becomes a small row that can be changed in place (its card too: a goal changed to
+"Just get it done" becomes a task, and back) or removed, and another can be added. Out-of-range
+numbers are corrected quietly. A sentence typed and not kept is said before moving on, never
+dropped. An area with none is watched (ADR-0020); one goal is still the suggestion, and there is no
+hard maximum.
+
+**Rate how I did: a target from where you start.** The card asks "Where would you put yourself
+right now, from 1 to 10?", optional. The target is that plus two, at most 10; skipped, a quiet 8.
+The starting rating is kept on the goal (`start` in its settings) for display only: the score is
+always against the target, never on improvement. At each quarterly meeting, after the tasks, a step
+asks of each 1–10 goal the next quarter carries whether its target still fits: keep it, or move it
+one up or down, with a reason for a change, saved as a goal version from the next quarter like any
+change at a meeting (ADR-0005). The step is only there when there is such a goal. Where a goal is
+reviewed, and in the report's plan, a growth line says how far it has come: "You started at 4;
+lately you've been around 6" (the average of its ratings over the last four weeks, rounded).
+
+**Order what matters, then Elevate a goal.** Two optional screens after the focus. Order what
+matters: every goal in High, Medium or Low, all Medium to start, dragged between the groups or
+moved a group at a time with its own buttons (so it works from the keyboard). Elevate a goal: framed
+as "You don't need to do this", at most one, with "No, leave them as they are" chosen until another
+is. Both save where they always did: the goal's priority and its elevated flag, in a new version.
+Then the load check, the review (with a section for each, and Edit buttons) and the first stone.
+
+**The halfway point and the second half are one screen.** You're halfway; a suggestion to step away
+(stretch, sleep on it, come back); one line on what the second half holds (areas, direction,
+goals); one button, "Begin the second half". An onboarding left here reopens here, and coming back
+to it says "Welcome back", so it is the welcome back too.
+
+**Levels, explained, joins the levels.** A couple of warm lines at the top ("Some parts of life
+matter more to you than others right now"), saying plainly that areas marked more important count
+more toward your scores; Core, Important or Light for each area with a quiet hint under each; the
+longer explanation in the glossary's reminder for "level", underlined on that screen. The word
+"weight" is never shown.
+
+**Stepping stones in time.** Now to five years first, then five to ten. "What a stepping stone is"
+explains through the path (you pictured where you'll be; stones are the few big moments that must
+happen on the way) with one invented worked example, a 10-year vision of a small bakery and two
+stones toward it. Each stone screen quotes the mark it leads to at the top: both marks are written
+before the stones, so the order of the trajectory steps stays as it was; a mark left empty is said
+plainly. Each field has a short example under it. Still three at most a stage. The yearly meeting
+follows the same order.
+
+**Toward ten years, toward five years** quote the line written one step before (the vision, the
+10-year mark), with a little more guidance; left unwritten, a line says that is fine.
+
+**What a goal is.** One line on what a goal is; the rest on how Waystone handles goals: it lives in
+an area, you check in as you go, it shapes the area's score, and next you pick how each is tracked
+from the cards.
+
+**Why.** The second look found the goals step still a form, priority and Elevate asked before a
+person had a plan to rank, two resting screens in a row, an explanation screen with nothing to do,
+and stones asked backwards in time. A starting rating makes a 1–10 target mean something without
+turning the score into a measure of improvement.
+
+**An old run carries on.** `second-half` and `day-two` carry on at `halfway`, `levels-intro` at
+`levels`, `stepping-stones` at `stones-near`, and `goals` at `area-goals`, on the same area: the
+old two pages an area (picture, then goal) map to one (`floor(page / 2)`). Goals set before this
+have no starting rating and stay valid; nothing is migrated.
+
+## In the code
+
+- `app/src/logic/guided-goals.ts`: `GOAL_CARDS` (replaces `GOAL_KINDS` and `priorityQuestion`),
+  `cardDefaults`, `cardGoal`, `cardOf`, `targetWords`. `app/src/logic/rating-goals.ts`: the target
+  (`RATING_TARGET`, `ratingTarget`, `ratingConfig`), the quarterly check (`targetChoices`,
+  `retarget`, `ratedGoalsAt`, `targetChange`) and the growth line (`recentRatings`, `growthWords`).
+  `app/src/logic/order.ts`: the groups and the one elevated goal.
+- `app/src/logic/onboarding.ts`: the steps, `RENAMED` and `RENAMED_PAGES`. `app/src/logic/meetings.ts`:
+  the `targets` step. `app/src/logic/glossary.ts`: `LINKED_WHERE_TAUGHT`.
+- `app/src/screens/onboarding.ts` (`areaGoalsPage`, `orderPage`, `elevatePage`, `halfwayPage`,
+  `towardPage`), `shared-steps.ts` (stone examples, a missing mark), `meeting.ts` (`targetsPage`),
+  `report-writer.ts` and `logic/report.ts` (the growth line).
+- `src/scoring/types.ts` (`RatingConfig.start`) and `src-tauri/src/styles.rs`, which accepts an
+  optional whole `start` from 1 to 10.
+- The words: `content/interface/onboarding.txt`, `meetings.txt` and `shared.txt`,
+  `content/onboarding/script.txt`, `content/meetings/quarterly-script.txt`, `content/glossary.txt`.
+  All drafts. The flow map and the wording editor's screens list the new and merged steps.
+
+## Deferred
+
+The noisy Areas screen waits for the visual pass, and the slider for its own design session. Every
+word here waits for Noah's pass in the wording editor. Adding a 1–10 goal in Settings or the plan
+editor still types its target directly: the starting-rating question is the onboarding's.

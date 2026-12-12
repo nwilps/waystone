@@ -38,7 +38,14 @@ export interface ReportArea extends ScorePair {
 export interface PlanArea {
   readonly name: string;
   readonly level: string;
-  readonly goals: readonly { readonly name: string; readonly target: string; readonly priority: string; readonly elevated: boolean }[];
+  readonly goals: readonly {
+    readonly name: string;
+    readonly target: string;
+    readonly priority: string;
+    readonly elevated: boolean;
+    /** A 1–10 goal's growth from where it started (ADR-0028), if it has a starting rating. */
+    readonly growth?: string | null;
+  }[];
   readonly tasks: readonly { readonly title: string; readonly dueOn: Day | null; readonly carried: boolean; readonly addedOn: Day | null }[];
 }
 
@@ -141,7 +148,7 @@ function planSection(input: ReportInput): string[] {
   for (const area of plan.areas) {
     out.push(`**${area.name}** (${area.level})`, "");
     if (area.goals.length === 0 && area.tasks.length === 0) out.push(`- ${t("report.watching")}`);
-    for (const g of area.goals) out.push(`- ${t("report.goal", { name: g.name, target: g.target, priority: g.priority.toLowerCase() })}${g.elevated ? t("report.elevated") : ""}`);
+    for (const g of area.goals) out.push(`- ${t("report.goal", { name: g.name, target: g.target, priority: g.priority.toLowerCase() })}${g.elevated ? t("report.elevated") : ""}${g.growth ? `. ${g.growth}` : ""}`);
     for (const task of area.tasks) {
       const notes = [
         task.dueOn ? t("report.due", { date: shortDay(task.dueOn) }) : null,

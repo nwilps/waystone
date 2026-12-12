@@ -43,11 +43,17 @@ export interface VagueQualitativeConfig {
   readonly sessionsPerWeek: number;
 }
 
-/** 1–10 goals (ADR-0009): rated daily or weekly against a target rating. */
+/**
+ * 1–10 goals (ADR-0009): rated daily or weekly against a target rating. The
+ * rating the user gave themselves when the goal was set, if they did, is kept
+ * for the growth line (ADR-0028); it never changes the score.
+ */
 export interface RatingConfig {
   readonly style: "rating";
   readonly cadence: "daily" | "weekly";
   readonly target: number;
+  /** Where the user put themselves, 1–10, when the goal was set (ADR-0028). Display only. */
+  readonly start?: number;
 }
 
 export type StyleConfig =

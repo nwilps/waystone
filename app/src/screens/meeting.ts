@@ -8,8 +8,9 @@
  * area, each area's goals), kept as drafts and changeable until a calm
  * screen sets them for good (ADR-0023). Only then does Waystone, as dungeon
  * master, reveal the tracked scores beside them (`logic/reveal.ts` holds the
- * staging). Then the open tasks carried forward or dropped (ADR-0011),
- * changes with their reasons (ADR-0005), and the next quarter's focus
+ * staging). Then the open tasks carried forward or dropped (ADR-0011), at
+ * a quarterly meeting a gentle check that each 1–10 goal's target still
+ * fits (ADR-0028), changes with their reasons (ADR-0005), and the next quarter's focus
  * (ADR-0006).
  *
  * The yearly meeting runs in two halves like the onboarding (ADR-0012,
@@ -35,8 +36,10 @@ import { memoryIndex, nextStep } from "../logic/onboarding.ts";
 import { aboutDuration, activeMinutes } from "../logic/time.ts";
 import { reviewedAreas, type ReviewedArea } from "../logic/period-scores.ts";
 import { overflowWords, revealBeats, type Beat } from "../logic/reveal.ts";
+import { RATING_TARGET, growthWords, ratedGoalsAt, recentRatings, targetChange, targetChoices, retarget } from "../logic/rating-goals.ts";
 import { allDecided, carryForward, dropTask, tasksToReview, type ReviewedTask } from "../logic/task-review.ts";
 import { localDay } from "../logic/today.ts";
+import { addDays } from "../../../src/scoring/days.ts";
 import { activeItems, latest } from "../logic/versions.ts";
 import { cairn } from "../ui/cairn.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
@@ -105,7 +108,8 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
   const [questions, state, profile] = await Promise.all([questionDraw(client, meeting), client.getMeeting(meeting.id), client.getProfile()]);
   const all = [...meetingQuestions(meeting.kind, preferenceIn(profile)).questionnaire, ...questions];
   const spots = spotsFor(await memorySpots(client, meeting, all.length), all.length);
-  const steps = meetingSteps(meeting.kind, all.length, spots.map((s) => s.position));
+  const rated = ratedGoalsAt(await client.listGoals(), slot.planStart, meeting.id).length > 0;
+  const steps = meetingSteps(meeting.kind, all.length, spots.map((s) => s.position), rated);
   const screen = h("main", { class: "onboarding meeting" });
   root.replaceChildren(screen);
   const context: Context = { client, meeting, slot, today: localDay(), profile, questions: all, spots, steps, reached: [...state.steps], onDone, screen };
@@ -187,6 +191,8 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
       return { lines: script(context, "day-two"), body: [], nextText: t("common.begin") };
     case "tasks":
       return tasksPage(context);
+    case "targets":
+      return targetsPage(context);
     case "changes":
       return { lines: script(context, "changes"), body: [planEditor({ client, today: context.today, meeting: { id: meeting.id, planStart: slot.planStart, planQuarter: slot.planQuarter } })] };
     case "vision":
@@ -456,6 +462,69 @@ async function tasksPage(context: Context): Promise<Page> {
     lines: script(context, "tasks"),
     body: [list],
     ready: async () => (allDecided(tasksToReview(await client.listTasks(), slot.reviewQuarters, meeting.id)) ? null : t("tasks.undecided")),
+  };
+}
+
+// ---------------------------------------------------------------- targets
+
+/** A target set back, at the same meeting, to where it began: the reason the record keeps. */
+const BACK_AGAIN = "Set back to where it was, at the same meeting.";
+
+/**
+ * Does each target still fit? (ADR-0028) For every goal rated 1 to 10: how
+ * far it has come since it was set, and keep the target, or move it one up
+ * or down. A change is a new goal version from the next period, with the
+ * reason a meeting asks of every change (ADR-0005); keeping it records
+ * nothing.
+ */
+async function targetsPage(context: Context): Promise<Page> {
+  const { client, meeting, slot } = context;
+  const { heading, lines } = headed(script(context, "targets"));
+  const [goals, checkIns] = await Promise.all([client.listGoals(), client.listCheckIns(addDays(context.today, -RATING_TARGET.latelyDays), context.today)]);
+  const rated = ratedGoalsAt(goals, slot.planStart, meeting.id);
+  const picks = rated.map((r) => {
+    let target = r.config.target;
+    const choice = targetChoices(r.before);
+    const options = [
+      { value: choice.keep, text: t("targets.keep", { target: choice.keep }) },
+      ...(choice.raise === null ? [] : [{ value: choice.raise, text: t("targets.raise", { target: choice.raise }) }]),
+      ...(choice.lower === null ? [] : [{ value: choice.lower, text: t("targets.lower", { target: choice.lower }) }]),
+    ];
+    const why = h("input", { type: "text", class: "wide", "aria-label": t("targets.why-label", { name: r.version.name }), placeholder: t("common.why-in-report"), value: target !== r.before ? r.version.reason ?? "" : "" });
+    const decided = h("p", { class: "quiet", "aria-live": "polite" });
+    const say = () => {
+      const change = targetChange(r.before, target);
+      decided.textContent = change === "raised" ? t("targets.raised", { from: r.before, to: target }) : change === "lowered" ? t("targets.lowered", { from: r.before, to: target }) : "";
+      why.hidden = change === "kept";
+    };
+    say();
+    const growth = growthWords(r.config, recentRatings(checkIns, r.goal.id, context.today));
+    const element = h(
+      "section",
+      { class: "review-section" },
+      h("h3", {}, r.version.name),
+      growth ? h("p", {}, growth) : null,
+      h("p", { class: "quiet" }, t("targets.aiming", { target: r.before })),
+      h("div", { class: "field stacked" }, h("span", {}, t("targets.question", { target: r.before })), segmented(t("targets.question", { target: r.before }), options, target, (picked) => ((target = picked), say()))),
+      decided,
+      why,
+    );
+    return { r, element, why, target: () => target };
+  });
+  return {
+    heading,
+    lines,
+    body: picks.map((p) => p.element),
+    ready: async () => (picks.some((p) => p.target() !== p.r.before && !p.why.value.trim()) ? t("targets.why-missing") : null),
+    save: async () => {
+      for (const p of picks) {
+        if (p.target() === p.r.config.target) continue;
+        const reason = p.why.value.trim();
+        // Moved back to where it began: that is a change too, back again.
+        if (!reason && p.target() !== p.r.before) continue;
+        await client.saveGoalVersion({ ...p.r.version, goalId: p.r.goal.id, config: retarget(p.r.config, p.target()), effectiveOn: slot.planStart, meetingId: meeting.id, reason: reason || BACK_AGAIN });
+      }
+    },
   };
 }
 
