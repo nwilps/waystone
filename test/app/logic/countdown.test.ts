@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { describeCountdown, nextMeeting } from "../../../app/src/logic/countdown.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
+
+const t = copyFrom("interface/everyday.txt");
 
 describe("the countdown to the next meeting (ADR-0015)", () => {
   it("counts down to the next quarterly", () => {
@@ -15,9 +18,10 @@ describe("the countdown to the next meeting (ADR-0015)", () => {
   });
 
   it("reads as a sentence", () => {
-    expect(describeCountdown(nextMeeting("2027-03-24"))).toBe("Quarterly meeting today.");
-    expect(describeCountdown(nextMeeting("2027-03-23"))).toBe("Quarterly meeting tomorrow, 24 March.");
-    expect(describeCountdown(nextMeeting("2027-06-13"))).toBe("Quarterly meeting in 10 days, on 23 June.");
-    expect(describeCountdown(nextMeeting("2027-12-28"))).toBe("Yearly meeting in 2 days, on 30–31 December.");
+    const quarterly = t("countdown.quarterly");
+    expect(describeCountdown(nextMeeting("2027-03-24"))).toBe(t("countdown.today", { what: quarterly }));
+    expect(describeCountdown(nextMeeting("2027-03-23"))).toBe(t("countdown.tomorrow", { what: quarterly, when: t("countdown.one-day", { day: 24, month: t("countdown.march") }) }));
+    expect(describeCountdown(nextMeeting("2027-06-13"))).toBe(t("countdown.days", { what: quarterly, days: 10, when: t("countdown.one-day", { day: 23, month: t("countdown.june") }) }));
+    expect(describeCountdown(nextMeeting("2027-12-28"))).toBe(t("countdown.days", { what: t("countdown.yearly"), days: 2, when: t("countdown.day-range", { first: 30, last: 31, month: t("countdown.december") }) }));
   });
 });

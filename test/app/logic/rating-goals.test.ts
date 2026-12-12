@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CheckIn } from "../../../app/src/data/types.ts";
 import { RATING_TARGET, cleanRating, growthWords, latelyAround, ratedGoalsAt, ratingConfig, ratingTarget, recentRatings, retarget, targetChange, targetChoices } from "../../../app/src/logic/rating-goals.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { scoreRating } from "../../../src/scoring/styles/rating.ts";
 import { context as stretch, Q2 } from "../../scoring/support.ts";
 
@@ -84,8 +85,10 @@ describe("the growth line (ADR-0028)", () => {
 
   it("says where it started and where it has been lately", () => {
     const config = ratingConfig("daily", 4);
-    expect(growthWords(config, [5, 6, 7])).toBe("You started at 4; lately you've been around 6.");
-    expect(growthWords(config, [])).toBe("You started at 4.");
+    // The words are Noah's (content/interface/shared.txt): built from them, never pinned.
+    const t = copyFrom("interface/shared.txt");
+    expect(growthWords(config, [5, 6, 7])).toBe(t("rating.growth", { start: 4, lately: 6 }));
+    expect(growthWords(config, [])).toBe(t("rating.started", { start: 4 }));
   });
 
   it("says nothing for a goal with no starting rating, or another style", () => {

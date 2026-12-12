@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseChangeList } from "../../../app/src/dev/changes.ts";
 import { SYNTAX, syntaxMarkdown } from "../../../app/src/dev/cheat-sheet.ts";
 import { applyEdits, entriesOf, kindOf } from "../../../app/src/dev/wording.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { fieldsOf, fillPlaceholders, headed, parsePrompts, parseScript, parseSections } from "../../../app/src/logic/content.ts";
 import { forPreference, traditionsIn } from "../../../app/src/logic/faith.ts";
 import { parseGlossary } from "../../../app/src/logic/glossary.ts";
@@ -46,7 +47,8 @@ const CHECKS: Readonly<Record<string, (example: string) => void>> = {
   nudges: (e) => {
     const nudges = parseSections(e).flatMap((s) => s.lines);
     expect(nudges).toEqual(["a small one", "one from a rainy day"]);
-    expect(nudgeWords("a small one.")).toBe("Perhaps a small one.");
+    // The full stop is dropped, so the sentence ends once; the words around the nudge are shared.txt's.
+    expect(nudgeWords("a small one.")).toBe(copyFrom("interface/shared.txt")("memory.perhaps", { nudge: "a small one" }));
   },
   interface: (e) => {
     const sections = parseSections(e);

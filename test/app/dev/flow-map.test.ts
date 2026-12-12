@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { exampleSpots, flowMap, flowMarkdown, previewIndex, previews, type Preview } from "../../../app/src/dev/flow-map.ts";
 import { refusal } from "../../../app/src/dev/scratch.ts";
+import { parseSections } from "../../../app/src/logic/content.ts";
+import { contentText } from "../../../app/src/logic/content-files.ts";
 import { DRAW } from "../../../app/src/logic/draw.ts";
 import { meetingSteps } from "../../../app/src/logic/meetings.ts";
 import { onboardingSteps } from "../../../app/src/logic/onboarding.ts";
@@ -59,7 +61,9 @@ describe("the flow map", () => {
   it("fills the script's placeholders with example values", () => {
     const [onboarding] = flowMap(none);
     const opening = onboarding!.steps.find((s) => s.step === "opening")!;
-    expect(opening.script.join(" ")).toContain("Welcome, Sam.");
+    // The script's own words for the opening, with the example name and years put in by hand.
+    const raw = parseSections(contentText("onboarding/script.txt")).find((s) => s.name === "opening")!.lines;
+    expect(opening.script).toEqual(raw.map((line) => line.replaceAll("{name}", "Sam").replaceAll("{next-year}", "2027").replaceAll("{year}", "2026")));
     expect(flowMap(none).flatMap((s) => s.steps.flatMap((t) => t.script)).join("\n")).not.toMatch(/\{[a-z-]+\}/);
   });
 
@@ -99,7 +103,9 @@ describe("the flow map", () => {
 
   it("shows each question's follow-ups, and a drawn screen's set", () => {
     const markdown = flowMarkdown(flowMap(christian), "Include faith and God, Christian");
-    expect(markdown).toContain("  - + Of all the moments in the year, why do you think this is the one that stayed?");
+    const followUps = onboardingPrompts(christian).flatMap((p) => p.followUps);
+    expect(followUps.length).toBeGreaterThan(0);
+    for (const f of followUps) expect(markdown).toContain(`  - + ${f.text}`);
     expect(markdown).toMatch(/with 4 fields drawn from the follow-ups/);
   });
 

@@ -8,8 +8,7 @@ const glossary = parseGlossary(readFileSync("content/glossary.txt", "utf8"));
 describe("the Waystone words (ADR-0026)", () => {
   it("are a draft, one line each, for every word the onboarding teaches", () => {
     expect(readFileSync("content/glossary.txt", "utf8")).toMatch(/^# DRAFT/);
-    for (const word of Object.keys(TAUGHT_ON)) expect(glossary.get(word), word).toBeTruthy();
-    expect(glossary.get("felt score")).toMatch(/slider/);
+    for (const word of Object.keys(TAUGHT_ON)) expect(glossary.get(word)?.trim(), word).toBeTruthy();
   });
 
   it("are linked only after the screen that teaches them, never on it or before", () => {

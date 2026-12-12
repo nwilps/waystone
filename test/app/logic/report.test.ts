@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { Category, Goal, Task, TrajectoryItem } from "../../../app/src/data/types.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { buildReport, describeChanges, reportFileName, type ReportInput } from "../../../app/src/logic/report.ts";
+
+/*
+ * The report's words are Noah's (content/interface/meetings.txt, and the
+ * shared pieces in shared.txt): expected text is built from them, never
+ * pinned. What the code adds is checked as it is: the Markdown, the table,
+ * the numbers, the dates and the user's own words.
+ */
+const t = copyFrom("interface/meetings.txt");
+const shared = copyFrom("interface/shared.txt");
+const below = (count: number) => t("reveal.below", { points: t("reveal.points", { count }) });
+const better = (count: number) => t("reveal.better", { points: t("reveal.points", { count }) });
+const OVERALL = `**${t("report.overall")}**`;
+const growth = shared("rating.growth", { start: 4, lately: 5 });
 
 // Invented example data. The birthday behind `age` is 1990-04-12; it must never appear.
 const quarterly: ReportInput = {
@@ -32,7 +46,7 @@ const quarterly: ReportInput = {
     areas: [
       { name: "Health", level: "Core", goals: [
         { name: "Run", target: "twice a week", priority: "High", elevated: true },
-        { name: "Handling conflict", target: "rated weekly, aiming for 6", priority: "Medium", elevated: false, growth: "You started at 4; lately you've been around 5." },
+        { name: "Handling conflict", target: "rated weekly, aiming for 6", priority: "Medium", elevated: false, growth },
       ], tasks: [
         { title: "Book the physio", dueOn: "2027-04-20", carried: true, addedOn: null },
         { title: "Buy shoes", dueOn: null, carried: false, addedOn: "2027-02-03" },
@@ -49,19 +63,20 @@ describe("a report", () => {
   it("reads like the meeting, top to bottom", () => {
     const headings = md.split("\n").filter((l) => l.startsWith("#"));
     expect(headings).toEqual([
-      "# A small stone: Q1 2027",
-      "## Scores", "### By area", "### By goal",
-      "## Reflection", "## Memories", "## Changes",
-      "## The plan going forward", "### Q2 2027", "### The trajectory",
+      `# ${t("report.title-quarterly", { label: "Q1 2027" })}`,
+      `## ${t("report.scores")}`, `### ${t("report.by-area")}`, `### ${t("report.by-goal")}`,
+      `## ${t("report.reflection")}`, `## ${t("report.memories")}`, `## ${t("report.changes")}`,
+      `## ${t("report.plan")}`, "### Q2 2027", `### ${t("report.trajectory")}`,
     ]);
-    expect(md.split("\n")[2]).toBe("*Quarterly meeting · Wednesday 24 March 2027 · age 36 · took about an hour*");
+    const header = [t("report.kind-quarterly"), "Wednesday 24 March 2027", t("report.age", { age: 36 }), t("report.took", { duration: shared("time.an-hour") })];
+    expect(md.split("\n")[2]).toBe(`*${header.join(" · ")}*`);
   });
 
   it("sets felt beside tracked, with the gaps and overflow called out", () => {
-    expect(md).toContain("| **Overall** | 70 | 61 | Close to how it felt. |");
-    expect(md).toContain("| Health | 65 | 40 | 25 points below how it felt. |");
-    expect(md).toContain("- Health, felt: Knee trouble");
-    expect(md).toContain("| Sleep \\| rest | 90 | 100 | 10 points better than it felt. Over the top: 130.");
+    expect(md).toContain(`| ${OVERALL} | 70 | 61 | ${t("reveal.close")} |`);
+    expect(md).toContain(`| Health | 65 | 40 | ${below(25)} |`);
+    expect(md).toContain(`- ${t("report.area-note", { name: "Health", note: "Knee trouble" })}`);
+    expect(md).toContain(`| Sleep \\| rest | 90 | 100 | ${better(10)} ${t("reveal.overflow", { overflow: 130 })} |`);
   });
 
   it("keeps the user's words, Memories, changes and the plan, and leaves out empty answers", () => {
@@ -69,13 +84,13 @@ describe("a report", () => {
     expect(md).not.toContain("What did you skip?");
     expect(md).toContain("- Swimming in the lake");
     expect(md).toContain("- Run changed 5 Apr from 3 times a week to twice a week: knee");
-    expect(md).toContain("The focus: **Health**.");
-    expect(md).toContain("- Run: twice a week, high priority, Elevated");
+    expect(md).toContain(t("report.focus", { focus: "**Health**" }));
+    expect(md).toContain(`- ${t("report.goal", { name: "Run", target: "twice a week", priority: "high" })}${t("report.elevated")}\n`);
     // A 1–10 goal's growth from where it started (ADR-0028).
-    expect(md).toContain("- Handling conflict: rated weekly, aiming for 6, medium priority. You started at 4; lately you've been around 5.");
-    expect(md).toContain("- [ ] Book the physio (due 20 Apr, carried forward)");
-    expect(md).toContain("- [ ] Buy shoes (added 3 Feb)");
-    expect(md).toContain("- **5-year mark:** still to come");
+    expect(md).toContain(`- ${t("report.goal", { name: "Handling conflict", target: "rated weekly, aiming for 6", priority: "medium" })}. ${growth}\n`);
+    expect(md).toContain(`- [ ] Book the physio (${t("report.due", { date: "20 Apr" })}, ${t("report.carried")})`);
+    expect(md).toContain(`- [ ] Buy shoes (${t("report.added", { date: "3 Feb" })})`);
+    expect(md).toContain(`- **${t("report.five-year")}** ${t("report.still-to-come")}`);
     expect(md).toContain("  - Learn to sail");
     expect(md.endsWith("\n")).toBe(true);
     expect(md).not.toMatch(/\n\n\n/);
@@ -86,14 +101,14 @@ describe("a report", () => {
       ...quarterly,
       scores: { ...quarterly.scores, areas: [...quarterly.scores.areas, { name: "Home", felt: 55, tracked: null, note: null, goals: [], watched: true }] },
     });
-    expect(withHome).toContain("| Home | 55 | – | Watched, with no goals: nothing to track, and that's fine. |");
+    expect(withHome).toContain(`| Home | 55 | – | ${t("reveal.watched")} |`);
     expect(withHome).not.toContain("NaN");
-    expect(withHome).not.toMatch(/\*\*Home\*\*\n\n\| Goal/);
-    expect(md).toContain("**Work** (Important)\n\n- No goals yet: watching it this quarter.");
+    expect(withHome).not.toContain(`**Home**\n\n| ${t("report.col-goal")}`);
+    expect(md).toContain(`**Work** (Important)\n\n- ${t("report.watching")}`);
     // Every area only watched: the overall line says so.
     const allWatched = buildReport({ ...quarterly, scores: { overall: { felt: 60, tracked: null }, areas: [{ name: "Home", felt: 55, tracked: null, note: null, goals: [], watched: true }] } });
-    expect(allWatched).toContain("| **Overall** | 60 | – | Every area was watched, with no goals: nothing to track yet. |");
-    expect(allWatched).not.toContain("### By goal");
+    expect(allWatched).toContain(`| ${OVERALL} | 60 | – | ${t("reveal.all-watched")} |`);
+    expect(allWatched).not.toContain(`### ${t("report.by-goal")}`);
     expect(allWatched).not.toContain("NaN");
   });
 
@@ -103,13 +118,14 @@ describe("a report", () => {
 
   it("has felt scores only at the first meeting, and is named for its stone", () => {
     const first = buildReport({ ...quarterly, kind: "yearly", first: true, label: "2026", date: "2026-12-31", changes: [] });
-    expect(first.startsWith("# This year's stone: 2026\n\n*The first yearly meeting · Thursday 31 December 2026")).toBe(true);
-    expect(first).toContain("| **Overall** | 70 | |");
+    expect(first.startsWith(`# ${t("report.title-yearly", { label: "2026" })}\n\n*${t("report.kind-first")} · Thursday 31 December 2026`)).toBe(true);
+    expect(first).toContain(`| ${OVERALL} | 70 | |`);
     expect(first).toContain("| Health | 65 | Knee trouble |");
-    expect(first).not.toContain("Tracked");
-    expect(first).toContain("This is the first stone, so nothing has changed yet.");
-    expect(reportFileName({ kind: "yearly", label: "2026", date: "2026-12-31" })).toBe("2026-12-31 Waystone, this year's stone (2026).md");
-    expect(reportFileName(quarterly)).toBe("2027-03-24 Waystone, a small stone (Q1 2027).md");
+    expect(first).not.toContain(`| ${t("report.col-tracked")} |`);
+    expect(md).toContain(`| ${t("report.col-tracked")} |`);
+    expect(first).toContain(t("report.first-changes"));
+    expect(reportFileName({ kind: "yearly", label: "2026", date: "2026-12-31" })).toBe(`${t("report.file-yearly", { date: "2026-12-31", label: "2026" })}.md`);
+    expect(reportFileName(quarterly)).toBe(`${t("report.file-quarterly", { date: "2027-03-24", label: "Q1 2027" })}.md`);
   });
 });
 
@@ -135,11 +151,12 @@ describe("the changes since the last meeting", () => {
 
   it("lists each change in words, with its date and reason, oldest first", () => {
     const lines = describeChanges({ categories: [health], goals: [run], signals: [], tasks: [task], trajectory: [vision] }, "2027-01-02T00:00:00.000Z", "2027-03-24T00:00:00.000Z");
+    const weekly = (times: string) => shared("styles.frequency", { times, per: "week" });
     expect(lines).toEqual([
-      "Body changed 12 Feb: renamed to Health; from Important to Core: It matters more",
-      "Reading changed 12 Feb: from 3 times a week to twice a week; marked Elevated: new job",
-      "Carried the task Book the dentist forward to Q2 2027: Busy month",
-      'Your 30-year vision changed: "A quiet house by the sea": Clearer now',
+      `${t("report.changed", { name: "Body", on: "12 Feb", parts: [t("report.renamed", { name: "Health" }), t("report.from-to", { before: "Important", after: "Core" })].join("; ") })}: It matters more`,
+      `${t("report.changed", { name: "Reading", on: "12 Feb", parts: [t("report.from-to", { before: weekly(shared("styles.times", { count: 3 })), after: weekly(shared("styles.twice")) }), t("report.elevated-on")].join("; ") })}: new job`,
+      `${t("report.task-carried", { title: "Book the dentist", quarter: "Q2 2027" })}: Busy month`,
+      `${t("report.trajectory-changed", { what: t("report.your-vision"), text: "A quiet house by the sea" })}: Clearer now`,
     ]);
   });
 

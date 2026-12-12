@@ -131,6 +131,10 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 - **A meeting ends with its report, or not at all.** Build the report first, then finish the
   meeting and keep the copy together (`finish_meeting_with_report`). A failed backup or report
   file is said quietly; it never stops the app or loses data.
+- **Tests never hardcode user-facing words from `content/`.** Noah changes them in the wording
+  editor at any time. Take the expected text from the content files (`copyFrom(path)(key, fill)`,
+  the script and question parsers) or check structure and behavior: which key, which numbers,
+  that a key exists and has words.
 - **Only invented example data** in tests and fixtures. Nothing personal, ever, and no question-pool
   content outside the pool's own files (ADR-0004).
 - **If an interface needs a caption explaining how to use it, fix the interface.**
