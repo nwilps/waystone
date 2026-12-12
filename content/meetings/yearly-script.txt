@@ -58,13 +58,13 @@ Then your 10-year mark, working back from the vision.
 [five-year]
 And your 5-year mark.
 
-[stones-far]
-= Five to ten years
-The stepping stones from your 5-year mark to your 10-year mark. Up to three; fewer is fine.
-
 [stones-near]
 = Now to five years
 The stepping stones from today to your 5-year mark. Up to three; fewer is fine.
+
+[stones-far]
+= Five to ten years
+The stepping stones from your 5-year mark to your 10-year mark. Up to three; fewer is fine.
 
 [focus]
 Pick one area to lead the first quarter of {next-year}, if one should.

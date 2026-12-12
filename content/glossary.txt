@@ -29,7 +29,7 @@ How something felt, set by instinct on a slider. Later it sits beside what you t
 A part of your life you want to look after, such as your health, your work or the people close to you.
 
 [level]
-How much an area counts in your overall picture right now: Core counts most, then Important, then Light.
+How much an area matters to you right now. Core areas sit at the centre of your life and count the most toward your scores; Important ones count a fair amount; Light ones, the parts you simply keep an eye on, count a little. Life changes, so you can change an area's level at any meeting.
 
 [vision]
 Your picture of a good life thirty years from now. Rough is fine.
@@ -38,16 +38,16 @@ Your picture of a good life thirty years from now. Rough is fine.
 Where you would like to be at ten years, and at five: each one nearer and clearer than the last.
 
 [stepping stone]
-A large piece of work on the way to a mark: up to three between now and five years, and three between five and ten.
+One of the few big moments that must happen on the way to a mark: up to three from now to five years, and three from five to ten.
 
 [goal]
-Something you will do this year that Waystone keeps count of, and turns into a score at each meeting.
+Something you would like to do this year, clear enough to keep track of. It lives in an area and shapes that area's score.
 
 [score]
 How a quarter went against what you set out to do. 100 means you did all of it.
 
 [priority]
-How much a goal counts within its area.
+How much a goal counts within its area: High, Medium or Low.
 
 [focus]
 One area you choose to lead with for a quarter. It is optional.

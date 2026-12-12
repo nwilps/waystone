@@ -37,6 +37,10 @@ Here is what was tracked.
 [tasks]
 Some tasks are still open. Carry each one into {next-quarter}, or drop it. Either way, say why.
 
+[targets]
+= Your rated goals
+A gentle check on each goal you rate from 1 to 10: does its target still fit? Keep it, or move it one up or down. There is no wrong answer.
+
 [changes]
 Anything to change for {next-quarter}? Areas, levels, goals, targets. Each change needs a reason, so the record shows it.
 

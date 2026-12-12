@@ -13,7 +13,9 @@ dashboard (ADR-0015), the quarterly and yearly meetings with the felt-vs-tracked
 the faith and spirituality preference (ADR-0021), and the onboarding redesigned after its dry run
 (ADR-0026): felt scores set at one calm moment on a slider (ADR-0023), memory prompts, the memory of
 the day and the memories pool (ADR-0024), and the trajectory by area with stepping stones in two
-stages (ADR-0025). The Past view lists the stones and the memories and can write a report again;
+stages (ADR-0025), and its second round (ADR-0028): six goal cards on one screen an area, a 1–10
+goal's target from where you start with a quarterly check, optional screens to order the goals and
+elevate one, and merged screens. The Past view lists the stones and the memories and can write a report again;
 charts, the cairn history, Signals notes and time capsules are not started.
 Don't build ahead of the design.
 
@@ -35,7 +37,8 @@ Don't build ahead of the design.
   report contains), 0015 (app layout), 0016 (smaller decisions: backfill, trajectory, day end,
   name and birthday, and more), 0017 (a fresh install opens on the dashboard), 0018 (the
   onboarding's guided goals, load check and review), 0019 (a missed meeting waits), 0020 (the
-  onboarding starts small: one goal an area, or none, watched).
+  onboarding starts small: one goal an area, or none, watched), 0028 (the onboarding's second
+  round: goal cards, rating targets, merged screens).
 
 A new decision gets a new ADR, numbered next, saying who decided it and when. An ADR that changes an
 earlier one says so at its top, and the earlier one gets a line pointing at it.
@@ -68,7 +71,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   - `src/data/` — the typed client for the Tauri commands. The only way to the data.
   - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
     states, countdown, ages, suggestions; for the onboarding: guided goals and what 100 means,
-    the load check with its tunable thresholds in `load.ts`, merging areas, the typed birth date,
+    the goal cards in `guided-goals.ts`, ordering and elevating in `order.ts`, a 1–10 goal's target and
+    growth in `rating-goals.ts`, the load check with its tunable thresholds in `load.ts`, merging areas, the typed birth date,
     which Waystone words are taught where (`glossary.ts`); who is asked which tagged question, in
     `faith.ts`; felt drafts and the slider's words (`felt.ts`), memory prompts and the memory of
     the day (`memories.ts`), active time (`time.ts`), the trajectory by area (`trajectory.ts`); for

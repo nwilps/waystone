@@ -107,12 +107,10 @@ const NAMES: Readonly<Record<string, string>> = {
   opening: "Opening",
   memory: "Memory prompt",
   felt: "How the year felt",
-  halfway: "The halfway point",
-  "second-half": "The second half",
+  halfway: "The halfway point, and the second half begins",
   "areas-intro": "What an area is",
   categories: "Areas",
   "category-felt": "How each area felt",
-  "levels-intro": "Levels, explained",
   levels: "Levels",
   direction: "Direction",
   vision: "The 30-year vision",
@@ -121,11 +119,13 @@ const NAMES: Readonly<Record<string, string>> = {
   "toward-five": "Toward five years",
   "five-year": "The 5-year mark",
   "stones-intro": "What a stepping stone is",
-  "stones-far": "Stepping stones, five to ten years",
   "stones-near": "Stepping stones, now to five years",
+  "stones-far": "Stepping stones, five to ten years",
   "goals-intro": "What a goal is",
-  goals: "Goals, area by area",
+  "area-goals": "Goals, one area a screen",
   focus: "The quarter's focus (optional)",
+  order: "Order what matters (optional)",
+  elevate: "Elevate a goal (optional)",
   load: "Load check",
   review: "Review, and lay the first stone",
   "felt-overall": "Felt score, overall",
@@ -136,6 +136,7 @@ const NAMES: Readonly<Record<string, string>> = {
   "send-off": "The halfway point",
   "day-two": "The second half begins",
   tasks: "Open tasks",
+  targets: "Do the targets still fit?",
   changes: "Changes",
   close: "Close, and lay the stone",
 };
@@ -149,25 +150,25 @@ const ENTERS: Readonly<Record<string, string>> = {
   question: "Free text: one field for the question and one for each follow-up, each saved as it is typed.",
   memory: "One memory in a sentence (up to 240 characters), or Skip this one; a nudge drawn at random; Not on the dashboard. Its place is drawn when the meeting starts.",
   felt: "The felt-score slider: a draft, changeable until the first stone is laid.",
-  halfway: "Nothing: shows the active time so far; Carry on now, or Stop here for now.",
-  "second-half": "Nothing: reads.",
+  halfway: "Nothing: shows the active time so far; Begin the second half. Reopened later, it says welcome back.",
   "areas-intro": "Nothing: reads.",
   categories: "Areas: picked from suggestions or named; two can be combined.",
   "category-felt": "One area a page: the slider, and an optional line on why. Drafts until the first stone.",
-  "levels-intro": "Nothing: reads.",
-  levels: "Core, Important or Light for each area, as cards.",
+  levels: "Core, Important or Light for each area, as cards, a quiet hint under each level.",
   direction: "Nothing: reads, with a small picture of the path.",
   vision: "Free text: the whole-life line, then an optional line per area (Core open, Light folded).",
-  "toward-ten": "Nothing: reads.",
+  "toward-ten": "Nothing: reads, with the 30-year vision quoted at the top.",
   "ten-year": "Free text: the whole-life line, then an optional line per area.",
-  "toward-five": "Nothing: reads.",
+  "toward-five": "Nothing: reads, with the 10-year mark quoted at the top.",
   "five-year": "Free text: the whole-life line, then an optional line per area.",
   "stones-intro": "Nothing: reads, with a small picture of the path.",
-  "stones-far": "Up to three stepping stones between the 5-year and 10-year marks.",
-  "stones-near": "Up to three stepping stones between today and the 5-year mark.",
+  "stones-near": "Up to three stepping stones between today and the 5-year mark, the 5-year mark quoted at the top, a short example under each field.",
+  "stones-far": "Up to three stepping stones between the 5-year and 10-year marks, the 10-year mark quoted at the top, a short example under each field.",
   "goals-intro": "Nothing: reads.",
-  goals: "Each area on two pages: picture it (one field), then a goal through a kind card and the short form (name, settings, a plain priority question), or Just watch it for now.",
+  "area-goals": "One area a screen: an optional line picturing it, then goals as rows. A goal is one sentence, one of six cards, then only that card's blanks as a fill-in sentence; each row can be changed or removed. No goal is fine: the area is watched.",
   focus: "One area to focus on this quarter, or No focus this quarter (the default).",
+  order: "Optional: each goal in High, Medium or Low, all Medium to start; dragged, or moved with its up and down buttons.",
+  elevate: "Optional: at most one goal elevated, or No, leave them as they are (the default).",
   load: "Nothing: a card of areas and goals; Yes, this feels right, or Let me lighten it to trim.",
   review: "Nothing new: Edit buttons go back to any step; the last button sets the felt scores, lays the stone and writes the report.",
   "felt-overall": "The felt-score slider: a draft until the screen before the reveal.",
@@ -178,11 +179,12 @@ const ENTERS: Readonly<Record<string, string>> = {
   "send-off": "Nothing: shows the active time so far; Carry on now, or Stop here for now.",
   "day-two": "Nothing: reads, then Begin.",
   tasks: "For each open task: carry it forward or drop it, with a reason.",
+  targets: "Only with goals rated 1 to 10: each one's growth since it was set, and keep its target or move it one up or down, with a reason for a change.",
   changes: "The plan editor: add, change or retire areas, goals and Signals, each with a reason.",
   close: "Nothing new: the button lays the stone and writes the report.",
 };
 
-/** The base of a step's name: "reflect:3" → "reflect", "goals:1" → "goals". */
+/** The base of a step's name: "reflect:3" → "reflect", "area-goals:1" → "area-goals". */
 const baseOf = (step: string) => step.split(":")[0]!;
 
 export const enters = (step: string): string | undefined => ENTERS[baseOf(step)];
@@ -222,9 +224,7 @@ function onboardingSection(preview: Preview): FlowSection {
           ? []
           : step === "review"
             ? [...(script.get("review") ?? []), ...(script.get("review-felt") ?? []), ...(script.get("reveal") ?? [])]
-            : step === "goals"
-              ? [...(script.get("goals") ?? [])]
-              : script.get(sectionOf(step));
+            : script.get(sectionOf(step));
     return {
       kind: "onboarding",
       step,

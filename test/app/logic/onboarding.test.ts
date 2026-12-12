@@ -27,10 +27,25 @@ describe("the onboarding's steps (ADR-0012, ADR-0026)", () => {
 
   it("look forward from the areas down to the review, teaching each piece on its own screen first", () => {
     expect(steps.slice(11)).toEqual([
-      "second-half", "areas-intro", "categories", "category-felt", "levels-intro", "levels",
+      "areas-intro", "categories", "category-felt", "levels",
       "direction", "vision", "toward-ten", "ten-year", "toward-five", "five-year",
-      "stones-intro", "stones-far", "stones-near", "goals-intro", "goals", "focus", "load", "review",
+      "stones-intro", "stones-near", "stones-far", "goals-intro", "area-goals", "focus", "order", "elevate", "load", "review",
     ]);
+  });
+
+  it("lay the stepping stones in time, now to five years first, each after the mark it leads to (ADR-0028)", () => {
+    const at = (step: string) => steps.indexOf(step);
+    expect(at("stones-near")).toBeLessThan(at("stones-far"));
+    // Each stage's screen quotes the mark at its far end: written by then.
+    expect(at("five-year")).toBeLessThan(at("stones-near"));
+    expect(at("ten-year")).toBeLessThan(at("stones-far"));
+    // Each "toward" screen quotes the line written one step before it.
+    expect(at("vision")).toBe(at("toward-ten") - 1);
+    expect(at("ten-year")).toBe(at("toward-five") - 1);
+  });
+
+  it("order the goals and elevate one only after the focus, both before the load check (ADR-0028)", () => {
+    expect(steps.slice(steps.indexOf("focus"), steps.indexOf("load") + 1)).toEqual(["focus", "order", "elevate", "load"]);
   });
 
   it("say which half each step is in", () => {
@@ -39,7 +54,8 @@ describe("the onboarding's steps (ADR-0012, ADR-0026)", () => {
     expect(halfOf("opening")).toBe(1);
     expect(halfOf("memory:2")).toBe(1);
     expect(halfOf("halfway")).toBe(1);
-    expect(halfOf("goals:3")).toBe(2);
+    expect(halfOf("area-goals:3")).toBe(2);
+    expect(halfOf("order")).toBe(2);
     expect(halfOf("category-felt:0")).toBe(2);
     expect(halfOf("review")).toBe(2);
   });
@@ -67,7 +83,7 @@ describe("resuming (ADR-0014)", () => {
   });
 
   it("reopens a paged step from any of its pages", () => {
-    expect(resumeStep(steps, [at("goals", "t1"), at("goals:5", "t2")])).toBe("goals");
+    expect(resumeStep(steps, [at("area-goals", "t1"), at("area-goals:5", "t2")])).toBe("area-goals");
     expect(resumeStep(steps, [at("category-felt", "t1"), at("category-felt:2", "t2")])).toBe("category-felt");
   });
 
@@ -80,23 +96,43 @@ describe("resuming (ADR-0014)", () => {
 
   it("carries on from a step of the onboarding before its redesign, at that step's new place", () => {
     expect(resumeStep(steps, [at("send-off", "t1")])).toBe("halfway");
-    expect(resumeStep(steps, [at("day-two", "t1")])).toBe("second-half");
     expect(resumeStep(steps, [at("memories", "t1")])).toBe("felt");
-    expect(resumeStep(steps, [at("stepping-stones", "t1")])).toBe("stones-far");
     // The reveal's place is the review's (ADR-0018).
     expect(resumeStep(steps, [at("reveal", "t1")])).toBe("review");
   });
 
+  it("carries on from a step merged or renamed in round 2 (ADR-0028)", () => {
+    // The second half's own screen joined the halfway point, which is the welcome back.
+    expect(resumeStep(steps, [at("day-two", "t1")])).toBe("halfway");
+    expect(resumeStep(steps, [at("halfway", "t1"), at("second-half", "t2")])).toBe("halfway");
+    // Levels, explained, joined the levels.
+    expect(resumeStep(steps, [at("levels-intro", "t1")])).toBe("levels");
+    // The stones begin with now to five years.
+    expect(resumeStep(steps, [at("stepping-stones", "t1")])).toBe("stones-near");
+    // Both stone stages kept their names.
+    expect(resumeStep(steps, [at("stones-far", "t1")])).toBe("stones-far");
+    // The goals' two pages an area became one screen an area.
+    expect(resumeStep(steps, [at("goals", "t1"), at("goals:3", "t2")])).toBe("area-goals");
+    expect(resumeStep(steps, [at("goals", "t1")])).toBe("area-goals");
+  });
+
+  it("reopens the goals on the area it was left on, from the old two pages an area", () => {
+    // Old page 3 was the second area's goal; old page 4 the third area's picture.
+    expect(pageOf(steps, [at("goals", "t1"), at("goals:3", "t2")], "area-goals", 5)).toBe(1);
+    expect(pageOf(steps, [at("goals", "t1"), at("goals:4", "t2")], "area-goals", 5)).toBe(2);
+    expect(pageOf(steps, [at("goals:9", "t2")], "area-goals", 3)).toBe(2);
+  });
+
   it("reopens a paged step on the very page it was left on", () => {
     // Left on the third area's page, and came back to the step.
-    expect(pageOf(steps, [at("goals", "t1"), at("goals:2", "t2")], "goals", 5)).toBe(2);
+    expect(pageOf(steps, [at("area-goals", "t1"), at("area-goals:2", "t2")], "area-goals", 5)).toBe(2);
     // Coming forward from an earlier step: the first page.
-    expect(pageOf(steps, [at("goals:4", "t0"), at("stones-near", "t1"), at("goals", "t2")], "goals", 5)).toBe(0);
+    expect(pageOf(steps, [at("area-goals:4", "t0"), at("stones-far", "t1"), at("area-goals", "t2")], "area-goals", 5)).toBe(0);
     // Coming back from a later step: the last page.
-    expect(pageOf(steps, [at("goals:1", "t0"), at("focus", "t1"), at("goals", "t2")], "goals", 5)).toBe(4);
+    expect(pageOf(steps, [at("area-goals:1", "t0"), at("focus", "t1"), at("area-goals", "t2")], "area-goals", 5)).toBe(4);
     // A page that no longer exists (an area removed): the last there is.
-    expect(pageOf(steps, [at("goals:6", "t1")], "goals", 3)).toBe(2);
-    expect(pageOf(steps, [], "goals", 3)).toBe(0);
+    expect(pageOf(steps, [at("area-goals:6", "t1")], "area-goals", 3)).toBe(2);
+    expect(pageOf(steps, [], "area-goals", 3)).toBe(0);
   });
 
   it("reads a duration as words", () => {

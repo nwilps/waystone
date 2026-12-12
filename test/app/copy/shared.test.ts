@@ -145,6 +145,10 @@ const WORDS: readonly (readonly [string, Fill, string])[] = [
   // inputs
   ["inputs.one-less", { label: "glasses" }, "One less glasses"],
   ["inputs.one-more", { label: "glasses" }, "One more glasses"],
+  // a rating goal's growth, and a mark not written (ADR-0028)
+  ["stones.mark-missing", { mark: "Your 5-year mark" }, "Your 5-year mark isn't written yet. You can go back and add it, or carry on without it."],
+  ["rating.started", { start: 4 }, "You started at 4."],
+  ["rating.growth", { start: 4, lately: 6 }, "You started at 4; lately you've been around 6."],
 ];
 
 describe("the shared pieces' words", () => {

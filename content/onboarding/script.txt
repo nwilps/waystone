@@ -44,16 +44,9 @@ You can change it until you lay your first stone.
 
 [halfway]
 = Halfway
-That is the first half done: the looking back.
-The second half looks forward. This is a good place to pause. Come back tomorrow, after a coffee, or after a short walk, and you will pick up right here.
-Or, if you feel ready, carry on now.
-
-[second-half]
-= The second half
-Welcome back, {name}. Now we turn and face forward.
-First, you will sort your life into a few areas and say how much each one matters right now. Then you will picture where you would like to be, far off and nearer, and work back from there to {next-year}.
-By the end you will have a small, clear plan for the months ahead, pointing at a future you chose.
-None of this has to be perfect. It is a place to start. Every meeting after this one is a chance to adjust it, and it will grow as you do.
+You're halfway. That is the first half done: the looking back.
+This is a good moment to step away for a while. Stretch, take a walk, or sleep on it and come back tomorrow. Everything is saved, and you will pick up right here.
+The second half looks forward: the areas of your life, the direction you would like to take, and a few goals for {next-year}.
 
 [areas-intro]
 = Areas
@@ -69,14 +62,10 @@ Not every area needs a goal to start. You can watch an area for a season, and se
 [category-felt]
 Before you plan anything: how did {year} feel in this part of your life?
 
-[levels-intro]
-= Levels
-Not every part of life asks the same of you at the same time. Some areas are at the centre right now. Others matter, and still others you simply want to keep an eye on.
-Waystone lets you say so. Core areas count the most in your overall picture, Important ones count a fair amount, and Light ones count a little.
-You can change this at any meeting, as life changes.
-
 [levels]
 = How much each area matters, right now
+Some parts of life matter more to you than others right now, and that is as it should be. It changes over the years.
+Give each area a level. Areas you mark as more important count more toward your scores. You can change this at any meeting.
 
 [direction]
 = Direction
@@ -93,7 +82,8 @@ It is fine to be vague. It is fine to get it wrong, and fine not to cover everyt
 [toward-ten]
 = Toward ten years
 Ten years is far away, but you can see it, the way you can see mountains in the distance.
-Here you can dream big and aim high. Try to be as specific as you can.
+Read your vision again, then ask: for that life to be well on its way, what would be true ten years from now? Where would you live, what would fill your days, who would be around you?
+Dream big and aim high. Be as specific as you can; it does not need to be right.
 
 [ten-year]
 = Your 10-year mark
@@ -102,6 +92,7 @@ Ten years from now: where would you like to be, for that vision to be well on it
 [toward-five]
 = Toward five years
 Five years is close enough to plan for, and far enough to change a great deal.
+Read your 10-year mark again, then ask: what would I need to have done by five years to be halfway there? Think of things you could point to: a skill learned, a move made, a habit that stuck.
 Picture something you could really reach, if you stretched. Be as precise as you can.
 
 [five-year]
@@ -110,32 +101,44 @@ Five years from now: what would you like to be true?
 
 [stones-intro]
 = Stepping stones
-A stepping stone is a large piece of work on the way to a mark. It isn't a habit or a daily task. It is a milestone you would be glad to reach, like finishing a qualification, moving house or paying off a debt.
-You will set up to three between five and ten years, then up to three between now and five years. Fewer is fine.
-Think first of your biggest areas: the ones that matter most right now.
-
-[stones-far]
-= Five to ten years
-The stepping stones that carry you from your 5-year mark to your 10-year mark.
+You have pictured where you would like to be in five years, and in ten. Between here and there runs a path.
+Stepping stones are the few big moments that must happen on the way. Not habits or daily tasks, but milestones you would be glad to reach: a qualification finished, a move made, a debt paid off.
+For example, someone pictures running a small bakery of their own in ten years. Two stones on the way might be "Finish a baking course and work a year in a real kitchen", then "Save enough to rent a small shop".
+You will set up to three from now to five years, then up to three from five to ten. Fewer is fine. Think first of the areas that matter most to you right now.
 
 [stones-near]
 = Now to five years
 The stepping stones that carry you from today to your 5-year mark.
 
+[stones-far]
+= Five to ten years
+The stepping stones that carry you from your 5-year mark to your 10-year mark.
+
 [goals-intro]
 = Goals
-A goal is something you will do in {next-year} that Waystone keeps count of.
-Each quarter, at your meeting, it becomes a score: how you did against what you set out to do. 100 means you did all of it.
-Between meetings the scores stay hidden. You see only this week's plain counts, enough to keep going. At the meeting you say how things felt first, and only then does Waystone show what you tracked.
+A goal is something you would like to do in {next-year}, clear enough to keep track of.
+In Waystone, each goal lives in one of your areas. As the weeks go by you check in on it, a few seconds at a time, and at each quarterly meeting it shapes that area's score. A score of 100 means you did all you set out to do.
+Between meetings the scores stay out of sight. At the meeting you say how things felt first, and only then does Waystone show what you tracked.
+Next, you will go area by area. For each goal you write one sentence, then pick how it is tracked from a few cards.
 One goal an area is plenty to start. An area can have none, and simply be watched.
 
-[goals]
-If one goal stands out, pick the kind it is. Or simply watch this area for now.
+[area-goals]
+Write a goal in one sentence, then pick the card that fits how you would track it. Or simply watch this area for now.
 
 [focus]
 = The quarter's focus
 This is optional. If one area needs a little extra push this quarter, you can make it your focus. It will count the most in your overall picture for these three months.
 If nothing stands out, leave it. Most quarters don't need one.
+
+[order]
+= Order what matters
+This is optional. Some goals matter more to you than others. That is a goal's priority: higher ones count more within their area.
+Everything starts in Medium. Move a goal up or down if it feels right, or leave them all as they are.
+
+[elevate]
+= Elevate a goal (optional)
+You don't need to do this. Most people don't, at least at first.
+If one goal matters so much that you would like it to count toward your overall score directly, not only through its area, you can elevate it. Just one.
 
 [load]
 = The whole plan

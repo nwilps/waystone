@@ -112,8 +112,19 @@ Today
 [stones.why]
 Why
 
+[stones.mark-missing]
+{mark} isn't written yet. You can go back and add it, or carry on without it.
+
 [stones.none]
 None yet.
+
+# ---- rating: a rating goal's growth, where it is reviewed (ADR-0028)
+
+[rating.started]
+You started at {start}.
+
+[rating.growth]
+You started at {start}; lately you've been around {lately}.
 
 # ---- stone
 

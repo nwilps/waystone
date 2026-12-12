@@ -1,28 +1,64 @@
 import { describe, expect, it } from "vitest";
-import { GOALS_PER_AREA, GOAL_KINDS, NO_GOAL_YET, PRIORITY_WORDS, WATCHING, areaProgress, areaPrompt, goalCountWords, priorityQuestion, whatHundredMeans } from "../../../app/src/logic/guided-goals.ts";
+import { GOALS_PER_AREA, GOAL_CARDS, WATCHING, areaProgress, areaPrompt, cardDefaults, cardGoal, cardOf, goalCountWords, targetWords, whatHundredMeans } from "../../../app/src/logic/guided-goals.ts";
 import { STYLE_CHOICES } from "../../../app/src/logic/styles.ts";
 
-describe("the guided goals (ADR-0018, ADR-0026)", () => {
+describe("the guided goals (ADR-0018, ADR-0026, ADR-0028)", () => {
   it("open each area with one small field, picturing it, and say where you are", () => {
     expect(areaPrompt("Health", 2027)).toBe("Picture the end of 2027. What is one thing that would tell you Health went well?");
     expect(areaProgress(1, 5)).toBe("Area 2 of 5");
   });
 
-  it("pick the kind of goal from cards, each with a short name and a real example, covering every goal style", () => {
-    expect(GOAL_KINDS.map((k) => [k.name, k.example])).toEqual([
-      ["Regular habit", "Run 3 times a week"],
-      ["Do less of", "No more than 2 takeout meals a week"],
-      ["Finish line", "Write 50,000 words"],
-      ["Judged by feel", "Feel calmer at work, rated daily"],
+  it("offer six goal cards, always in this order, each with a plain name and one example (ADR-0028)", () => {
+    expect(GOAL_CARDS.map((c) => [c.key, c.choice, c.name, c.example])).toEqual([
+      ["often", "frequency", "Do it often", "Gym 3 times a week"],
+      ["less", "negative-frequency", "Do it less", "No more than 2 takeout meals a week"],
+      ["number", "concrete", "Hit a number", "500 words a session, 4 days a week"],
+      ["show-up", "vague", "Show up, then rate it", "Guitar 3 times a week, rating how each session felt"],
+      ["rate", "rating", "Rate how I did", "How well I handled conflict this week"],
+      ["done", "task", "Just get it done", "Renew my passport"],
     ]);
-    const offered = GOAL_KINDS.flatMap((k) => k.choices).sort();
-    // One-off tasks are added from the dashboard, and Signals at the first check-in.
-    expect(offered).toEqual(STYLE_CHOICES.map((c) => c.key).filter((k) => k !== "signal" && k !== "task").sort());
+    // Every style but Signals, which are offered at the first check-in, has its card.
+    expect(GOAL_CARDS.map((c) => c.choice).sort()).toEqual(STYLE_CHOICES.map((c) => c.key).filter((k) => k !== "signal").sort());
+    // No card's words name a tracking style, or sound like a Signal.
+    for (const c of GOAL_CARDS) expect(`${c.name} ${c.example}`).not.toMatch(/frequency|qualitative|concrete|vague|calm|mood|energy/i);
   });
 
-  it("ask priority as a plain question", () => {
-    expect(priorityQuestion("Health")).toBe("Within Health, how much does this one count?");
-    expect(PRIORITY_WORDS.map((p) => [p.text, p.value])).toEqual([["A little", "Low"], ["Some", "Medium"], ["A lot", "High"]]);
+  it("start each card's blanks with sensible defaults: Gym [3] times a [week]", () => {
+    expect(cardGoal("often", cardDefaults("often"))).toEqual({ config: { style: "frequency", times: 3, per: "week" } });
+    expect(cardGoal("less", cardDefaults("less"))).toEqual({ config: { style: "negative-frequency", limit: 2, per: "week" } });
+    expect(cardGoal("number", cardDefaults("number"))).toEqual({ config: { style: "qualitative", kind: "concrete", target: { amount: 500, per: "session" }, sessionsPerWeek: 4, unit: "words" } });
+    expect(cardGoal("show-up", cardDefaults("show-up"))).toEqual({ config: { style: "qualitative", kind: "vague", sessionsPerWeek: 3 } });
+    expect(cardGoal("rate", cardDefaults("rate"))).toEqual({ config: { style: "rating", cadence: "weekly", target: 8 } });
+    expect(cardGoal("done", cardDefaults("done"))).toEqual({ task: { dueOn: null } });
+  });
+
+  it("correct out-of-range blanks quietly", () => {
+    const often = cardDefaults("often");
+    expect(cardGoal("often", { ...often, count: 2.6, per: "fortnight" })).toEqual({ config: { style: "frequency", times: 3, per: "week" } });
+    expect(cardGoal("often", { ...often, count: -4 })).toEqual({ config: { style: "frequency", times: 1, per: "week" } });
+    expect(cardGoal("less", { ...cardDefaults("less"), count: -1, per: "quarter" })).toEqual({ config: { style: "negative-frequency", limit: 0, per: "quarter" } });
+    expect(cardGoal("show-up", { ...cardDefaults("show-up"), count: 12 })).toEqual({ config: { style: "qualitative", kind: "vague", sessionsPerWeek: 7 } });
+    expect(cardGoal("number", { ...cardDefaults("number"), unit: "  ", sessions: Number.NaN })).toEqual({ config: { style: "qualitative", kind: "concrete", target: { amount: 500, per: "session" }, sessionsPerWeek: 3 } });
+    expect(cardGoal("rate", { ...cardDefaults("rate"), cadence: "daily", start: 13 })).toEqual({ config: { style: "rating", cadence: "daily", target: 10, start: 10 } });
+  });
+
+  it("give a rating card's target from where the user puts themselves now", () => {
+    expect(cardGoal("rate", { ...cardDefaults("rate"), start: 4 })).toEqual({ config: { style: "rating", cadence: "weekly", target: 6, start: 4 } });
+    expect(targetWords(4)).toBe("Your target: 6 out of 10, two above where you are now.");
+    expect(targetWords(9)).toBe("Your target: 10 out of 10.");
+    expect(targetWords(8)).toBe("Your target: 10 out of 10, two above where you are now.");
+    expect(targetWords(null)).toBe("Your target: 8 out of 10. You can change it at any quarterly meeting.");
+  });
+
+  it("read a saved goal back into its card, to change it in place", () => {
+    for (const key of GOAL_CARDS.map((c) => c.key)) {
+      const made = cardGoal(key, cardDefaults(key));
+      const back = cardOf(made);
+      expect(back.key).toBe(key);
+      expect(cardGoal(back.key, back.values)).toEqual(made);
+    }
+    expect(cardOf({ config: { style: "rating", cadence: "daily", target: 7, start: 5 } }).values.start).toBe(5);
+    expect(cardOf({ task: { dueOn: "2027-03-01" } }).values.dueOn).toBe("2027-03-01");
   });
 
   it("suggest one goal an area, without stopping more (ADR-0020)", () => {
@@ -34,7 +70,6 @@ describe("the guided goals (ADR-0018, ADR-0026)", () => {
   });
 
   it("let an area go with no goal, shown plainly as watched", () => {
-    expect(NO_GOAL_YET).toBe("Just watch it for now");
     expect(WATCHING).toBe("Watching this quarter");
     // None of the words for zero goals ask for one.
     expect(goalCountWords(0)).not.toMatch(/please|need|must|at least/i);

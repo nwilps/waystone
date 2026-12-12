@@ -108,10 +108,10 @@ describe("content files (ADR-0004)", () => {
     expect(script).toMatch(/^# DRAFT/);
     expect(parsePrompts(prompts).length).toBeGreaterThan(0);
     const sections = parseScript(script);
-    const silent = ["category-felt", "goals"];
+    const silent = ["category-felt"];
     for (const step of [...BEFORE, "reflect", "memory", ...FIRST_HALF_END, ...SECOND_HALF, "review-felt", "reveal"]) expect(sections.has(step) || silent.includes(step), step).toBe(true);
     // Every screen that explains something has a heading of its own.
-    for (const step of ["cairn", "opening", "halfway", "second-half", "areas-intro", "levels-intro", "direction", "toward-ten", "toward-five", "stones-intro", "goals-intro"]) {
+    for (const step of ["cairn", "opening", "halfway", "areas-intro", "levels", "direction", "toward-ten", "toward-five", "stones-intro", "goals-intro", "order", "elevate"]) {
       expect(headed(sections.get(step)!).heading, step).toBeTruthy();
     }
   });
