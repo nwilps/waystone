@@ -174,7 +174,8 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     scores,
     // Each follow-up beside its question, in the order the content asks them.
     answers: inFieldOrder(answers).map((a) => ({ prompt: a.prompt, answer: a.answer })),
-    memories: memories.map((m) => m.text),
+    // Each with its stored year, so a report written later says the same.
+    memories: memories.map((m) => ({ text: m.text, year: m.year })),
     changes,
     plan: {
       label: frame.planLabel,

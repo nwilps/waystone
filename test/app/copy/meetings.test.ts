@@ -132,6 +132,7 @@ const CASES: readonly [string, Record<string, string | number>, string][] = [
   ["report.nothing-written", {}, "Nothing written this time."],
   ["report.memories", {}, "Memories"],
   ["report.no-memories", {}, "None this time."],
+  ["report.memories-year", { year: 2026 }, "From 2026"],
   ["report.changes", {}, "Changes"],
   ["report.first-changes", {}, "This is the first stone, so nothing has changed yet."],
   ["report.no-changes", {}, "Nothing changed since the last meeting."],

@@ -432,6 +432,9 @@ Memories
 [report.no-memories]
 None this time.
 
+[report.memories-year]
+From {year}
+
 [report.changes]
 Changes
 

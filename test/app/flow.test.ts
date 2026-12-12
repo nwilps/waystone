@@ -630,7 +630,7 @@ describe("the interface, end to end", () => {
     expect(q).toBeGreaterThan(0);
     expect(q < f! && f! < next!).toBe(true);
     expect(md).toContain("Did a prayer or a passage of Scripture stay with you this year?");
-    expect(md).toContain("- A long lunch by the lake");
+    expect(md).toContain("**From 2026**\n\n- A long lunch by the lake");
     expect(md).toContain("  - Career: Work I'm proud of, on my own terms");
     expect(md).toContain("- **Stepping stones, five to ten years:**\n  - Move to the coast");
     expect(md).toContain("**Housekeeping** (Important)\n\n- No goals yet: watching it this quarter.");
@@ -923,7 +923,8 @@ describe("the interface, end to end", () => {
     expect(report.markdown).toContain("| Housekeeping | 60 | – | Watched, with no goals: nothing to track, and that's fine. |");
     expect(report.markdown).not.toMatch(/NaN/);
     expect(report.markdown).toContain("Answer 1");
-    expect(report.markdown).toContain("- A long walk on the first warm day");
+    // The meeting's memory, under the year the meeting looked back on (ADR-0024).
+    expect(report.markdown).toContain("**From 2027**\n\n- A long walk on the first warm day");
     expect(report.markdown).toContain("Career changed 29 Mar: renamed to Craft: It is more than the job");
     expect(report.markdown).toContain("Carried the task File the taxes forward to Q2 2027: Waiting on a form");
     expect(report.markdown).toContain("The focus: **Body**.");
