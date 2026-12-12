@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { amountFrom, feltScoreFrom, inputKind, quarterKey, sessionDone, stepCount, tasksFor } from "../../../app/src/logic/check-in.ts";
 import { choiceOf, defaultConfig, describeConfig, STYLE_CHOICES } from "../../../app/src/logic/styles.ts";
 import type { Task } from "../../../app/src/data/types.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 describe("tracking styles in plain words", () => {
   it("offer all five goal styles, tasks and Signals", () => {
@@ -9,15 +12,16 @@ describe("tracking styles in plain words", () => {
   });
 
   it("describe each style's settings", () => {
-    expect(describeConfig({ style: "frequency", per: "week", times: 4 })).toBe("4 times a week");
-    expect(describeConfig({ style: "frequency", per: "day", times: 1 })).toBe("once a day");
-    expect(describeConfig({ style: "negative-frequency", per: "month", limit: 2 })).toBe("at most 2 a month");
-    expect(describeConfig({ style: "negative-frequency", per: "week", limit: 0 })).toBe("none a week");
+    expect(describeConfig({ style: "frequency", per: "week", times: 4 })).toBe(t("styles.frequency", { times: t("styles.times", { count: 4 }), per: "week" }));
+    expect(describeConfig({ style: "frequency", per: "day", times: 1 })).toBe(t("styles.frequency", { times: t("styles.once"), per: "day" }));
+    expect(describeConfig({ style: "frequency", per: "day", times: 2 })).toBe(t("styles.frequency", { times: t("styles.twice"), per: "day" }));
+    expect(describeConfig({ style: "negative-frequency", per: "month", limit: 2 })).toBe(t("styles.at-most", { limit: 2, per: "month" }));
+    expect(describeConfig({ style: "negative-frequency", per: "week", limit: 0 })).toBe(t("styles.none", { per: "week" }));
     expect(
       describeConfig({ style: "qualitative", kind: "concrete", target: { amount: 100_000, per: "year" }, sessionsPerWeek: 4, unit: "words" }),
-    ).toBe("100,000 words a year, 4 sessions a week");
-    expect(describeConfig({ style: "qualitative", kind: "vague", sessionsPerWeek: 1 })).toBe("1 session a week, each rated");
-    expect(describeConfig({ style: "rating", cadence: "weekly", target: 7 })).toBe("rated weekly, aiming for 7");
+    ).toBe(t("styles.concrete", { amount: "100,000 words", per: "year", sessions: t("styles.sessions-many", { sessions: 4 }) }));
+    expect(describeConfig({ style: "qualitative", kind: "vague", sessionsPerWeek: 1 })).toBe(t("styles.vague", { sessions: t("styles.sessions-one", { sessions: 1 }) }));
+    expect(describeConfig({ style: "rating", cadence: "weekly", target: 7 })).toBe(t("styles.rating", { cadence: "weekly", target: 7 }));
   });
 
   it("round-trip a choice through its default settings", () => {

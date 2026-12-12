@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { MemorySpot } from "../../../app/src/data/types.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { MEMORY, drawMemorySpots, memoryCount, memoryOfTheDay, memoryText, memoryYear, nudgeWords, spotsFor } from "../../../app/src/logic/memories.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 // Invented example data only.
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -41,7 +44,8 @@ describe("memory prompts (ADR-0024)", () => {
   });
 
   it("say their nudge gently", () => {
-    expect(nudgeWords("a small one")).toBe("Perhaps a small one.");
+    expect(nudgeWords("a small one")).toBe(t("memory.perhaps", { nudge: "a small one" }));
+    expect(nudgeWords(" a small one. ")).toBe(t("memory.perhaps", { nudge: "a small one" }));
     expect(nudgeWords("")).toBe("");
   });
 });
@@ -54,9 +58,9 @@ describe("a memory's words", () => {
 
   it("show what's left only near the end", () => {
     expect(memoryCount(10)).toBeNull();
-    expect(memoryCount(230)).toBe("10 characters left.");
-    expect(memoryCount(239)).toBe("1 character left.");
-    expect(memoryCount(240)).toBe("That's a whole sentence.");
+    expect(memoryCount(230)).toBe(t("memory.count-many", { left: 10 }));
+    expect(memoryCount(239)).toBe(t("memory.count-one", { left: 1 }));
+    expect(memoryCount(240)).toBe(t("memory.count-full"));
   });
 
   it("take a typed year, or quietly the year it would be", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Meeting } from "../../../app/src/data/types.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import {
   meetingSlots,
   meetingStatus,
@@ -10,6 +11,9 @@ import {
   scoredUpTo,
   slotOf,
 } from "../../../app/src/logic/meetings.ts";
+
+const t = copyFrom("interface/meetings.txt");
+const everyday = copyFrom("interface/everyday.txt");
 
 const onboarding: Meeting = {
   id: "m0", kind: "yearly", periodStart: "2026-01-01", periodEnd: "2026-12-31",
@@ -59,7 +63,7 @@ describe("meeting availability", () => {
     const [q1, q2, , q4] = meetingSlots(2027, 2027);
     // The day after Q1's window closes, it is still there, waiting.
     expect(meetingStatus("2027-04-24", [onboarding], false)).toMatchObject({ state: "missed", slot: { label: "Q1 2027" } });
-    expect(meetingWords(meetingStatus("2027-04-24", [onboarding], false), "2027-04-24")).toMatch(/^Your Q1 2027 meeting is waiting\./);
+    expect(meetingWords(meetingStatus("2027-04-24", [onboarding], false), "2027-04-24")).toBe(t("common.status-missed", { label: "Q1 2027" }));
     // Months later, and ahead of the meeting due now.
     expect(meetingStatus("2027-06-23", [onboarding], false)).toMatchObject({ state: "missed", slot: { label: "Q1 2027" } });
     // Skipped with a reason, the next one missed comes up; held, it goes too.
@@ -86,11 +90,15 @@ describe("meeting availability", () => {
 
 describe("the dashboard's meeting line", () => {
   it("counts down to the next meeting, or says one is ready or waiting", () => {
-    expect(meetingWords(meetingStatus("2026-12-31", [onboarding], false), "2026-12-31")).toBe("Quarterly meeting in 83 days, on 24 March.");
+    expect(meetingWords(meetingStatus("2026-12-31", [onboarding], false), "2026-12-31")).toBe(
+      everyday("countdown.days", { what: everyday("countdown.quarterly"), days: 83, when: everyday("countdown.one-day", { day: 24, month: everyday("countdown.march") }) }),
+    );
     const quarters = meetingSlots(2027, 2027).slice(0, 4).map((q) => held(q));
-    expect(meetingWords(meetingStatus("2027-12-29", [onboarding, ...quarters], false), "2027-12-29")).toBe("Your 2027 meeting is ready.");
-    expect(meetingWords(meetingStatus("2027-12-26", [onboarding, ...quarters], false), "2027-12-26")).toBe("Yearly meeting in 4 days, on 30–31 December.");
-    expect(meetingWords(meetingStatus("2027-03-25", [onboarding, held(meetingSlots(2027, 2027)[0]!, null)], false), "2027-03-25")).toBe("Your meeting is waiting where you left it.");
+    expect(meetingWords(meetingStatus("2027-12-29", [onboarding, ...quarters], false), "2027-12-29")).toBe(t("common.status-due", { label: "2027" }));
+    expect(meetingWords(meetingStatus("2027-12-26", [onboarding, ...quarters], false), "2027-12-26")).toBe(
+      everyday("countdown.days", { what: everyday("countdown.yearly"), days: 4, when: everyday("countdown.day-range", { first: 30, last: 31, month: everyday("countdown.december") }) }),
+    );
+    expect(meetingWords(meetingStatus("2027-03-25", [onboarding, held(meetingSlots(2027, 2027)[0]!, null)], false), "2027-03-25")).toBe(t("common.status-resume"));
   });
 });
 

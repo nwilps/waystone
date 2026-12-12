@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { ACTIVE, aboutDuration, activeMinutes } from "../../../app/src/logic/time.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 const at = (step: string, time: string) => ({ step, reachedAt: `2026-12-30T${time}:00.000Z` });
 
@@ -27,11 +30,11 @@ describe("active time (ADR-0026)", () => {
   });
 
   it("reads as a person would say it, rounded", () => {
-    expect(aboutDuration(3)).toBe("a few minutes");
-    expect(aboutDuration(23)).toBe("about 25 minutes");
-    expect(aboutDuration(50)).toBe("about an hour");
-    expect(aboutDuration(95)).toBe("about 1½ hours");
-    expect(aboutDuration(150)).toBe("about 2½ hours");
-    expect(aboutDuration(170)).toBe("about 3 hours");
+    expect(aboutDuration(3)).toBe(t("time.few-minutes"));
+    expect(aboutDuration(23)).toBe(t("time.minutes", { minutes: 25 }));
+    expect(aboutDuration(50)).toBe(t("time.an-hour"));
+    expect(aboutDuration(95)).toBe(t("time.hours", { hours: "1½" }));
+    expect(aboutDuration(150)).toBe(t("time.hours", { hours: "2½" }));
+    expect(aboutDuration(170)).toBe(t("time.hours", { hours: "3" }));
   });
 });
