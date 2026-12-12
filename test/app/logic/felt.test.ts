@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { feltDraftText, feltKey, feltToCommit, feltWord, keyStep, readFeltDraft, settle } from "../../../app/src/logic/felt.ts";
+
+const t = copyFrom("interface/shared.txt");
 
 describe("the felt-score slider (ADR-0023)", () => {
   it("names where it sits in a word: rough, mixed, steady, good, bright", () => {
-    expect([0, 19, 20, 45, 60, 79, 80, 100].map(feltWord)).toEqual(["rough", "rough", "mixed", "steady", "good", "good", "bright", "bright"]);
+    const [rough, mixed, steady, good, bright] = [t("felt-slider.word-rough"), t("felt-slider.word-mixed"), t("felt-slider.word-steady"), t("felt-slider.word-good"), t("felt-slider.word-bright")];
+    expect([0, 19, 20, 45, 60, 79, 80, 100].map(feltWord)).toEqual([rough, rough, mixed, steady, good, good, bright, bright]);
   });
 
   it("settles on a whole number, drawn softly onto a nearby ten", () => {

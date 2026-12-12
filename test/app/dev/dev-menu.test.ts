@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 
 /*
  * DEV-TOOLS (ADR-0022), temporary: the Dev button and menu in a simulated
@@ -82,6 +83,8 @@ const clickText = async (text: string, within: ParentNode = document) => {
   await tick();
 };
 const called = (cmd: string) => calls.filter(([c]) => c === cmd);
+/** The dashboard's Settings button, in Noah's words (content/interface/everyday.txt). */
+const SETTINGS = copyFrom("interface/everyday.txt")("dashboard.settings");
 
 async function showDashboard(): Promise<void> {
   const { renderDashboard } = await import("../../../app/src/screens/dashboard.ts");
@@ -103,8 +106,8 @@ describe("the dev tools", () => {
     reset(false);
     await showDashboard();
     expect(buttons().some((b) => b.textContent === "Dev")).toBe(false);
-    await clickText("Settings");
-    expect($("dialog[open]").textContent).not.toContain("Dev");
+    await clickText(SETTINGS);
+    expect(buttons($("dialog[open]")).some((b) => b.textContent === "Dev")).toBe(false);
     expect(called("dev_reset_current_meeting")).toHaveLength(0);
   });
 
@@ -131,8 +134,8 @@ describe("the dev tools", () => {
     expect(called("dev_wipe_everything")).toHaveLength(1);
     // And in Settings.
     for (const d of $$("dialog[open]")) (d as HTMLDialogElement).close();
-    await clickText("Settings");
-    expect($("dialog[open]").textContent).toContain("Dev");
+    await clickText(SETTINGS);
+    expect(buttons($("dialog[open]")).some((b) => b.textContent === "Dev")).toBe(true);
   });
 
   it("open the flow map, copy it, and jump into a step in a scratch run", async () => {

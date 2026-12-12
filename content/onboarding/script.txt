@@ -9,16 +9,16 @@
 # word is explained on its own screen before it is used anywhere else.
 
 [profile]
-= Before we begin: who are you?
+= Before we dive in. Who are you?
 
 [faith]
 = Questions of faith
 
 [cairn]
-= The cairn
-On mountain paths, walkers pile small stones into a cairn, so that whoever comes after can find the way.
-Waystone keeps a cairn for you. Every meeting you finish, a time you set aside to look back and to look ahead, adds a stone to it.
-Over the years it becomes a record of where you have been, and a marker for where you are going.
+= The Cairn
+On mountain paths, hikers pile stones on top of one another as a way to mark the path. It guides future hikers and acts as a record of all who have passed through. This is known as a cairn.
+Waystone is your own personal cairn. Every meeting you finish, each moment of reflection, a stone is added to the pile. Watch it grow overtime.
+Your cairn is a record of where you have been, and a marker for where you are going. Stack the stones high and you will be well on your way.
 
 [opening]
 = Your first meeting
