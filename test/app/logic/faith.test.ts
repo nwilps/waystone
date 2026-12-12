@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parsePrompts } from "../../../app/src/logic/content.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { drawQuestions, type PastDraw } from "../../../app/src/logic/draw.ts";
 import { FAITH_CHOICES, FAITH_QUESTION, NO_PREFERENCE, forPreference, isFor, preferenceOf, traditionName, traditionsIn } from "../../../app/src/logic/faith.ts";
 
@@ -24,9 +25,15 @@ const prompts = parsePrompts(
 const texts = (preference: Parameters<typeof forPreference>[1]) => forPreference(prompts, preference).map((p) => p.text);
 
 describe("the faith and spirituality preference (ADR-0021)", () => {
-  it("asks the question in plain words, with three answers", () => {
-    expect(FAITH_QUESTION).toBe("Waystone shapes its questions to the way you live. Some of them can turn to spirituality, faith or God. How much of that would you like?");
-    expect(FAITH_CHOICES.map((c) => c.text)).toEqual(["Leave it out", "Spiritual, not religious", "Include faith and God"]);
+  it("asks the question in its own words, with three answers", () => {
+    // The words are Noah's (content/interface/shared.txt): the code reads them, it doesn't pin them.
+    const t = copyFrom("interface/shared.txt");
+    expect(FAITH_QUESTION).toBe(t("faith.question"));
+    expect(FAITH_CHOICES.map((c) => c.value)).toEqual(["none", "spiritual", "faith"]);
+    expect(FAITH_CHOICES.map((c) => c.text)).toEqual([t("faith.none"), t("faith.spiritual"), t("faith.faith")]);
+    expect(FAITH_CHOICES.map((c) => c.detail)).toEqual([t("faith.none-detail"), t("faith.spiritual-detail"), t("faith.faith-detail")]);
+    for (const words of [FAITH_QUESTION, ...FAITH_CHOICES.flatMap((c) => [c.text, c.detail])]) expect(words.trim()).not.toBe("");
+    expect(new Set(FAITH_CHOICES.map((c) => c.text)).size).toBe(3);
   });
 
   it("leaves out only the spiritual and faith questions: gratitude is for everyone", () => {
@@ -74,8 +81,8 @@ describe("the faith and spirituality preference (ADR-0021)", () => {
     expect(traditionsIn(all)).toEqual(["christian"]);
     // Each kind of tagged question exists, as drafts.
     for (const tag of ["spiritual", "faith", "faith:christian"]) expect(all.some((p) => p.tags.includes(tag)), tag).toBe(true);
-    // Gratitude is untagged: everyone is asked it.
-    const gratitude = all.filter((p) => /grateful/i.test(p.text));
+    // Gratitude is untagged: everyone is asked it. Found by its bucket, so a reworded question is still checked.
+    const gratitude = all.filter((p) => p.bucket === "gratitude" || /grateful|gratitude/i.test(p.text));
     expect(gratitude.length).toBeGreaterThan(0);
     for (const p of gratitude) expect(p.tags).toEqual([]);
   });
