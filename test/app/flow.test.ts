@@ -723,6 +723,10 @@ describe("the interface, end to end", () => {
     type($("dialog[open] textarea") as HTMLTextAreaElement, "First snow on the hills");
     await submit($("dialog[open] .memory-form") as HTMLFormElement);
     expect(db.memories.at(-1)).toMatchObject({ meetingId: null, year: 2027, text: "First snow on the hills", onDashboard: true });
+    // The memory of the day is shown with its year (ADR-0024).
+    const ofTheDay = db.memories.find((m: any) => m.text === $("blockquote.memory p").textContent);
+    expect(ofTheDay).toBeDefined();
+    expect($("blockquote.memory .memory-year").textContent).toBe(String(ofTheDay.year));
     // Past: the stones, and the pool of every memory with its year and where it came from.
     await clickText("Past");
     expect($("dialog[open]").textContent).toContain("first quarterly meeting");
