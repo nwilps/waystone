@@ -30,7 +30,7 @@ export const MARK_WORDS: Readonly<Record<Mark, string>> = {
 export const currentText = (items: readonly TrajectoryItem[], kind: Mark) => markText(items, kind);
 
 /** What the step above said, so each step down works backward from it (ADR-0012). */
-function quoted(label: string, text: string): HTMLElement | null {
+export function quoted(label: string, text: string): HTMLElement | null {
   return text ? h("blockquote", { class: "above" }, h("span", { class: "chips-label" }, label), h("p", {}, text)) : null;
 }
 

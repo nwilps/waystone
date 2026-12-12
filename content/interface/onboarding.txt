@@ -138,7 +138,7 @@ Move the slider to where the year felt, then let go.
 So far: {duration}.
 
 [halfway.welcome-back]
-Welcome back, {name}. Here is where you left off.
+Welcome back, {name}. You stopped here, at the halfway point.
 
 [halfway.begin]
 Begin the second half
@@ -150,8 +150,6 @@ You left the vision for later, and that is fine. Picture ten years from now as i
 
 [toward-five.none]
 You left the 10-year mark for later, and that is fine. Picture five years from now as it comes to you.
-
-
 
 # ---- categories
 
@@ -356,6 +354,9 @@ Write the goal in a sentence first.
 [area-goals.pick-card]
 Pick the card that fits how you would track it.
 
+[area-goals.unsaved]
+Keep the goal you have started, or clear its sentence, before moving on.
+
 [area-goals.count-label]
 How many
 
@@ -470,17 +471,6 @@ Your 5-year mark for {area}
 [goals.nearest-stone]
 Your nearest stepping stone
 
-
-
-
-
-
-
-
-
-
-
-
 [goals.watching]
 Watching this quarter
 
@@ -492,10 +482,6 @@ One is plenty to start. You can add more at any quarterly meeting.
 
 [goals.count-many]
 That's {count}. You can keep them all; starting with fewer tends to last, and more can come at each quarterly meeting.
-
-
-
-
 
 # What scoring 100 means, said before a goal is saved.
 [goals.hundred-task]
