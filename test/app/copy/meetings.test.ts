@@ -180,6 +180,16 @@ const CASES: readonly [string, Record<string, string | number>, string][] = [
   ["report.for-area", { name: "Crafts" }, "for Crafts"],
   ["report.trajectory-changed", { what: "Your 10-year mark", text: "A small studio" }, 'Your 10-year mark changed: "A small studio"'],
   ["report.trajectory-written", { what: "Your 10-year mark", text: "A small studio" }, 'Your 10-year mark was written: "A small studio"'],
+  // does each target still fit? (ADR-0028)
+  ["targets.aiming", { target: 6 }, "Aiming for 6 out of 10."],
+  ["targets.question", { target: 6 }, "Does 6 still fit?"],
+  ["targets.keep", { target: 6 }, "Keep 6"],
+  ["targets.raise", { target: 6 }, "Raise to 6"],
+  ["targets.lower", { target: 6 }, "Lower to 6"],
+  ["targets.why-label", { name: "Sam" }, "Why the change, for Sam"],
+  ["targets.why-missing", {}, "Say in a few words why each changed target changed. It goes in the report."],
+  ["targets.raised", { from: 6, to: 7 }, "Target raised from 6 to 7."],
+  ["targets.lowered", { from: 6, to: 7 }, "Target lowered from 6 to 7."],
 ];
 
 describe("the meetings' words, moved into content", () => {

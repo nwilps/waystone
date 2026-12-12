@@ -198,7 +198,10 @@ Raise to {target}
 Lower to {target}
 
 [targets.why-label]
-Why, for {name} (if you like)
+Why the change, for {name}
+
+[targets.why-missing]
+Say in a few words why each changed target changed. It goes in the report.
 
 [targets.raised]
 Target raised from {from} to {to}.
