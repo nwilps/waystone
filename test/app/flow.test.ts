@@ -671,7 +671,7 @@ describe("the interface, end to end", () => {
     expect(q).toBeGreaterThan(0);
     expect(q < f! && f! < next!).toBe(true);
     for (const field of fieldsOf(reflections.find((p) => p.tags.includes("faith:christian"))!)) expect(md).toContain(field);
-    expect(md).toContain("- A long lunch by the lake");
+    expect(md).toContain(`**${meetings("report.memories-year", { year: 2026 })}**\n\n- A long lunch by the lake`);
     expect(md).toContain("  - Career: Work I'm proud of, on my own terms");
     expect(md).toContain(`- **${meetings("report.stones-far")}**\n  - Move to the coast`);
     expect(md).toContain(`**Housekeeping** (Important)\n\n- ${meetings("report.watching")}`);
@@ -764,6 +764,10 @@ describe("the interface, end to end", () => {
     type($("dialog[open] textarea") as HTMLTextAreaElement, "First snow on the hills");
     await submit($("dialog[open] .memory-form") as HTMLFormElement);
     expect(db.memories.at(-1)).toMatchObject({ meetingId: null, year: 2027, text: "First snow on the hills", onDashboard: true });
+    // The memory of the day is shown with its year (ADR-0024).
+    const ofTheDay = db.memories.find((m: any) => m.text === $("blockquote.memory p").textContent);
+    expect(ofTheDay).toBeDefined();
+    expect($("blockquote.memory .memory-year").textContent).toBe(String(ofTheDay.year));
     // Past: the stones, and the pool of every memory with its year and where it came from.
     await clickText(everyday("dashboard.past"));
     expect($("dialog[open]").textContent).toContain(everyday("past.quarterly-to-come"));
@@ -972,7 +976,8 @@ describe("the interface, end to end", () => {
     expect(report.markdown).toContain(`| Housekeeping | 60 | – | ${meetings("reveal.watched")} |`);
     expect(report.markdown).not.toMatch(/NaN/);
     expect(report.markdown).toContain("Answer 1");
-    expect(report.markdown).toContain("- A long walk on the first warm day");
+    // The meeting's memory, under the year the meeting looked back on (ADR-0024).
+    expect(report.markdown).toContain(`**${meetings("report.memories-year", { year: 2027 })}**\n\n- A long walk on the first warm day`);
     expect(report.markdown).toContain(`${meetings("report.changed", { name: "Career", on: "29 Mar", parts: meetings("report.renamed", { name: "Craft" }) })}: It is more than the job`);
     expect(report.markdown).toContain(`${meetings("report.task-carried", { title: "File the taxes", quarter: "Q2 2027" })}: Waiting on a form`);
     expect(report.markdown).toContain(meetings("report.focus", { focus: "**Body**" }));

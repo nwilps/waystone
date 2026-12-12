@@ -6,7 +6,7 @@
  * It reads top to bottom like a record of the meeting: the header (type,
  * date, age, duration), felt beside tracked scores with the gaps called out
  * (felt only at the first meeting), the reflection in the user's own words
- * (each follow-up beside its question), Memories, the changes with their reasons, and the plan going forward. No
+ * (each follow-up beside its question), Memories under their years, the changes with their reasons, and the plan going forward. No
  * raw daily data, and never the birth date: only the age.
  *
  * Pure: `buildReport` takes plain data and returns text.
@@ -61,7 +61,8 @@ export interface ReportInput {
   readonly minutes: number | null;
   readonly scores: { readonly overall: ScorePair; readonly areas: readonly ReportArea[] };
   readonly answers: readonly { readonly prompt: string; readonly answer: string }[];
-  readonly memories: readonly string[];
+  /** Each with the year it belongs to (ADR-0024), in the order they were kept. */
+  readonly memories: readonly ReportMemory[];
   readonly changes: readonly string[];
   readonly plan: {
     /** "Q2 2027" or "2027". */
@@ -172,6 +173,21 @@ function planSection(input: ReportInput): string[] {
   return [...out, ""];
 }
 
+export interface ReportMemory {
+  readonly text: string;
+  readonly year: number;
+}
+
+/**
+ * Memories grouped under their years (ADR-0024), newest year first as in the
+ * pool; within a year, in the order they were kept. A meeting's memories
+ * usually share the year it looked back on, so most reports have one group.
+ */
+export function memoriesByYear(memories: readonly ReportMemory[]): { readonly year: number; readonly texts: readonly string[] }[] {
+  const years = [...new Set(memories.map((m) => m.year))].sort((a, b) => b - a);
+  return years.map((year) => ({ year, texts: memories.filter((m) => m.year === year).map((m) => m.text) }));
+}
+
 export function buildReport(input: ReportInput): string {
   const title = `# ${input.kind === "yearly" ? t("report.title-yearly", { label: input.label }) : t("report.title-quarterly", { label: input.label })}`;
   const header = [
@@ -192,7 +208,9 @@ export function buildReport(input: ReportInput): string {
     ...(answered.length === 0 ? [t("report.nothing-written"), ""] : answered.flatMap((a) => [`**${a.prompt}**`, "", a.answer.trim(), ""])),
     `## ${t("report.memories")}`,
     "",
-    ...(input.memories.length === 0 ? [t("report.no-memories")] : input.memories.map((m) => `- ${m}`)),
+    ...(input.memories.length === 0
+      ? [t("report.no-memories")]
+      : memoriesByYear(input.memories).flatMap((g) => [`**${t("report.memories-year", { year: g.year })}**`, "", ...g.texts.map((m) => `- ${m}`), ""])),
     "",
     `## ${t("report.changes")}`,
     "",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Category, Goal, Task, TrajectoryItem } from "../../../app/src/data/types.ts";
 import { copyFrom } from "../../../app/src/logic/copy.ts";
-import { buildReport, describeChanges, reportFileName, type ReportInput } from "../../../app/src/logic/report.ts";
+import { buildReport, describeChanges, memoriesByYear, reportFileName, type ReportInput } from "../../../app/src/logic/report.ts";
 
 /*
  * The report's words are Noah's (content/interface/meetings.txt, and the
@@ -14,6 +14,9 @@ const shared = copyFrom("interface/shared.txt");
 const below = (count: number) => t("reveal.below", { points: t("reveal.points", { count }) });
 const better = (count: number) => t("reveal.better", { points: t("reveal.points", { count }) });
 const OVERALL = `**${t("report.overall")}**`;
+const MEMORIES = `## ${t("report.memories")}`;
+const CHANGES = `## ${t("report.changes")}`;
+const fromYear = (year: number) => `**${t("report.memories-year", { year })}**`;
 const growth = shared("rating.growth", { start: 4, lately: 5 });
 
 // Invented example data. The birthday behind `age` is 1990-04-12; it must never appear.
@@ -38,7 +41,7 @@ const quarterly: ReportInput = {
     { prompt: "What went well?", answer: "The new routine.\n\nMornings stuck." },
     { prompt: "What did you skip?", answer: "  " },
   ],
-  memories: ["Swimming in the lake"],
+  memories: [{ text: "Swimming in the lake", year: 2027 }],
   changes: ["Run changed 5 Apr from 3 times a week to twice a week: knee"],
   plan: {
     label: "Q2 2027",
@@ -82,7 +85,7 @@ describe("a report", () => {
   it("keeps the user's words, Memories, changes and the plan, and leaves out empty answers", () => {
     expect(md).toContain("**What went well?**\n\nThe new routine.\n\nMornings stuck.\n");
     expect(md).not.toContain("What did you skip?");
-    expect(md).toContain("- Swimming in the lake");
+    expect(md).toContain(`${MEMORIES}\n\n${fromYear(2027)}\n\n- Swimming in the lake\n\n${CHANGES}`);
     expect(md).toContain("- Run changed 5 Apr from 3 times a week to twice a week: knee");
     expect(md).toContain(t("report.focus", { focus: "**Health**" }));
     expect(md).toContain(`- ${t("report.goal", { name: "Run", target: "twice a week", priority: "high" })}${t("report.elevated")}\n`);
@@ -126,6 +129,37 @@ describe("a report", () => {
     expect(first).toContain(t("report.first-changes"));
     expect(reportFileName({ kind: "yearly", label: "2026", date: "2026-12-31" })).toBe(`${t("report.file-yearly", { date: "2026-12-31", label: "2026" })}.md`);
     expect(reportFileName(quarterly)).toBe(`${t("report.file-quarterly", { date: "2027-03-24", label: "Q1 2027" })}.md`);
+  });
+});
+
+describe("memories in a report carry their year (ADR-0024)", () => {
+  it("groups them under their years, newest first, each year's in the order they were kept", () => {
+    const groups = memoriesByYear([
+      { text: "Painting the fence", year: 2026 },
+      { text: "A storm over the bay", year: 2025 },
+      { text: "The kite on the dunes", year: 2026 },
+    ]);
+    expect(groups).toEqual([
+      { year: 2026, texts: ["Painting the fence", "The kite on the dunes"] },
+      { year: 2025, texts: ["A storm over the bay"] },
+    ]);
+  });
+
+  it("shows each year above its memories in the Markdown", () => {
+    const md = buildReport({
+      ...quarterly,
+      memories: [
+        { text: "A storm over the bay", year: 2025 },
+        { text: "Painting the fence", year: 2026 },
+      ],
+    });
+    expect(md).toContain(`${MEMORIES}\n\n${fromYear(2026)}\n\n- Painting the fence\n\n${fromYear(2025)}\n\n- A storm over the bay\n\n${CHANGES}`);
+  });
+
+  it("says so plainly when there are none, with no year", () => {
+    const md = buildReport({ ...quarterly, memories: [] });
+    expect(md).toContain(`${MEMORIES}\n\n${t("report.no-memories")}\n\n${CHANGES}`);
+    expect(md).not.toContain(fromYear(2027));
   });
 });
 

@@ -131,6 +131,7 @@ const CASES: readonly Row[] = [
   ["report.nothing-written", {}],
   ["report.memories", {}],
   ["report.no-memories", {}],
+  ["report.memories-year", { year: 2026 }],
   ["report.changes", {}],
   ["report.first-changes", {}],
   ["report.no-changes", {}],
