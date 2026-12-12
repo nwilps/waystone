@@ -6,6 +6,10 @@ Signals page, the load check's look, the review's Edit links), ADR-0020 ("No goa
 area count) and ADR-0021 (the faith question's place and words). The felt score's lock is ADR-0023;
 memories are ADR-0024; the trajectory and stones are ADR-0025.*
 
+*Changed by ADR-0028: six goal cards on one screen an area, priority and Elevate on their own
+optional screens, the halfway point and the second half merged, levels explained on the levels
+screen, and the stones now to five years first.*
+
 **Teach the Waystone words gradually.** Each word is taught on its own screen the first time it
 comes up, and only after that is it underlined; hovering, focusing or tapping it shows a one-line
 reminder from `content/glossary.txt` (a draft). No "?" icon and no caption.
