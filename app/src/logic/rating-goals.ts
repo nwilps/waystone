@@ -10,8 +10,9 @@
  */
 import type { RatingConfig, StyleConfig } from "../../../src/scoring/types.ts";
 import { addDays, type Day } from "../../../src/scoring/days.ts";
-import type { CheckIn } from "../data/types.ts";
+import type { CheckIn, Goal, GoalVersion } from "../data/types.ts";
 import { copyFrom } from "./copy.ts";
+import { activeOn } from "./versions.ts";
 
 const t = copyFrom("interface/shared.txt");
 
@@ -70,4 +71,24 @@ export function growthWords(config: StyleConfig, ratings: readonly number[]): st
   if (config.style !== "rating" || config.start === undefined) return null;
   const lately = latelyAround(ratings);
   return lately === null ? t("rating.started", { start: config.start }) : t("rating.growth", { start: config.start, lately });
+}
+
+/** What became of a target at the meeting, against what it was before the meeting began. */
+export function targetChange(before: number, now: number): "kept" | "raised" | "lowered" {
+  return now > before ? "raised" : now < before ? "lowered" : "kept";
+}
+
+/**
+ * The goals rated 1 to 10 that the next period carries, each with its
+ * settings as they stand and its target before this meeting changed it, so
+ * choosing again at the same meeting is always one step from where it began.
+ */
+export function ratedGoalsAt(goals: readonly Goal[], day: Day, meetingId: string): { readonly goal: Goal; readonly version: GoalVersion; readonly config: RatingConfig; readonly before: number }[] {
+  return goals.flatMap((goal) => {
+    const version = activeOn(goal, day);
+    if (!version || version.config.style !== "rating") return [];
+    const earlier = activeOn({ versions: goal.versions.filter((v) => v.meetingId !== meetingId) }, day);
+    const before = earlier && earlier.config.style === "rating" ? earlier.config.target : version.config.target;
+    return [{ goal, version, config: version.config, before }];
+  });
 }
