@@ -56,6 +56,12 @@ one-off
 [common.areas-many]
 {count} areas
 
+[common.setup-removal]
+Removed while setting up the first meeting.
+
+[common.setup-combined]
+Combined into {name} while setting up the first meeting.
+
 [common.first-quarter-focus]
 The first quarter's focus
 
@@ -171,6 +177,9 @@ Combine
 [categories.pick-second-label]
 With
 
+[categories.merged-name]
+{first} and {second}
+
 [categories.merged-name-label]
 Name of the combined area
 
@@ -284,6 +293,9 @@ For example: lead a team of my own
 For example: walk the whole coast path
 
 # ---- goals: each area on its own screen (ADR-0028)
+
+[area-goals.picture]
+Picture the end of {year}. What is one thing that would tell you {area} went well?
 
 [area-goals.description-hint]
 Optional. A line or two is plenty.

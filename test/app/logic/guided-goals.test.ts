@@ -8,7 +8,7 @@ const t = copyFrom("interface/onboarding.txt");
 
 describe("the guided goals (ADR-0018, ADR-0026, ADR-0028)", () => {
   it("open each area with one small field, picturing it, and say where you are", () => {
-    expect(areaPrompt("Health", 2027)).toBe("Picture the end of 2027. What is one thing that would tell you Health went well?");
+    expect(areaPrompt("Health", 2027)).toBe(t("area-goals.picture", { year: 2027, area: "Health" }));
     expect(areaProgress(1, 5)).toBe(t("common.area-progress", { number: 2, total: 5 }));
   });
 

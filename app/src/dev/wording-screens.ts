@@ -9,7 +9,7 @@
  * no step claims are listed under the rest of the app, by their key's first
  * part, and every file can be opened whole, so no line is out of reach.
  */
-import { CONTENT_PATHS, contentText } from "../logic/content-files.ts";
+import { CONTENT_PATHS, plainContentText as contentText } from "../logic/content-files.ts";
 import type { Prompt } from "../logic/content.ts";
 import { questionIndex } from "../logic/meetings.ts";
 import { reflectIndex } from "../logic/onboarding.ts";
@@ -156,9 +156,9 @@ export const FILES: readonly { readonly path: string; readonly words: string }[]
  * Each is either part of the data, assembled at run time, or not words.
  */
 export const NOT_EDITABLE: readonly { readonly what: string; readonly why: string }[] = [
-  { what: "Reasons saved with a change (\"Removed while setting up the first meeting.\", \"Combined into … while setting up the first meeting.\")", why: "They are written into your records as they happen, so they are part of the data, not the interface." },
-  { what: "\"Picture the end of …\" on the goals step, and every question's own text once answered", why: "Saved answers are found again by these exact words: changing them in code would lose the answers' place. The questions themselves are editable in their files; an edit applies to future meetings." },
-  { what: "The suggested area names (Health, Career …), the suggested Signals (Energy, Mood, Sleep) and the combined name \"X and Y\"", why: "A chosen one is saved as the area's or Signal's name." },
+  { what: "Reasons and names already saved (a reason given with a change, an area's combined name)", why: "Saved with your records as they were written. Their words for next time are editable, under Advanced: Words you can't click." },
+  { what: "Every question's own text once answered", why: "Saved answers are found again by these exact words. The questions themselves are editable in their files; an edit applies to future meetings." },
+  { what: "The suggested area names (Health, Career …) and the suggested Signals (Energy, Mood, Sleep)", why: "A chosen one is saved as the area's or Signal's name." },
   { what: "Level, priority, cadence and period words shown as stored (Core, Important, Light, Medium, daily, weekly, week, month …)", why: "They are the stored values themselves, shown as they are." },
   { what: "Month and weekday names, quarter labels (\"Q1 2027\"), number and date formats, \"the past year\"", why: "Formats built at run time, some kept in saved reports; a question for localisation, not wording." },
   { what: "Tradition names on the faith screen (\"Christian\")", why: "Made from the tag at run time: @faith:christian becomes Christian." },

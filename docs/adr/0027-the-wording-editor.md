@@ -4,6 +4,10 @@
 interface's own words now live in `content/interface/`) and to ADR-0022 (a third dev tool, removed
 with the others).*
 
+*ADR-0029 adds Edit words, changing words where they stand, and upgrades this editor's list as its
+fallback: plain-English places, a search, the preview's outline, and an Advanced section. Saving
+no longer makes the dev server load the paper again.*
+
 **Why.** Waystone asks people to reflect on being human, so its words have to sound human. Words
 an AI drafts are often nearly right, and slightly off in ways only a person notices. Noah is the
 final human editor: AI may draft, but he approves, changes or vetoes every word. The wording editor

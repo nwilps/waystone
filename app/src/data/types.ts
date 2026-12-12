@@ -17,7 +17,7 @@ export interface Profile {
   readonly tradition: string | null;
 }
 
-/** "Leave it out", "Spiritual, not religious", "Include faith and God" (ADR-0021). */
+/** None, spiritual but not religious, or faith and God (ADR-0021). */
 export type Faith = "none" | "spiritual" | "faith";
 
 export interface FaithPreference {

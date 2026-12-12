@@ -229,3 +229,88 @@
 .dev-icon-matches .current {
   border-color: var(--colour-accent);
 }
+
+/* DEV-TOOLS (ADR-0029): Edit words, and the wording editor's search and highlight. Temporary. */
+
+.dev-ew-hover,
+.dev-ew-highlight {
+  outline: var(--focus-width) dashed var(--colour-accent);
+  outline-offset: var(--space-tight);
+  cursor: text;
+}
+
+.dev-ew-highlight {
+  outline-style: solid;
+}
+
+.dev-ew-bar {
+  position: fixed;
+  right: var(--space-gap);
+  bottom: var(--space-gap);
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  max-width: var(--width-dialog);
+  padding: var(--space-small) var(--space-gap);
+  background: var(--colour-raised);
+  border: var(--border-width) solid var(--colour-accent);
+  border-radius: var(--radius);
+  font-size: var(--size-small);
+}
+
+.dev-ew-title {
+  color: var(--colour-accent);
+  font-weight: var(--weight-bold);
+}
+
+.dev-ew-status {
+  color: var(--colour-accent);
+}
+
+.dev-ew-editor {
+  position: fixed;
+  top: min(var(--dev-ew-top), calc(var(--height-window) - var(--height-writing)));
+  left: min(var(--dev-ew-left), calc(100vw - var(--width-wide) - var(--space-page)));
+  z-index: var(--layer-menu);
+  width: var(--width-wide);
+  margin-top: var(--space-tight);
+  padding: var(--space-gap);
+  background: var(--colour-raised);
+  border: var(--border-width) solid var(--colour-accent);
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.dev-ew-editor p {
+  margin: var(--space-tight) 0;
+}
+
+.dev-ew-where {
+  font-weight: var(--weight-bold);
+}
+
+.dev-ew-field {
+  width: 100%;
+  min-height: 0;
+}
+
+.dev-ew-choice {
+  text-align: left;
+}
+
+.dev-wording-search {
+  width: 100%;
+  margin-bottom: var(--space-small);
+}
+
+.dev-wording-advanced > summary {
+  cursor: pointer;
+  color: var(--colour-muted);
+  margin-top: var(--space-gap);
+}
+
+.dev-wording-where {
+  color: var(--colour-muted);
+}
