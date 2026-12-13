@@ -49,7 +49,7 @@ export function themeCounts(text: string): Map<string, number> {
 /**
  * Every suggestion, shown up front (ADR-0026): the areas most lives touch.
  * Faith and Spirituality only when the faith preference includes them
- * (ADR-0021): never for "Leave it out".
+ * (ADR-0021): never for "none".
  */
 export function commonAreas(faith: Faith = "none"): string[] {
   return AREAS.filter((a) => !a.faith || faith !== "none").map((a) => a.name);
@@ -59,7 +59,7 @@ export function commonAreas(faith: Faith = "none"): string[] {
  * Suggested area names: the writing's themes, most mentioned first, and
  * apart from them the common areas the writing didn't bring up. Names
  * already chosen are left out (any letter case), and so are Faith and
- * Spirituality for "Leave it out".
+ * Spirituality for "none".
  */
 export function suggestCategories(writing: readonly string[], chosen: readonly string[], faith: Faith = "none"): { fromWriting: string[]; common: string[] } {
   const taken = new Set(chosen.map((c) => c.trim().toLowerCase()));

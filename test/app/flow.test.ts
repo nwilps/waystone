@@ -397,11 +397,11 @@ describe("the interface, end to end", () => {
     const [one, other] = $$(".merge-form select") as HTMLSelectElement[];
     one!.value = one!.querySelectorAll("option")[2]!.value; one!.dispatchEvent(new Event("change"));
     other!.value = other!.querySelectorAll("option")[1]!.value; other!.dispatchEvent(new Event("change"));
-    expect(labelled(onboarding("categories.merged-name-label")).value).toBe("Gym and Body");
+    expect(labelled(onboarding("categories.merged-name-label")).value).toBe(onboarding("categories.merged-name", { first: "Gym", second: "Body" }));
     type(labelled(onboarding("categories.merged-name-label")), "Body");
     await submit($(".merge-form") as HTMLFormElement);
     expect($$(".chosen li").map((l) => l.textContent)).toEqual(["Career", "Body"]);
-    expect(db.categories.filter((c: any) => c.versions.at(-1).retired).map((c: any) => c.versions.at(-1).reason)).toContain("Combined into Body while setting up the first meeting.");
+    expect(db.categories.filter((c: any) => c.versions.at(-1).retired).map((c: any) => c.versions.at(-1).reason)).toContain(onboarding("common.setup-combined", { name: "Body" }));
     await clickText("Housekeeping");
     await clickText(CONTINUE);
 

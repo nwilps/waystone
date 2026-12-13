@@ -61,6 +61,13 @@ export interface Stepper {
   readonly words?: (step: string) => readonly string[];
 }
 
+/**
+ * DEV-TOOLS (ADR-0029): the step on screen, and how to draw it again after
+ * saving it, so Edit words can be turned on and off inside a meeting without
+ * leaving it. Never set in a build for real use.
+ */
+export const devStep: { current: { article: HTMLElement; redraw: () => Promise<void> } | null } = { current: null };
+
 export async function runSteps(stepper: Stepper, start: string): Promise<void> {
   const { screen, client, meetingId } = stepper;
 
@@ -104,31 +111,31 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     }
     const label = stepper.label?.(step) ?? null;
     const words = stepper.words?.(step) ?? [];
-    fill(
-      screen,
+    const article = h(
+      "article",
+      { class: `step step-${step.replace(/:.*/, "")}` },
+      stepper.corner?.() ?? null,
+      label ? h("p", { class: "step-day" }, label) : null,
+      page.heading ? h("h1", {}, page.heading) : null,
+      (page.lines ?? []).map((line) => h("p", { class: "script" }, linked(line, words))),
+      page.body,
       h(
-        "article",
-        { class: `step step-${step.replace(/:.*/, "")}` },
-        stepper.corner?.() ?? null,
-        label ? h("p", { class: "step-day" }, label) : null,
-        page.heading ? h("h1", {}, page.heading) : null,
-        (page.lines ?? []).map((line) => h("p", { class: "script" }, linked(line, words))),
-        page.body,
+        "footer",
+        { class: "step-footer" },
+        back ? button(t("stepper.back"), () => void leave(back, false), { icon: ArrowLeft, className: "button quiet" }) : h("span", {}),
         h(
-          "footer",
-          { class: "step-footer" },
-          back ? button(t("stepper.back"), () => void leave(back, false), { icon: ArrowLeft, className: "button quiet" }) : h("span", {}),
-          h(
-            "span",
-            { class: "step-onward" },
-            page.aside ?? null,
-            page.skip ? button(page.skip.text, () => void leave(next, false, false, true), { className: "button quiet" }) : null,
-            button(page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : t("stepper.continue")), () => void leave(next, true), { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" }),
-          ),
+          "span",
+          { class: "step-onward" },
+          page.aside ?? null,
+          page.skip ? button(page.skip.text, () => void leave(next, false, false, true), { className: "button quiet" }) : null,
+          button(page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : t("stepper.continue")), () => void leave(next, true), { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" }),
         ),
-        problem.element,
       ),
+      problem.element,
     );
+    fill(screen, article);
+    // DEV-TOOLS (ADR-0029): temporary.
+    if (import.meta.env.DEV) devStep.current = { article, redraw: async () => (await page.save?.(), await draw(step, false)) };
     screen.querySelector<HTMLElement>("[autofocus], textarea, input")?.focus();
     page.shown?.();
   };

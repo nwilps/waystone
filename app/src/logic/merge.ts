@@ -7,6 +7,9 @@
  * this is setup, no reason is asked for. Pure: no DOM.
  */
 import type { Level } from "../data/types.ts";
+import { copyFrom } from "./copy.ts";
+
+const t = copyFrom("interface/onboarding.txt");
 
 export interface MergeSide {
   readonly id: string;
@@ -24,7 +27,7 @@ export type MergePlan =
 const RANK: Readonly<Record<Level, number>> = { Core: 3, Important: 2, Light: 1 };
 
 /** "Health and Body". */
-export const mergedName = (a: string, b: string) => `${a.trim()} and ${b.trim()}`;
+export const mergedName = (a: string, b: string) => t("categories.merged-name", { first: a.trim(), second: b.trim() });
 
 /** The higher of two levels: a merged area matters as much as the more important part. */
 export const higherLevel = (a: Level, b: Level): Level => (RANK[a] >= RANK[b] ? a : b);

@@ -23,7 +23,7 @@ export const AREA_BUCKET = "area-goals";
 
 /** The one small, optional field at the top of each area's screen: picture it. */
 export function areaPrompt(area: string, planYear: number | string): string {
-  return `Picture the end of ${planYear}. What is one thing that would tell you ${area} went well?`;
+  return t("area-goals.picture", { year: planYear, area });
 }
 
 /** "Area 2 of 5". */

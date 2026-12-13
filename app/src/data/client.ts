@@ -11,7 +11,15 @@ import type { DevOutcome, DevStatus } from "../dev/types.ts"; // DEV-TOOLS (ADR-
 
 export type Invoke = <R>(command: string, args?: Record<string, unknown>) => Promise<R>;
 
-export function createClient(invoke: Invoke = tauriInvoke) {
+/**
+ * DEV-TOOLS (ADR-0029): set by Edit words, in a dev build only, while it is
+ * on: takes its invisible marks off everything sent to the shell, so no mark
+ * is ever saved. Always null in a build for real use.
+ */
+export const devSend: { clean: (<V>(value: V) => V) | null } = { clean: null };
+
+export function createClient(send: Invoke = tauriInvoke) {
+  const invoke: Invoke = (command, args) => send(command, import.meta.env.DEV && devSend.clean && args ? devSend.clean(args) : args);
   return {
     getProfile: () => invoke<T.Profile>("get_profile"),
     setProfile: (name: string, birthday: T.Day) => invoke<T.Profile>("set_profile", { name, birthday }),

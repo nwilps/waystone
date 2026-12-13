@@ -9,7 +9,8 @@
  * each step are written here, and a test checks every step has both.
  * Pure: no DOM.
  */
-import { contentText } from "../logic/content-files.ts";
+import { plainContentText as contentText } from "../logic/content-files.ts";
+import { copyFrom } from "../logic/copy.ts";
 import type { NewMemorySpot } from "../data/types.ts";
 import { parsePrompts, parseScript, parseSections, type Prompt } from "../logic/content.ts";
 import { DRAW } from "../logic/draw.ts";
@@ -89,18 +90,22 @@ export function previewIndex(options: readonly { readonly preview: Preview }[], 
   return at >= 0 ? at : every;
 }
 
-/** The previews worth offering: the three answers, and each tradition the content has questions for. */
+/**
+ * The previews worth offering: the three answers, and each tradition the
+ * content has questions for, named in the faith screen's own words.
+ */
 export function previews(traditions: readonly string[]): { readonly label: string; readonly preview: Preview }[] {
+  const t = copyFrom("interface/shared.txt");
   return [
-    { label: "Leave it out", preview: { faith: "none", tradition: null } },
-    { label: "Spiritual, not religious", preview: { faith: "spiritual", tradition: null } },
-    { label: "Include faith and God, kept general", preview: { faith: "faith", tradition: null } },
-    ...traditions.map((t) => ({ label: `Include faith and God, ${traditionName(t)}`, preview: { faith: "faith", tradition: t } as Preview })),
+    { label: t("faith.none"), preview: { faith: "none", tradition: null } },
+    { label: t("faith.spiritual"), preview: { faith: "spiritual", tradition: null } },
+    { label: `${t("faith.faith")}: ${t("faith.general")}`, preview: { faith: "faith", tradition: null } },
+    ...traditions.map((tag) => ({ label: `${t("faith.faith")}: ${traditionName(tag)}`, preview: { faith: "faith", tradition: tag } as Preview })),
     { label: "Every question, with its tags", preview: "every" },
   ];
 }
 
-const NAMES: Readonly<Record<string, string>> = {
+export const STEP_NAMES: Readonly<Record<string, string>> = {
   profile: "Name and birth date",
   faith: "Faith and spirituality",
   cairn: "The cairn",
@@ -194,7 +199,7 @@ function stepName(step: string): string | undefined {
   if (reflect !== null) return `Reflection ${reflect + 1}`;
   const question = questionIndex(step);
   if (question !== null) return `Question ${question + 1}`;
-  return NAMES[baseOf(step)];
+  return STEP_NAMES[baseOf(step)];
 }
 
 /** The script section a step speaks from. */

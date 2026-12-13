@@ -7,13 +7,17 @@
  *
  * The preview of a meeting's step is the flow map's "Jump here", drawn into
  * the preview's box: a scratch copy in memory, the real screen, the unsaved
- * words lent to it through `unsavedContent`. Saving a file makes the dev
- * server load the paper again, so the editor remembers where it was and
- * opens there again.
+ * words lent to it through `unsavedContent`. The editor remembers where it
+ * was, so it opens there again if the paper is loaded again.
+ *
+ * Each line says where it shows up in plain English, a search finds any
+ * line in any file, and picking a line outlines its words in the preview:
+ * the preview is read with Edit words' marks on (ADR-0029). What is rarely
+ * needed (words never shown, whole files, sketches) waits under Advanced.
  */
-import { ArrowDown, ArrowLeft, ArrowUp, CircleHelp, Flag, FlagOff, Pencil, Plus, Save, Trash2, X, type IconNode } from "lucide";
+import { ArrowDown, ArrowLeft, ArrowUp, CircleHelp, Flag, FlagOff, Pencil, Plus, Save, Search, Trash2, X, type IconNode } from "lucide";
 import type { Client } from "../data/client.ts";
-import { contentText, unsavedContent } from "../logic/content-files.ts";
+import { plainContentText as contentText, unsavedContent } from "../logic/content-files.ts";
 import { fillPlaceholders } from "../logic/content.ts";
 import { nudgeWords } from "../logic/memories.ts";
 import { TRADITIONS } from "../screens/questions.ts";
@@ -22,6 +26,8 @@ import { term } from "../ui/term.ts";
 import { ACTION_WORDS, ACTIONS, CHANGE_LIST_PATH, DEFAULT_GROUP, clearFlag, flagOf, flagProblem, flagWords, moveCard, parseChangeList, removeCard, saveCard, serialiseChangeList, setFlag, type Card, type ChangeList } from "./changes.ts";
 import { SYNTAX } from "./cheat-sheet.ts";
 import { fillFor, previewIndex, previews, type Preview } from "./flow-map.ts";
+import { scan, showing, startMarking, stopMarking, usesNow, watch } from "./edit-words.ts";
+import { isAdvanced, locationOf } from "./locations.ts";
 import { closeOthers, jumpHere, scratchBanner } from "./scratch.ts";
 import { applyEdits, entriesOf, kindOf, ROLE_WORDS, type Entry } from "./wording.ts";
 import { FILES, GROUP_WORDS, NOT_EDITABLE, screens, type Group, type Screen } from "./wording-screens.ts";
@@ -63,7 +69,7 @@ export function iconNames(): Promise<Map<string, IconNode>> {
   return lucideIcons;
 }
 
-type Item = { kind: "screen"; screen: Screen } | { kind: "file"; path: string } | { kind: "cards" } | { kind: "fixed" };
+type Item = { kind: "screen"; screen: Screen } | { kind: "file"; path: string } | { kind: "cards" } | { kind: "fixed" } | { kind: "unseen" };
 
 export async function renderWordingEditor(root: HTMLElement, client: Client, onBack: () => void, reopen: Reopen | null = null): Promise<void> {
   const problem = note();
@@ -134,8 +140,26 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
         ),
       );
     const groups: Group[] = ["onboarding", "quarterly", "yearly", "app"];
+    const query = searchBox.value.trim().toLowerCase();
+    if (query) {
+      const found = everyEntry().filter((e) => [e.words, e.section, e.path, locationOf(e, usesNow())].some((s) => s.toLowerCase().includes(query)));
+      return fill(
+        listBox,
+        searchRow,
+        h("h3", {}, found.length === 0 ? "Nothing has those words." : `${found.length} line${found.length === 1 ? "" : "s"}`),
+        h(
+          "ol",
+          { class: "dev-wording-items" },
+          found.slice(0, 80).map((e) =>
+            h("li", {}, h("button", { type: "button", class: "dev-wording-pick", onclick: () => void goToLine(e.path, e.line) }, h("span", {}, e.words), h("span", { class: "entry-detail" }, ` ${locationOf(e, usesNow())}`))),
+          ),
+        ),
+        found.length > 80 ? h("p", { class: "quiet" }, `The first 80 are shown. Add a word to narrow it down.`) : null,
+      );
+    }
     fill(
       listBox,
+      searchRow,
       h("label", { class: "field stacked" }, h("span", {}, "Questions for"), faithSelect),
       groups.map((group) =>
         h(
@@ -157,10 +181,40 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
           ),
         ),
       ),
-      h("section", {}, h("h3", {}, "Whole files"), h("ol", { class: "dev-wording-items" }, FILES.map((f) => entry(f.path, { kind: "file", path: f.path }, drafts.get(f.path)?.size ? [h("span", { class: "dev-unsaved" }, " not saved")] : [])))),
-      h("section", {}, h("h3", {}, "Sketches for Claude"), h("ol", { class: "dev-wording-items" }, entry(`Mockup cards (${changes.cards.length})`, { kind: "cards" }))),
-      h("section", {}, h("h3", {}, "Everything else"), h("ol", { class: "dev-wording-items" }, entry("Not editable here", { kind: "fixed" }))),
+      h(
+        "details",
+        { class: "dev-wording-advanced", open: advancedOpen || ["file", "cards", "fixed", "unseen"].includes(item.kind) },
+        h("summary", {}, "Advanced"),
+        h("section", {}, h("h3", {}, "Words you can't click"), h("ol", { class: "dev-wording-items" }, entry(`Read aloud, file names, saved as data (${unseen().length})`, { kind: "unseen" }))),
+        h("section", {}, h("h3", {}, "Whole files"), h("ol", { class: "dev-wording-items" }, FILES.map((f) => entry(f.path, { kind: "file", path: f.path }, drafts.get(f.path)?.size ? [h("span", { class: "dev-unsaved" }, " not saved")] : [])))),
+        h("section", {}, h("h3", {}, "Sketches for Claude"), h("ol", { class: "dev-wording-items" }, entry(`Mockup cards (${changes.cards.length})`, { kind: "cards" }))),
+        h("section", {}, h("h3", {}, "Everything else"), h("ol", { class: "dev-wording-items" }, entry("Not editable here", { kind: "fixed" }))),
+      ),
     );
+    listBox.querySelector<HTMLDetailsElement>(".dev-wording-advanced")?.addEventListener("toggle", (event) => (advancedOpen = (event.target as HTMLDetailsElement).open));
+  };
+
+  // ---------------------------------------------------------------- search, and finding a line
+
+  let advancedOpen = false;
+  const searchBox = h("input", { type: "search", class: "wide dev-wording-search", "aria-label": "Search every word", placeholder: "Search every word, key or place" });
+  searchBox.addEventListener("input", () => drawList());
+  const searchRow = h("label", { class: "field" }, icon(Search), searchBox);
+  const everyEntry = () => FILES.flatMap((f) => entriesIn(f.path));
+  /** The lines rarely needed and never clickable on the paper: read aloud, file names, saved as data. */
+  const unseen = () => everyEntry().filter((e) => isAdvanced(e, usesNow()));
+
+  /** Opens the item holding a line, puts the cursor in its field, and outlines its words in the preview. */
+  const goToLine = async (path: string, line: number) => {
+    const entry = everyEntry().find((e) => e.path === path && e.line === line);
+    const screen = list.find((s) => s.parts.some((p) => p.path === path && p.lines.includes(line)));
+    const target: Item = entry && isAdvanced(entry, usesNow()) ? { kind: "unseen" } : screen ? { kind: "screen", screen } : { kind: "file", path };
+    searchBox.value = "";
+    await select(target);
+    const area = editBox.querySelector<HTMLTextAreaElement>(`textarea[data-line="${path}|${line}"]`);
+    area?.focus();
+    area?.scrollIntoView?.({ block: "nearest" });
+    highlight(path, line);
   };
 
   const faithSelect = h("select", { "aria-label": "Questions for" }, options.map((o, i) => h("option", { value: String(i), selected: i === chosen }, o.label)));
@@ -175,7 +229,8 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
 
   const field = (path: string, e: Entry) => {
     const draft = drafts.get(path)?.get(e.line);
-    const area = h("textarea", { class: "writing dev-wording-field", rows: Math.max(2, Math.ceil(e.words.length / 60)), "aria-label": `${ROLE_WORDS[e.role]}, line ${e.line} of ${path}`, value: draft ?? e.words });
+    const area = h("textarea", { class: "writing dev-wording-field", rows: Math.max(2, Math.ceil(e.words.length / 60)), "aria-label": `${ROLE_WORDS[e.role]}, line ${e.line} of ${path}`, "data-line": `${path}|${e.line}`, value: draft ?? e.words });
+    area.addEventListener("focus", () => highlight(path, e.line));
     area.addEventListener("input", () => {
       const edits = drafts.get(path) ?? new Map<number, string>();
       if (area.value === e.words) edits.delete(e.line);
@@ -190,7 +245,7 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
     return h(
       "div",
       { class: "field stacked dev-wording-line" },
-      h("span", { class: "dev-wording-label" }, `${ROLE_WORDS[e.role]}`, h("span", { class: "entry-detail" }, ` [${e.section}] line ${e.line}`), e.tags ? h("span", { class: "dev-tags" }, e.tags) : null),
+      h("span", { class: "dev-wording-label" }, locationOf(e, usesNow()), h("span", { class: "entry-detail" }, ` ${ROLE_WORDS[e.role].toLowerCase()}, [${e.section}] line ${e.line}`), e.tags ? h("span", { class: "dev-tags" }, e.tags) : null),
       area,
     );
   };
@@ -218,12 +273,9 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
       said = "Everything is saved.";
       return void select(item);
     }
-    // The dev server loads the paper again when a file changes: open here again, saying so.
-    remember({ ...where(), said: "Saved." });
     try {
       await client.devWriteContent(files);
     } catch (error) {
-      remember(where());
       saveProblem.say(String(error));
       return;
     }
@@ -405,6 +457,23 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
 
   // ---------------------------------------------------------------- the preview
 
+  /** The line whose words are outlined in the preview, kept as the preview draws again. */
+  let outlined: { path: string; line: number } | null = null;
+  const highlight = (path: string, line: number) => {
+    outlined = { path, line };
+    for (const old of previewBox.querySelectorAll(".dev-ew-highlight")) old.classList.remove("dev-ew-highlight");
+    const found = [...previewBox.querySelectorAll(`[data-ew-line="${CSS.escape(`${path}|${line}`)}"]`), ...showing(previewBox, path, line)];
+    for (const element of found) element.classList.add("dev-ew-highlight");
+    found[0]?.scrollIntoView?.({ block: "nearest" });
+  };
+  // The preview is read with Edit words' marks, so a line's words can be found on it.
+  startMarking();
+  const stopWatching = watch(previewBox);
+  const outlineAgain = () => {
+    scan(previewBox);
+    if (outlined) highlight(outlined.path, outlined.line);
+  };
+
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
   let previewRun = 0;
   const schedulePreview = () => {
@@ -420,14 +489,20 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
     return entriesIn(path)
       .filter((e) => lines.includes(e.line))
       .map((e) => {
-        const words = wordsOf(e);
-        if (e.role === "heading") return h("h2", {}, words);
-        if (e.role === "question" || e.role === "follow-up") return h("label", { class: "field stacked" }, h("span", {}, words), h("textarea", { class: "writing short", rows: 2, disabled: true }));
-        if (e.role === "reminder") return h("p", {}, term(e.section, e.section), ": ", words);
-        if (e.role === "nudge") return h("p", { class: "quiet" }, nudgeWords(words));
-        if (e.role === "words") return h("p", {}, words, h("span", { class: "dev-tags" }, ` ${e.section}`));
-        return h("p", { class: "script" }, words);
+        const shown = paperLine(e, wordsOf(e));
+        shown.setAttribute("data-ew-line", `${path}|${e.line}`);
+        return shown;
       });
+  };
+
+  /** One line as it will read, for the preview of what has no screen of its own. */
+  const paperLine = (e: Entry, words: string): HTMLElement => {
+    if (e.role === "heading") return h("h2", {}, words);
+    if (e.role === "question" || e.role === "follow-up") return h("label", { class: "field stacked" }, h("span", {}, words), h("textarea", { class: "writing short", rows: 2, disabled: true }));
+    if (e.role === "reminder") return h("p", {}, term(e.section, e.section), ": ", words);
+    if (e.role === "nudge") return h("p", { class: "quiet" }, nudgeWords(words));
+    if (e.role === "words") return h("p", {}, words, h("span", { class: "dev-tags" }, ` ${e.section}`));
+    return h("p", { class: "script" }, words);
   };
 
   const drawPreview = async () => {
@@ -438,12 +513,15 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
       if (p === "every") return fill(previewBox, h("p", { class: "quiet" }, "Pick one person's questions above to see the real screen."));
       const why = await jumpHere(previewBox, client, item.screen.step, p, () => fill(previewBox, h("p", { class: "quiet" }, "The preview is closed. Pick a screen to open it again."))).catch((e) => String(e));
       if (run === previewRun && why) fill(previewBox, h("p", { class: "quiet" }, why, " Its words are shown as they'll read below."), ...item.screen.parts.flatMap((part) => paperOf(part.path, part.lines)));
-      return;
-    }
-    if (item.kind === "screen") return fill(previewBox, ...item.screen.parts.flatMap((part) => paperOf(part.path, part.lines)));
-    if (item.kind === "file") return fill(previewBox, paperOf(item.path, entriesIn(item.path).map((e) => e.line)));
-    fill(previewBox, h("p", { class: "quiet" }, "Nothing to preview here."));
+    } else if (item.kind === "screen") fill(previewBox, ...item.screen.parts.flatMap((part) => paperOf(part.path, part.lines)));
+    else if (item.kind === "file") fill(previewBox, paperOf(item.path, entriesIn(item.path).map((e) => e.line)));
+    else if (item.kind === "unseen") fill(previewBox, h("p", { class: "quiet" }, "None of these are on the paper as words you can click. This is how they read:"), ...unseenParts().flatMap((part) => paperOf(part.path, part.lines)));
+    else fill(previewBox, h("p", { class: "quiet" }, "Nothing to preview here."));
+    if (run === previewRun) outlineAgain();
   };
+
+  /** The words you can't click, by file. */
+  const unseenParts = () => FILES.map((f) => ({ path: f.path, lines: unseen().filter((e) => e.path === f.path).map((e) => e.line) })).filter((p) => p.lines.length > 0);
 
   // ---------------------------------------------------------------- choosing what to edit
 
@@ -477,6 +555,14 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
         }),
         saveRow(),
       );
+    } else if (item.kind === "unseen") {
+      fill(
+        editBox,
+        h("h2", {}, "Words you can't click"),
+        h("p", { class: "quiet" }, "Words read aloud by screen readers, the report file's name, and words saved with your data as they are written. Edit words can't reach them on the paper, so they are here."),
+        unseenParts().map((part) => h("section", { class: "dev-wording-part" }, h("h3", { class: "entry-detail" }, part.path), entriesIn(part.path).filter((e) => part.lines.includes(e.line)).map((e) => field(part.path, e)))),
+        saveRow(),
+      );
     } else if (item.kind === "cards") {
       fill(editBox, ...(await cardsPage()));
     } else {
@@ -503,6 +589,8 @@ export async function renderWordingEditor(root: HTMLElement, client: Client, onB
     clearTimeout(previewTimer);
     previewRun++;
     remember(null);
+    stopWatching();
+    stopMarking();
     unsavedContent.clear();
     await client.devEndScratch().catch(() => undefined);
     scratchBanner(false, client, onBack);
@@ -544,6 +632,7 @@ function itemFor(id: string | null, list: readonly Screen[]): Item {
   if (id?.startsWith("file/")) return { kind: "file", path: id.slice(5) };
   if (id === "cards") return { kind: "cards" };
   if (id === "fixed") return { kind: "fixed" };
+  if (id === "unseen") return { kind: "unseen" };
   const screen = list.find((s) => s.id === id) ?? list[0]!;
   return { kind: "screen", screen };
 }

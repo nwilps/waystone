@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * DEV-TOOLS (ADR-0027), temporary: the wording editor in a simulated page.
@@ -123,6 +123,11 @@ async function openEditor(): Promise<void> {
 }
 
 describe("the wording editor", () => {
+  // The wording tools load only when first wanted (ADR-0029): load them once up front, so the first click doesn't wait on it.
+  beforeAll(async () => {
+    await import("../../../app/src/dev/wording-screen.ts");
+    await import("../../../app/src/dev/edit-words.ts");
+  });
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 10) });
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -150,7 +155,7 @@ describe("the wording editor", () => {
     const { flowMap } = await import("../../../app/src/dev/flow-map.ts");
     const [onboarding] = flowMap({ faith: "faith", tradition: "christian" });
     const lists = $$(".dev-wording-list section");
-    expect(lists.map((s) => s.querySelector("h3")!.textContent)).toEqual(["The onboarding", "The quarterly meeting", "The yearly meeting", "The rest of the app", "Whole files", "Sketches for Claude", "Everything else"]);
+    expect(lists.map((s) => s.querySelector("h3")!.textContent)).toEqual(["The onboarding", "The quarterly meeting", "The yearly meeting", "The rest of the app", "Words you can't click", "Whole files", "Sketches for Claude", "Everything else"]);
     expect([...lists[0]!.querySelectorAll(".dev-wording-pick")].map((b) => b.firstChild!.textContent)).toEqual(onboarding!.steps.map((s) => s.name));
     expect(lists[3]!.textContent).toContain("Dashboard");
     await pick("Not editable here");
@@ -273,5 +278,60 @@ describe("the wording editor", () => {
     expect(unsavedContent.size).toBe(0);
     expect(state.scratch).toBe(false);
     expect($(".dashboard")).not.toBeNull();
+  });
+
+  it("says where each line shows up, finds any line by search, and outlines its words in the preview (ADR-0029)", async () => {
+    reset(true);
+    await openEditor();
+    const { entriesOf } = await import("../../../app/src/dev/wording.ts");
+    await pick("Levels");
+    await tick(800);
+    expect($$(".dev-wording-label").some((l) => l.textContent!.startsWith("Levels screen, "))).toBe(true);
+    // Putting the cursor in a line outlines its words on the real screen, which shows no marks.
+    const entryOf = (f: HTMLElement) => {
+      const [path, line] = f.dataset.line!.split("|") as [string, string];
+      return entriesOf(path, disk(path)).find((x) => x.line === Number(line))!;
+    };
+    const field = $$(".dev-wording-field").find((f) => !entryOf(f).words.includes("{") && $(".dev-wording-paper").textContent!.includes(entryOf(f).words))!;
+    field.dispatchEvent(new Event("focus"));
+    expect($$(".dev-wording-paper .dev-ew-highlight").map((e) => e.textContent).join(" ")).toContain(entryOf(field).words);
+    const html = $(".dev-wording-paper").innerHTML;
+    const at = html.search(/[\u2062\u2063\u2064]/);
+    expect(at, html.slice(Math.max(0, at - 200), at + 80)).toBe(-1);
+    // Search: any line in any file, by its words.
+    const line = entriesOf("interface/everyday.txt", disk("interface/everyday.txt")).find((e) => e.section.startsWith("settings.") && !e.words.includes("{") && e.words.length > 12)!;
+    type($("input.dev-wording-search") as HTMLInputElement, line.words);
+    const hit = $$(".dev-wording-list .dev-wording-pick").find((b) => b.firstChild!.textContent === line.words)!;
+    expect(hit.textContent).toContain("Settings");
+    hit.click();
+    await tick(800);
+    expect((document.activeElement as HTMLElement).dataset.line).toBe(`interface/everyday.txt|${line.line}`);
+    expect($(".dev-wording-paper .dev-ew-highlight")?.textContent).toContain(line.words);
+  });
+
+  it("keeps the words you can't click under Advanced, to edit and save there (ADR-0029)", async () => {
+    reset(true);
+    await openEditor();
+    const advanced = $(".dev-wording-advanced") as HTMLDetailsElement;
+    expect(advanced.open).toBe(false);
+    expect(advanced.querySelector("summary")!.textContent).toBe("Advanced");
+    const item = [...advanced.querySelectorAll<HTMLElement>(".dev-wording-pick")].find((b) => b.firstChild!.textContent!.startsWith("Read aloud"))!;
+    item.click();
+    await tick();
+    const { UNMARKED } = await import("../../../app/src/dev/marks.ts");
+    const { entriesOf } = await import("../../../app/src/dev/wording.ts");
+    const shown = $$(".dev-wording-field").map((f) => f.dataset.line);
+    for (const key of UNMARKED) {
+      const [path, section] = key.split("|") as [string, string];
+      const e = entriesOf(path, disk(path)).find((x) => x.section === section)!;
+      expect(shown, key).toContain(`${path}|${e.line}`);
+    }
+    const reportFile = entriesOf("interface/meetings.txt", disk("interface/meetings.txt")).find((e) => e.section === "report.file-yearly")!;
+    expect(shown).toContain(`interface/meetings.txt|${reportFile.line}`);
+    // Edited and saved like any other line.
+    const field = $$(".dev-wording-field").find((f) => f.dataset.line === `interface/meetings.txt|${reportFile.line}`) as HTMLTextAreaElement;
+    type(field, `${field.value} example`);
+    await clickText("Save", $(".dev-wording-edit"));
+    expect((state.files.get("interface/meetings.txt") as string).split("\n")[reportFile.line - 1]).toBe(`${reportFile.words} example`);
   });
 });

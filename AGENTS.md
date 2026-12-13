@@ -29,7 +29,8 @@ Don't build ahead of the design.
   meeting), 0025 (the trajectory by area, stones by stage).
 - Content: 0004 (meeting scripts and the question pool), 0021 (the faith preference and the
   content files' quiet tags), 0026 (follow-up lines and drawn screens, the glossary), 0027 (the
-  interface's words in `content/interface/`, the wording editor and the change list for Claude).
+  interface's words in `content/interface/`, the wording editor and the change list for Claude),
+  0029 (Edit words: changing words where they stand, in dev mode only).
 - Scoring: 0005, 0006 (the rollup tree), 0007 (frequency, negative frequency, calendar weeks,
   missing days), 0008 (qualitative), 0009 (1–10 goals and Signals), 0011 (tasks).
 - What the user sees, and when: 0010 (the blind felt score), 0023 (felt scores set at one calm
@@ -58,8 +59,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 
 - `npm run app` — the app, through `tauri dev`.
 - `npm run app:dev` — the same with the temporary dev tools on (DEV-TOOLS, ADR-0022): reset a
-  meeting, wipe everything, the flow map, the wording editor (ADR-0027). Don't build on them;
-  they are to be deleted.
+  meeting, wipe everything, the flow map, the wording editor (ADR-0027), Edit words (ADR-0029).
+  Don't build on them; they are to be deleted.
 - `npm test` — every TypeScript test (`vitest run`).
 - `npm run typecheck` — `tsc --noEmit`.
 - `cd src-tauri && cargo test` — the shell: migrations, the data commands' logic, backups.

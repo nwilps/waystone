@@ -99,7 +99,7 @@ Delete:
 - `src-tauri/src/dev.rs`.
 - `test/app/dev/` (the whole folder).
 - This ADR, or mark it superseded.
-- The wording editor too: ADR-0027 lists its files and lines.
+- The wording editor too: ADR-0027 lists its files and lines, and ADR-0029 those of Edit words.
 
 Then remove every line marked `DEV-TOOLS` (`git grep -n DEV-TOOLS` lists them):
 

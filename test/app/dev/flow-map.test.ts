@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exampleSpots, flowMap, flowMarkdown, previewIndex, previews, type Preview } from "../../../app/src/dev/flow-map.ts";
 import { refusal } from "../../../app/src/dev/scratch.ts";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { parseSections } from "../../../app/src/logic/content.ts";
 import { contentText } from "../../../app/src/logic/content-files.ts";
 import { DRAW } from "../../../app/src/logic/draw.ts";
@@ -10,6 +11,9 @@ import { TRADITIONS, meetingQuestions, onboardingPrompts } from "../../../app/sr
 import type { FaithPreference } from "../../../app/src/logic/faith.ts";
 
 // DEV-TOOLS (ADR-0022): the flow map, temporary. Invented example data only.
+// The faith answers are named in the faith screen's words (content/interface/shared.txt), never pinned.
+const faith = copyFrom("interface/shared.txt");
+const CHRISTIAN_LABEL = `${faith("faith.faith")}: Christian`;
 const none: FaithPreference = { faith: "none", tradition: null };
 const christian: FaithPreference = { faith: "faith", tradition: "christian" };
 const ALL: Preview[] = previews(TRADITIONS).map((p) => p.preview);
@@ -75,12 +79,12 @@ describe("the flow map", () => {
     expect(tags({ faith: "faith", tradition: null })).not.toContain("faith:christian");
     // Every question, with its tags, is a preview too, with more steps than anyone's.
     expect(flowMap("every")[0]!.steps.length).toBeGreaterThanOrEqual(flowMap(christian)[0]!.steps.length);
-    expect(previews(TRADITIONS).map((p) => p.label)).toContain("Include faith and God, Christian");
+    expect(previews(TRADITIONS).map((p) => p.label)).toContain(CHRISTIAN_LABEL);
   });
 
   it("writes every step into one Markdown document", () => {
     const map = flowMap(christian);
-    const markdown = flowMarkdown(map, "Include faith and God, Christian");
+    const markdown = flowMarkdown(map, CHRISTIAN_LABEL);
     for (const section of map) {
       expect(markdown).toContain(`## ${section.title}`);
       section.steps.forEach((step, i) => {
@@ -96,13 +100,13 @@ describe("the flow map", () => {
     const options = previews(TRADITIONS);
     const label = (i: number) => options[i]!.label;
     expect(label(previewIndex(options, null, null, TRADITIONS))).toBe("Every question, with its tags");
-    expect(label(previewIndex(options, "none", null, TRADITIONS))).toBe("Leave it out");
-    expect(label(previewIndex(options, "faith", "christian", TRADITIONS))).toBe("Include faith and God, Christian");
-    expect(label(previewIndex(options, "faith", "a-tradition-with-no-questions", TRADITIONS))).toBe("Include faith and God, kept general");
+    expect(label(previewIndex(options, "none", null, TRADITIONS))).toBe(faith("faith.none"));
+    expect(label(previewIndex(options, "faith", "christian", TRADITIONS))).toBe(CHRISTIAN_LABEL);
+    expect(label(previewIndex(options, "faith", "a-tradition-with-no-questions", TRADITIONS))).toBe(`${faith("faith.faith")}: ${faith("faith.general")}`);
   });
 
   it("shows each question's follow-ups, and a drawn screen's set", () => {
-    const markdown = flowMarkdown(flowMap(christian), "Include faith and God, Christian");
+    const markdown = flowMarkdown(flowMap(christian), CHRISTIAN_LABEL);
     const followUps = onboardingPrompts(christian).flatMap((p) => p.followUps);
     expect(followUps.length).toBeGreaterThan(0);
     for (const f of followUps) expect(markdown).toContain(`  - + ${f.text}`);

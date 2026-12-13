@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { copyFrom } from "../../../app/src/logic/copy.ts";
 
 /*
@@ -95,6 +95,11 @@ async function showDashboard(): Promise<void> {
 }
 
 describe("the dev tools", () => {
+  // The wording tools load only when first wanted (ADR-0029): load them once up front, so the first click doesn't wait on it.
+  beforeAll(async () => {
+    await import("../../../app/src/dev/wording-screen.ts");
+    await import("../../../app/src/dev/edit-words.ts");
+  });
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 10) });
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -184,6 +189,6 @@ describe("the dev tools", () => {
     await clickText("Dev", $(".dashboard"));
     await clickText("Open", $("dialog[open]"));
     const chosen = $("select[aria-label='Questions for']") as HTMLSelectElement;
-    expect(chosen.options[chosen.selectedIndex]!.textContent).toBe("Include faith and God, Christian");
+    expect(chosen.options[chosen.selectedIndex]!.textContent).toBe(`${copyFrom("interface/shared.txt")("faith.faith")}: Christian`);
   });
 });

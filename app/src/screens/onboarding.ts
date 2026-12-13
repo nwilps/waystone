@@ -74,7 +74,8 @@ const levels = (): readonly { value: Level; text: string; detail: string }[] => 
 /** The three priority groups' names, on Order what matters and the review. */
 const PRIORITY_WORDS = () => ({ High: t("order.high"), Medium: t("order.medium"), Low: t("order.low") }) as const;
 /** Removing something while it is first being set up still leaves a dated record, with this as its reason. */
-const SETUP_REMOVAL = "Removed while setting up the first meeting.";
+/** The reason saved with what the setup removes: read as it is saved, so it is the words of the day. */
+const setupRemoval = () => t("common.setup-removal");
 /** The six goal cards, by their Lucide icon. */
 const CARD_ICONS = { often: Repeat, less: Ban, number: Hash, "show-up": CalendarCheck, rate: Gauge, done: CircleCheck } as const;
 
@@ -212,7 +213,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
     const { heading, lines } = headed(script(context, "memory"));
     return memoryStep(client, meeting.id, spot, heading, lines);
   }
-  const where = { effectiveOn: context.today, setupReason: SETUP_REMOVAL };
+  const where = { effectiveOn: context.today, setupReason: setupRemoval() };
   switch (step) {
     case "profile":
       return profilePage(context);
@@ -461,7 +462,7 @@ async function categoriesPage(context: Context): Promise<Page> {
           {},
           h("span", {}, v.name),
           button(t("common.remove", { what: v.name }), async () => {
-            await client.saveCategoryVersion({ categoryId: c.id, name: v.name, level: v.level, effectiveOn: context.today, retired: true, reason: SETUP_REMOVAL });
+            await client.saveCategoryVersion({ categoryId: c.id, name: v.name, level: v.level, effectiveOn: context.today, retired: true, reason: setupRemoval() });
             await draw();
           }, { icon: X, iconOnly: true, className: "icon-button" }),
         );
@@ -566,7 +567,7 @@ async function mergeAreas(context: Context, keep: string, retire: string, name: 
   const { client, meeting, years } = context;
   const [categories, goals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks()]);
   const gone = latest(categories.find((c) => c.id === retire)!)!;
-  const reason = `Combined into ${name} while setting up the first meeting.`;
+  const reason = t("common.setup-combined", { name });
   await client.saveCategoryVersion({ categoryId: keep, name, level, effectiveOn: context.today });
   await client.saveCategoryVersion({ categoryId: retire, name: gone.name, level: gone.level, effectiveOn: context.today, retired: true, reason });
   // The kept area holds the felt score to keep (`planMerge` chose it so); the other's draft is let go.
@@ -642,12 +643,12 @@ const plannedTasks = (tasks: readonly Task[], meetingId: string) => tasks.filter
 
 function removeGoal(context: Context, g: Goal): Promise<unknown> {
   const v = latest(g)!;
-  return context.client.saveGoalVersion({ ...v, goalId: g.id, effectiveOn: context.years.planStart, retired: true, reason: SETUP_REMOVAL, meetingId: null });
+  return context.client.saveGoalVersion({ ...v, goalId: g.id, effectiveOn: context.years.planStart, retired: true, reason: setupRemoval(), meetingId: null });
 }
 
 function removeTask(context: Context, t: Task): Promise<unknown> {
   const v = t.versions.at(-1)!;
-  return context.client.saveTaskVersion({ ...v, taskId: t.id, status: "dropped", doneOn: null, reason: SETUP_REMOVAL, meetingId: null });
+  return context.client.saveTaskVersion({ ...v, taskId: t.id, status: "dropped", doneOn: null, reason: setupRemoval(), meetingId: null });
 }
 
 /** A goal or a planned task, as the area's screen lists it and the composer changes it. */
