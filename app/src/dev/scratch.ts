@@ -13,7 +13,7 @@ import type { Client } from "../data/client.ts";
 import type { Meeting } from "../data/types.ts";
 import { meetingSlots } from "../logic/meetings.ts";
 import { onboardingYears } from "../logic/onboarding.ts";
-import { localDay } from "../logic/today.ts";
+import { currentDay } from "../logic/today.ts";
 import { button, h, note } from "../ui/dom.ts";
 import { renderMeeting, startMeeting } from "../screens/meeting.ts";
 import { renderOnboarding } from "../screens/onboarding.ts";
@@ -91,7 +91,7 @@ export async function jumpHere(root: HTMLElement, client: Client, step: FlowStep
     if (step.kind === "onboarding") {
       let state = await client.getOnboarding();
       if (!state.meeting) {
-        const years = onboardingYears(localDay());
+        const years = onboardingYears(currentDay());
         state = await client.beginOnboarding(years.periodStart, years.periodEnd);
       }
       meeting = state.meeting!;
@@ -121,7 +121,7 @@ export async function jumpHere(root: HTMLElement, client: Client, step: FlowStep
 /** The first meeting of this kind not yet held or skipped, from this year on. */
 async function nextSlot(client: Client, kind: Meeting["kind"]) {
   const [meetings, skips] = await Promise.all([client.listMeetings(), client.listMeetingSkips()]);
-  const today = localDay();
+  const today = currentDay();
   const year = Number(today.slice(0, 4));
   const free = meetingSlots(year - 1, year + 2).filter(
     (s) => s.kind === kind && !meetings.some((m) => m.kind === kind && m.periodStart === s.periodStart) && !skips.some((k) => k.kind === kind && k.periodStart === s.periodStart),

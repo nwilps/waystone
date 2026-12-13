@@ -1,19 +1,21 @@
 /**
  * Settings (ADR-0015): your name and birthday, the faith and spirituality
  * preference (ADR-0021), light or dark (docs/design/visual-pass.md), your areas, goals and Signals,
- * where reports are written (ADR-0002), and the backups (ADR-0001, ADR-0014).
+ * where reports are written (ADR-0002), the backups (ADR-0001, ADR-0014), and
+ * previewing another date (ADR-0031), temporary.
  *
  * Goals change here like anywhere: a dated new version, with a reason the
  * next report will show (ADR-0005). Nothing is deleted; a goal you stop
  * tracking is retired, with why.
  */
-import { Archive, FolderOpen, RotateCcw } from "lucide";
+import { Archive, Eye, FolderOpen, RotateCcw, Undo2 } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { devSettingsSection } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import { copyFrom } from "../logic/copy.ts";
 import { backupWords } from "../logic/notices.ts";
 import { APPEARANCES, appearanceOf, type Appearance } from "../logic/theme.ts";
+import { isPreviewing, previewDate, setPreviewDate } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
 import { applyAppearance } from "../ui/theme.ts";
@@ -33,7 +35,7 @@ export function settingsDialog(client: Client, today: Day, onboarded: boolean, o
   const plan = onboarded
     ? planEditor({ client, today })
     : h("section", { class: "settings-section" }, h("h3", {}, t("settings.plan")), h("p", { class: "quiet" }, t("settings.plan-none")));
-  dialog.body.append(you, looks, plan, reports, backups);
+  dialog.body.append(you, looks, plan, reports, backups, previewSection(today, dialog.close));
   dialog.body.append(devSettingsSection(client)); // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
   void drawYou(client, you);
   void drawAppearance(client, looks);
@@ -121,6 +123,27 @@ async function drawReports(client: Client, section: HTMLElement): Promise<void> 
     h("label", { class: "field check" }, early, " " + t("settings.early")),
     problem.element,
   );
+}
+
+/**
+ * Preview a date (ADR-0031): Waystone acts as if today were the day picked,
+ * until Back to today or until it is closed. Held in memory only. Closing
+ * Settings draws the dashboard again on that day.
+ */
+function previewSection(today: Day, close: () => void): HTMLElement {
+  const day = h("input", { type: "date", "aria-label": t("settings.preview-label"), value: previewDate() ?? today });
+  const show = button(t("settings.preview-show"), () => {
+    if (!day.value) return;
+    setPreviewDate(day.value);
+    close();
+  }, { icon: Eye, className: "button quiet" });
+  const back = isPreviewing()
+    ? button(t("preview.back-to-today"), () => {
+        setPreviewDate(null);
+        close();
+      }, { icon: Undo2, className: "button quiet" })
+    : null;
+  return h("section", { class: "settings-section preview-section" }, h("h3", {}, t("settings.preview")), h("div", { class: "actions" }, day, show, back));
 }
 
 async function drawBackups(client: Client, section: HTMLElement, today: Day): Promise<void> {

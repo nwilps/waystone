@@ -7,7 +7,9 @@
  */
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type * as T from "./types.ts";
+import { copyFrom } from "../logic/copy.ts";
 import type { Appearance } from "../logic/theme.ts";
+import { isPreviewing } from "../logic/today.ts";
 import type { DevOutcome, DevStatus } from "../dev/types.ts"; // DEV-TOOLS (ADR-0022): temporary.
 
 export type Invoke = <R>(command: string, args?: Record<string, unknown>) => Promise<R>;
@@ -19,8 +21,22 @@ export type Invoke = <R>(command: string, args?: Record<string, unknown>) => Pro
  */
 export const devSend: { clean: (<V>(value: V) => V) | null } = { clean: null };
 
+const t = copyFrom("interface/everyday.txt");
+
+/** Commands that only read, or open a folder: the only ones sent while a date is previewed. */
+const READS_TOO = new Set(["dev_status", "dev_read_content", "open_data_folder"]);
+export const onlyReads = (command: string) => command.startsWith("get_") || command.startsWith("list_") || READS_TOO.has(command);
+
+/** A write refused while a date is previewed (ADR-0031): it never reached the shell. */
+export class PreviewRefusal extends Error {}
+
 export function createClient(send: Invoke = tauriInvoke) {
-  const invoke: Invoke = (command, args) => send(command, import.meta.env.DEV && devSend.clean && args ? devSend.clean(args) : args);
+  const invoke: Invoke = (command, args) => {
+    // Preview a date (ADR-0031): nothing done on a previewed day is kept.
+    // Anything not known to only read is refused, a new command included.
+    if (isPreviewing() && !onlyReads(command)) return Promise.reject(new PreviewRefusal(t("preview.not-saved")));
+    return send(command, import.meta.env.DEV && devSend.clean && args ? devSend.clean(args) : args);
+  };
   return {
     getProfile: () => invoke<T.Profile>("get_profile"),
     setProfile: (name: string, birthday: T.Day) => invoke<T.Profile>("set_profile", { name, birthday }),

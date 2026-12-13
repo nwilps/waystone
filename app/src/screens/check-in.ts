@@ -18,6 +18,7 @@ import type { Goal, GoalVersion, Task } from "../data/types.ts";
 import { amountFrom, inputKind, quarterKey, sessionDone, stepCount, tasksFor } from "../logic/check-in.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { describeConfig } from "../logic/styles.ts";
+import { isPreviewing } from "../logic/today.ts";
 import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
 import { onContextMenu } from "../ui/context-menu.ts";
@@ -46,6 +47,8 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
   const signalsElement = h("div", { class: "check-in" });
   const tasksElement = h("div", { class: "check-in" });
   const problem = note();
+  // While a date is previewed (ADR-0031) the check-in only shows; nothing in it can be changed.
+  for (const part of [element, signalsElement, tasksElement]) part.inert = isPreviewing();
 
   const refresh = async () => {
     if (options.onboarded === false) {

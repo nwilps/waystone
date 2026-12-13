@@ -375,6 +375,26 @@ Backups
 [settings.no-backups]
 No copies yet. One is made each day you open Waystone.
 
+[settings.preview]
+Preview a date
+
+[settings.preview-label]
+The day to preview
+
+[settings.preview-show]
+Preview this day
+
+# ---- preview a date (ADR-0031): temporary, while the goals haven't started
+
+[preview.previewing]
+Previewing {date}. Nothing you do is kept.
+
+[preview.back-to-today]
+Back to today
+
+[preview.not-saved]
+Not kept: Waystone is previewing another day. Go back to today to make changes.
+
 # ---- past
 
 [past.first-meeting]

@@ -42,7 +42,9 @@ Don't build ahead of the design.
   onboarding's guided goals, load check and review), 0019 (a missed meeting waits), 0020 (the
   onboarding starts small: one goal an area, or none, watched), 0028 (the onboarding's second
   round: goal cards, rating targets, merged screens), 0030 (the first visual pass: light and dark,
-  faces, cards, the dashboard's cards and pills, meeting slides and their arrow keys, motion).
+  faces, cards, the dashboard's cards and pills, meeting slides and their arrow keys, motion), 0031
+  (preview a date, temporary: `currentDay()` in `app/src/logic/today.ts` is the only clock for
+  today, and while a day is previewed the data client refuses every write).
 
 A new decision gets a new ADR, numbered next, saying who decided it and when. An ADR that changes an
 earlier one says so at its top, and the earlier one gets a line pointing at it.

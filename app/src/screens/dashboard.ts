@@ -10,15 +10,19 @@
  * and the calendar are empty, Add task is hidden, and the countdown's place
  * holds the button that starts the first meeting, or carries on with it at
  * the step it was left on.
+ *
+ * While a date is previewed (ADR-0031) the dashboard shows that day, says so
+ * under the title, and only looks: nothing starts a meeting, adds a task or
+ * logs a check-in, and the data client refuses any write that gets through.
  */
-import { ArrowRight, CalendarDays, History, ListTodo, Settings, SkipForward } from "lucide";
+import { ArrowRight, CalendarDays, Eye, History, ListTodo, Settings, SkipForward, Undo2 } from "lucide";
 import type { Client } from "../data/client.ts";
 import { devButton } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import type { Meeting, Onboarding } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { meetingStatus, meetingWords, type MeetingSlot, type MeetingStatus } from "../logic/meetings.ts";
 import { backupWords } from "../logic/notices.ts";
-import { localDay } from "../logic/today.ts";
+import { currentDay, isPreviewing, setPreviewDate } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, h, icon, longDay, note } from "../ui/dom.ts";
 import { panel } from "../ui/panel.ts";
@@ -38,16 +42,17 @@ const t = copyFrom("interface/everyday.txt");
 let shownDay: string | undefined;
 
 export async function renderDashboard(root: HTMLElement, client: Client): Promise<void> {
-  const today = localDay();
+  const today = currentDay();
   // The day ends at local midnight (ADR-0016): coming back to the window on a
   // new day shows the new day.
   if (shownDay === undefined) {
     // Only the dashboard itself: a meeting on screen stays where it is.
     window.addEventListener("focus", () => {
-      if (shownDay !== localDay() && root.querySelector(".dashboard") && !document.querySelector("dialog[open]")) void renderDashboard(root, client);
+      if (shownDay !== currentDay() && root.querySelector(".dashboard") && !document.querySelector("dialog[open]")) void renderDashboard(root, client);
     });
   }
   shownDay = today;
+  const previewing = isPreviewing();
   const [meetings, settings, onboarding, skips, backupProblem] = await Promise.all([
     client.listMeetings(),
     client.getSettings(),
@@ -75,11 +80,11 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     };
     call = [
       h("p", { class: "countdown" }, meetingWords(status, today)),
-      meetingButton(status, () => void start()),
-      status.state === "missed" ? skipForm(client, status.slot, back) : null,
+      previewing ? null : meetingButton(status, () => void start()),
+      status.state === "missed" && !previewing ? skipForm(client, status.slot, back) : null,
     ];
   } else {
-    call = [firstMeetingButton(onboarding, () => void renderOnboarding(root, client, back).catch((e) => problem.say(String(e))))];
+    call = [previewing ? null : firstMeetingButton(onboarding, () => void renderOnboarding(root, client, back).catch((e) => problem.say(String(e))))];
   }
 
   const todayPanel = checkInPanel({ client, day: today, showCounts: true, onboarded, split: true, onChange: () => void calendar.refresh() });
@@ -111,6 +116,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         title(),
         // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
         backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
+        previewing ? previewNote(today, back) : null,
       ),
       panel(t("dashboard.next-meeting"), [h("div", { class: "meeting-call" }, call), problem.element], { className: "meeting-panel" }),
       // One memory a day, and a way to add one any time (ADR-0024).
@@ -123,12 +129,25 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         "nav",
         { class: "pills" },
         // Tasks belong to areas, which the first meeting sets up.
-        onboarded ? button(t("dashboard.add-task"), () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "pill" }) : null,
+        onboarded && !previewing ? button(t("dashboard.add-task"), () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "pill" }) : null,
         button(t("dashboard.past"), () => pastDialog(client), { icon: History, className: "pill" }),
         button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "pill" }),
         devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
       ),
     ),
+  );
+}
+
+/** Previewing a date (ADR-0031), said quietly under the title, with the way back to today. */
+function previewNote(day: string, back: () => void): HTMLElement {
+  return h(
+    "p",
+    { class: "quiet preview-note", role: "status" },
+    h("span", { class: "icon-text" }, icon(Eye), t("preview.previewing", { date: longDay(day) })),
+    button(t("preview.back-to-today"), () => {
+      setPreviewDate(null);
+      back();
+    }, { icon: Undo2, className: "button quiet" }),
   );
 }
 

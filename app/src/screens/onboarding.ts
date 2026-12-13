@@ -46,7 +46,7 @@ import { describeConfig } from "../logic/styles.ts";
 import { areaCountWords, suggestCategories } from "../logic/suggestions.ts";
 import { activeMinutes, aboutDuration } from "../logic/time.ts";
 import { markText, nearestStone, stonesOf } from "../logic/trajectory.ts";
-import { localDay } from "../logic/today.ts";
+import { currentDay, localDay } from "../logic/today.ts";
 import { latest } from "../logic/versions.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
 import { feltMark, feltSlider } from "../ui/felt-slider.ts";
@@ -104,7 +104,7 @@ interface Context {
 export async function renderOnboarding(root: HTMLElement, client: Client, onDone: () => void): Promise<void> {
   let state = await client.getOnboarding();
   if (!state.meeting) {
-    const years = onboardingYears(localDay());
+    const years = onboardingYears(currentDay());
     state = await client.beginOnboarding(years.periodStart, years.periodEnd);
   }
   const meeting = state.meeting!;
@@ -116,7 +116,7 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
     client,
     meeting,
     years: onboardingYears(started),
-    today: localDay(),
+    today: currentDay(),
     onDone,
     screen: () => screen,
     profile,

@@ -38,7 +38,7 @@ import { reviewedAreas, type ReviewedArea } from "../logic/period-scores.ts";
 import { overflowWords, revealBeats, type Beat } from "../logic/reveal.ts";
 import { RATING_TARGET, growthWords, ratedGoalsAt, recentRatings, targetChange, targetChoices, retarget } from "../logic/rating-goals.ts";
 import { allDecided, carryForward, dropTask, tasksToReview, type ReviewedTask } from "../logic/task-review.ts";
-import { localDay } from "../logic/today.ts";
+import { currentDay } from "../logic/today.ts";
 import { addDays } from "../../../src/scoring/days.ts";
 import { activeItems, latest } from "../logic/versions.ts";
 import { cairn } from "../ui/cairn.ts";
@@ -112,7 +112,7 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
   const steps = meetingSteps(meeting.kind, all.length, spots.map((s) => s.position), rated);
   const screen = h("main", { class: "onboarding meeting" });
   root.replaceChildren(screen);
-  const context: Context = { client, meeting, slot, today: localDay(), profile, questions: all, spots, steps, reached: [...state.steps], onDone, screen };
+  const context: Context = { client, meeting, slot, today: currentDay(), profile, questions: all, spots, steps, reached: [...state.steps], onDone, screen };
   await runSteps(
     {
       screen,
