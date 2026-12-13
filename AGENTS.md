@@ -88,7 +88,7 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     the onboarding included, runs in `stepper.ts`; steps both use are in `shared-steps.ts`. A step
     can page within itself (`advance`/`retreat`, one area a page, in `paged.ts`) and jump to another
     (`goTo`, the review's Edit buttons). The felt-score slider is `ui/felt-slider.ts`, used
-    everywhere a felt score is set; an underlined Waystone word is `ui/term.ts`. `questions.ts` holds every shipped question, filtered by the faith
+    everywhere a felt score is set; an underlined Waystone word is `ui/term.ts`. Every dashboard card is made by `ui/panel.ts`. `questions.ts` holds every shipped question, filtered by the faith
     preference; `faith-picker.ts` asks it, on the first screen and in Settings.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
     enforced by `test/app/no-styling-literals.test.ts`. That includes the layout at each window size

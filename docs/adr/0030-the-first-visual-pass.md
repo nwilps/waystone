@@ -22,10 +22,13 @@ clean modern app with the calm of a paper journal.
   than the background.
 - **A topographic map** behind the cards at watermark strength (`app/src/style/topo.svg`, drawn as a
   mask in a token colour, so it follows the theme).
-- **The dashboard** fills the window: the title and welcome top left with no card, Next meeting and
-  the memory of the day below them, Today largest in the middle, the current quarter's three months
-  stacked in a thin column on the right (the arrows move a quarter), and Add task, Past and Settings
-  as pills along the bottom. Each card scrolls inside itself; smaller windows stack the cards.
+- **The dashboard** fills the window (revised with Noah on 2026-12-13): the ASCII title at full size
+  in a lane of its own across the top, with no card and no welcome line, and Next meeting in the
+  lane's top-right corner; the memory of the day, Signals and Tasks as cards down the left, Today
+  largest in the middle, and the current quarter as one tall card on the right, its months flowing
+  into each other under light dividers (the arrows move a quarter). The two side columns share one
+  width. Add task, Past and Settings are pills along the bottom. Each card scrolls inside itself;
+  smaller windows stack the cards.
 - **A meeting's slide** is one large card in the middle, with Back and Continue beside it, outside
   the card. The left and right arrows do the same, except while typing in a field or on the felt
   slider, and never with a modifier held (Ctrl+Shift+E stays Edit words', ADR-0029).

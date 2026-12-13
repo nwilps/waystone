@@ -28,27 +28,38 @@ A quiet topographic map behind the cards: contour lines, heavier index lines eve
 ## Dashboard
 Fills the screen with panels. Each part gets its own panel and scrolls inside itself when needed.
 
+Revised 2026-12-13 from Noah's notes on the first build:
+
 ```
-┌───────────────────┬────────────────────────┬──────────┐
-│ WAYSTONE (ASCII)  │                        │ Month 1  │
-│ Welcome line      │  Today                 │          │
-├───────────────────┤                        ├──────────┤
-│ Next meeting      │  (the biggest panel,   │ Month 2  │
-│ start / skip      │   main focus)          │          │
-├───────────────────┤                        ├──────────┤
-│ Memory of the day │                        │ Month 3  │
-└───────────────────┴────────────────────────┴──────────┘
+┌──────────────────────────────────────────┬──────────────┐
+│ WAYSTONE (ASCII, full size: its own lane)│ Next meeting │
+├──────────────┬───────────────────────────┼──────────────┤
+│ Memory       │                           │ Q4 2026      │
+├──────────────┤  Today                    │ Mon … Sun    │
+│ Signals      │  (the biggest panel,      │ OCTOBER ──── │
+├──────────────┤   main focus)             │ NOVEMBER ─── │
+│ Tasks        │                           │ DECEMBER ─── │
+└──────────────┴───────────────────────────┴──────────────┘
          [ Add task ]  [ Past ]  [ Settings ]   (pills, like Write-ist)
 ```
 
-- The Waystone ASCII title sits top left, with the welcome line under it (no panel of its own).
-- Today is the main focus and the largest panel.
-- Memory of the day is a smaller panel.
-- Calendar: a tall, thin panel on the right showing all three months of the current (or next) quarter, stacked top to bottom.
+- The Waystone ASCII title's full height is a clear lane across the top, with no card and no welcome
+  line. Nothing sits beside it but Next meeting, in the top-right corner. The title is at least the
+  size it had before the visual pass (about 13.6px glyphs), up to 18px, fitted to the lane.
+- The left and right columns are one width (`--width-dashboard-side`); Today takes what is left.
+- Left column: Memory of the day (a small card), then Signals, then Tasks, each its own card. The
+  day's Signals and its open tasks (by area) live there, not in Today.
+- Today is the main focus and the largest panel: the day's goals by area.
+- Calendar: one tall card on the right. The quarter's three months flow one into the next under one
+  row of weekdays, each month's name a light divider. The arrows move a quarter.
 - Add task, Past, and Settings become pills along the bottom, like Write-ist. The dev button stays dev-only.
-- The backup-problem notice stays quiet (inside the relevant panel or under the title).
+- The backup-problem notice stays quiet, under the title.
+- Every dashboard card is made by one helper, `app/src/ui/panel.ts`.
 - The layout is fixed (no dragging or resizing panels).
-- Flexible: on smaller windows the panels stack into one scrolling column. Must look right at every size.
+- Flexible, and must look right at every size. Under 1400px wide the title takes the whole lane and
+  Next meeting heads the right column, above the calendar. Under 1100px, two columns: Next meeting,
+  memory, Signals, Tasks and the calendar on the left, Today on the right, and the dashboard scrolls.
+  Under 760px, one scrolling column: title, Next meeting, Today, memory, Signals, Tasks, calendar.
 
 ## Meetings
 - Each slide is one large panel centered on the screen.
