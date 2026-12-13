@@ -32,8 +32,9 @@ import { applyEdits, entriesOf, kindOf, type Entry } from "./wording.ts";
 export const EDIT_WORDS_ID = "dev-edit-words-bar";
 /**
  * The keys that turn Edit words on and off from anywhere: no screen uses
- * Ctrl+Shift+E (the stepper has no keys, the felt slider takes arrows, Page
- * Up and Down, Home and End, and Escape closes things).
+ * Ctrl+Shift+E (the stepper takes only the bare left and right arrows, the
+ * felt slider takes arrows, Page Up and Down, Home and End, and Escape
+ * closes things).
  */
 export const SHORTCUT = "Ctrl+Shift+E";
 /** Kept for the session, so a reload opens with Edit words still on. */

@@ -192,6 +192,9 @@
   --slide-columns: var(--width-slide-side) minmax(0, var(--width-step)) var(--width-slide-side);
   --slide-rows: minmax(0, 1fr);
   --slide-areas: "back panel onward";
+  /* Back hugs the card's left edge and Continue its right, or the window's sides when they sit under it. */
+  --slide-back-justify: end;
+  --slide-onward-justify: start;
 
   --height-window: 100vh;
   --height-dialog: 90vh;
@@ -290,6 +293,8 @@
     --slide-columns: 1fr 1fr;
     --slide-rows: minmax(0, 1fr) auto;
     --slide-areas: "panel panel" "back onward";
+    --slide-back-justify: start;
+    --slide-onward-justify: end;
     --space-card-large: 22px;
   }
 }

@@ -419,6 +419,24 @@ textarea.writing {
   overflow: var(--dashboard-panel-overflow);
 }
 
+/* A header with tools beside it: the dev screens' (ADR-0022). */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-gap);
+}
+
+.top .title-art {
+  flex: 1 0 100%;
+}
+
+.tools {
+  display: flex;
+  gap: var(--space-small);
+}
+
 .brand {
   grid-area: brand;
   display: flex;
@@ -782,13 +800,13 @@ button.day-future {
 .slide-side-back {
   grid-area: back;
   align-items: flex-end;
-  justify-self: end;
+  justify-self: var(--slide-back-justify);
 }
 
 .step-onward {
   grid-area: onward;
-  align-items: flex-start;
-  justify-self: start;
+  align-items: var(--slide-onward-justify);
+  justify-self: var(--slide-onward-justify);
 }
 
 .step {
@@ -799,6 +817,12 @@ button.day-future {
   flex-direction: column;
   gap: var(--space-large);
   padding: var(--space-card-large);
+}
+
+/* A card on its own, without Back and Continue: the stone laid. */
+.onboarding > .step {
+  margin: auto;
+  width: min(var(--width-step), 100%);
 }
 
 /* The soft slide and fade, from the side travelled to. */
