@@ -100,6 +100,7 @@ Delete:
 - `test/app/dev/` (the whole folder).
 - This ADR, or mark it superseded.
 - The wording editor too: ADR-0027 lists its files and lines, and ADR-0029 those of Edit words.
+- Preview a date too (dev mode only since 2026-12-13): ADR-0031 lists its files and lines.
 
 Then remove every line marked `DEV-TOOLS` (`git grep -n DEV-TOOLS` lists them):
 

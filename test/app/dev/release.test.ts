@@ -7,7 +7,7 @@ import { EDIT_WORDS_ID, SHORTCUT } from "../../../app/src/dev/edit-words.ts";
 
 /*
  * DEV-TOOLS (ADR-0029): a build for real use has no way to Edit words or the
- * wording editor. The webview is built exactly as `tauri build` builds it
+ * wording editor, nor to Preview a date (ADR-0031). The webview is built exactly as `tauri build` builds it
  * (`npm run build`, tauri.conf.json's beforeBuildCommand), and its files are
  * searched for the tools' own code. The same build in development mode is
  * searched too, so the search is shown to find them when they are there.
@@ -18,6 +18,13 @@ import { EDIT_WORDS_ID, SHORTCUT } from "../../../app/src/dev/edit-words.ts";
 
 /** Strings only the wording tools contain: Edit words' bar, its words, its shortcut and the key it listens for, the editor's search. */
 const TOOLS = [EDIT_WORDS_ID, "Edit words is on.", SHORTCUT, "KeyE", "listenForShortcut", "dev-wording-search", "Search every word"];
+
+/**
+ * Preview a date's control and note (ADR-0031), by the class names only their code writes, and the
+ * keys its code reads, quoted as code quotes them: the content files, bundled whole, hold the keys
+ * only as `[key]` lines.
+ */
+const PREVIEW = [/["']preview-section["']/, /preview-note["']/, /["']dev\.preview-(show|label|note|back|not-kept)["']/];
 
 const scratch = mkdtempSync(join(tmpdir(), "waystone-build-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -40,11 +47,12 @@ function build(mode: "production" | "development"): string {
 }
 
 describe("a build for real use", () => {
-  it("contains the app, and none of Edit words or the wording editor", () => {
+  it("contains the app, and none of Edit words, the wording editor or Preview a date", () => {
     const real = build("production");
     expect(real).toContain("renderDashboard");
     expect(real).not.toMatch(/\/\/ (edit-words|wording-screen)-/);
     for (const tool of TOOLS) expect(real, tool).not.toContain(tool);
+    for (const code of PREVIEW) expect(real).not.toMatch(code);
     // The hooks the tools would set are left in place but can never be switched on: their check is compiled to false.
     expect(real).not.toMatch(/import\.meta\.env\.DEV/);
     expect(real).not.toMatch(/import\.meta\.hot/);
@@ -54,5 +62,6 @@ describe("a build for real use", () => {
     const dev = build("development");
     expect(dev).toMatch(/\/\/ edit-words-/);
     for (const tool of TOOLS) expect(dev, tool).toContain(tool);
+    for (const code of PREVIEW) expect(dev).toMatch(code);
   }, 120_000);
 });

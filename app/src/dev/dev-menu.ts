@@ -6,7 +6,8 @@
  * The menu resets the current meeting or wipes everything (a backup is made
  * first, by the shell), opens the flow map or the wording editor (ADR-0027),
  * turns Edit words on and off (ADR-0029, also by its shortcut, from anywhere),
- * and leaves a scratch run. The
+ * and leaves a scratch run. Settings' Dev section also holds Preview a date
+ * (ADR-0031, `preview.ts`). The
  * shell refuses every one of these outside dev mode, whatever the page shows.
  *
  * Two locks keep it from real use. In a build for real use
@@ -17,11 +18,13 @@
  * shell to say dev mode is on.
  */
 import { Map as MapIcon, PenLine, RotateCcw, TextCursorInput, Trash2, Wrench } from "lucide";
+import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { devStep } from "../screens/stepper.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { renderFlowMap } from "./flow-screen.ts";
+import { previewControl } from "./preview.ts";
 import { closeOthers, scratchBanner } from "./scratch.ts";
 import type { DevOutcome, DevStatus } from "./types.ts";
 import "./dev.css";
@@ -82,14 +85,14 @@ export function devButton(root: HTMLElement, client: Client, restart: () => void
   return slot;
 }
 
-/** The same button in Settings. */
-export function devSettingsSection(client: Client): HTMLElement {
+/** The same button in Settings, and Preview a date (ADR-0031). `close` closes Settings. */
+export function devSettingsSection(client: Client, today: Day, close: () => void): HTMLElement {
   const slot = h("section", { class: "dev-slot" });
   if (!import.meta.env.DEV) return slot;
   void status(client).then((found) => {
     if (!found) return;
     slot.className = "settings-section";
-    slot.append(h("h3", {}, "Dev"), h("div", { class: "actions" }, button("Dev", () => void openDevMenu(), { icon: Wrench, className: "button quiet" })));
+    slot.append(h("h3", {}, "Dev"), h("div", { class: "actions" }, button("Dev", () => void openDevMenu(), { icon: Wrench, className: "button quiet" })), previewControl(today, close));
   });
   return slot;
 }

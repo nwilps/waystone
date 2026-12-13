@@ -1,24 +1,33 @@
 /**
- * The home screen (ADR-0015): a greeting, today's check-in with this week's
+ * The home screen (ADR-0015): the title, today's check-in with this week's
  * plain counts (ADR-0010), the countdown to the next meeting, a memory of
- * the day (ADR-0024), and the check-in calendar. Settings, the Past view and Add task open as dialogs.
+ * the day (ADR-0024), the day's Signals and tasks, and the check-in
+ * calendar, each on a panel (docs/design/visual-pass.md). Settings, the Past
+ * view and Add task open as dialogs.
  *
  * A fresh install opens here too (ADR-0017). Until the first meeting (the
- * onboarding, ADR-0012) is finished, the greeting has no name, the check-in
+ * onboarding, ADR-0012) is finished, the check-in, Signals, tasks
  * and the calendar are empty, Add task is hidden, and the countdown's place
  * holds the button that starts the first meeting, or carries on with it at
  * the step it was left on.
+ *
+ * While a date is previewed (ADR-0031, dev mode only) the dashboard shows that
+ * day, says so under the title, and only looks: nothing starts a meeting, adds a task or
+ * logs a check-in, and the data client refuses any write that gets through.
  */
 import { ArrowRight, CalendarDays, History, ListTodo, Settings, SkipForward } from "lucide";
 import type { Client } from "../data/client.ts";
 import { devButton } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
+import { previewNote } from "../dev/preview.ts"; // DEV-TOOLS (ADR-0031): temporary.
 import type { Meeting, Onboarding } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { meetingStatus, meetingWords, type MeetingSlot, type MeetingStatus } from "../logic/meetings.ts";
 import { backupWords } from "../logic/notices.ts";
-import { localDay } from "../logic/today.ts";
+import { currentDay, isPreviewing } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, h, icon, longDay, note } from "../ui/dom.ts";
+import { panel } from "../ui/panel.ts";
+import { applyAppearance } from "../ui/theme.ts";
 import { title } from "../ui/title.ts";
 import { addTaskDialog } from "./add-task.ts";
 import { checkInCalendar } from "./calendar.ts";
@@ -34,25 +43,28 @@ const t = copyFrom("interface/everyday.txt");
 let shownDay: string | undefined;
 
 export async function renderDashboard(root: HTMLElement, client: Client): Promise<void> {
-  const today = localDay();
+  const today = currentDay();
   // The day ends at local midnight (ADR-0016): coming back to the window on a
   // new day shows the new day.
   if (shownDay === undefined) {
     // Only the dashboard itself: a meeting on screen stays where it is.
     window.addEventListener("focus", () => {
-      if (shownDay !== localDay() && root.querySelector(".dashboard") && !document.querySelector("dialog[open]")) void renderDashboard(root, client);
+      if (shownDay !== currentDay() && root.querySelector(".dashboard") && !document.querySelector("dialog[open]")) void renderDashboard(root, client);
     });
   }
   shownDay = today;
-  const [profile, meetings, settings, onboarding, skips, backupProblem] = await Promise.all([
-    client.getProfile(),
+  const previewing = isPreviewing();
+  const [meetings, settings, onboarding, skips, backupProblem] = await Promise.all([
     client.listMeetings(),
     client.getSettings(),
     client.getOnboarding(),
     client.listMeetingSkips(),
     client.getBackupProblem(),
   ]);
+  applyAppearance(settings.appearance);
   const onboarded = !!onboarding.meeting?.finishedAt;
+  // The cards ease in when the dashboard opens, not each time it is drawn again.
+  const opening = !root.querySelector(":scope > .dashboard");
   const problem = note();
   const back = () => void renderDashboard(root, client);
   let call: (Node | null)[];
@@ -69,14 +81,14 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     };
     call = [
       h("p", { class: "countdown" }, meetingWords(status, today)),
-      meetingButton(status, () => void start()),
-      status.state === "missed" ? skipForm(client, status.slot, back) : null,
+      previewing ? null : meetingButton(status, () => void start()),
+      status.state === "missed" && !previewing ? skipForm(client, status.slot, back) : null,
     ];
   } else {
-    call = [firstMeetingButton(onboarding, () => void renderOnboarding(root, client, back).catch((e) => problem.say(String(e))))];
+    call = [previewing ? null : firstMeetingButton(onboarding, () => void renderOnboarding(root, client, back).catch((e) => problem.say(String(e))))];
   }
 
-  const todayPanel = checkInPanel({ client, day: today, showCounts: true, onboarded, onChange: () => void calendar.refresh() });
+  const todayPanel = checkInPanel({ client, day: today, showCounts: true, onboarded, split: true, onChange: () => void calendar.refresh() });
   const calendar = checkInCalendar({
     client,
     today,
@@ -97,32 +109,31 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
   root.replaceChildren(
     h(
       "div",
-      { class: "dashboard" },
+      { class: `dashboard${opening ? " opening" : ""}` },
+      // The title's lane across the top: nothing beside it but Next meeting, top right.
       h(
         "header",
-        { class: "top" },
+        { class: "brand" },
         title(),
-        h(
-          "nav",
-          { class: "tools" },
-          // Tasks belong to areas, which the first meeting sets up.
-          onboarded ? button(t("dashboard.add-task"), () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "button quiet" }) : null,
-          button(t("dashboard.past"), () => pastDialog(client), { icon: History, className: "button quiet" }),
-          button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "button quiet" }),
-          devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
-        ),
+        // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
+        backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
+        import.meta.env.DEV ? previewNote(back) : null, // DEV-TOOLS (ADR-0031): temporary; nothing unless previewing.
       ),
-      h("h1", { class: "welcome" }, onboarded ? t("dashboard.welcome-name", { name: profile.name ?? t("dashboard.friend") }) : t("dashboard.welcome")),
-      h("div", { class: "meeting-call" }, call, problem.element),
-      // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
-      backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
+      panel(t("dashboard.next-meeting"), [h("div", { class: "meeting-call" }, call), problem.element], { className: "meeting-panel" }),
       // One memory a day, and a way to add one any time (ADR-0024).
-      memoryOfTheDayCard(client, today),
+      panel(t("dashboard.memory-heading"), memoryOfTheDayCard(client, today), { scroll: true, className: "memory-panel" }),
+      panel(t("check-in.signals"), todayPanel.signals, { scroll: true, className: "signals-panel" }),
+      panel(t("dashboard.tasks-heading"), todayPanel.tasks, { scroll: true, className: "tasks-panel" }),
+      panel(h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element, { scroll: true, className: "today-panel", label: t("dashboard.today-label") }),
+      calendar.element,
       h(
-        "div",
-        { class: "columns" },
-        h("section", { class: "today-panel", "aria-label": t("dashboard.today-label") }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element),
-        calendar.element,
+        "nav",
+        { class: "pills" },
+        // Tasks belong to areas, which the first meeting sets up.
+        onboarded && !previewing ? button(t("dashboard.add-task"), () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "pill" }) : null,
+        button(t("dashboard.past"), () => pastDialog(client), { icon: History, className: "pill" }),
+        button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "pill" }),
+        devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
       ),
     ),
   );

@@ -19,14 +19,14 @@ Past
 [dashboard.settings]
 Settings
 
-[dashboard.welcome-name]
-Welcome, {name}!
+[dashboard.next-meeting]
+Next meeting
 
-[dashboard.friend]
-friend
+[dashboard.memory-heading]
+Memory of the day
 
-[dashboard.welcome]
-Welcome!
+[dashboard.tasks-heading]
+Tasks
 
 [dashboard.today-label]
 Today's check-in
@@ -139,6 +139,9 @@ Signals
 [check-in.no-signals]
 No Signals yet.
 
+[check-in.no-tasks]
+No open tasks.
+
 [check-in.amount]
 amount
 
@@ -249,10 +252,10 @@ still to come
 {day}: {state}
 
 [calendar.earlier]
-Earlier month
+Earlier quarter
 
 [calendar.later]
-Later month
+Later quarter
 
 [calendar.mon]
 Mon
@@ -309,6 +312,18 @@ Birthday
 [settings.early-label]
 Let the next meeting start early
 
+[settings.appearance]
+Light and dark
+
+[settings.appearance-system]
+System
+
+[settings.appearance-light]
+Light
+
+[settings.appearance-dark]
+Dark
+
 [settings.reports]
 Reports and meetings
 
@@ -359,6 +374,26 @@ Backups
 
 [settings.no-backups]
 No copies yet. One is made each day you open Waystone.
+
+# ---- preview a date (ADR-0031): dev mode only, temporary, while the goals haven't started
+
+[dev.preview]
+Preview a date
+
+[dev.preview-label]
+The day to preview
+
+[dev.preview-show]
+Preview this day
+
+[dev.preview-note]
+Previewing {date}. Nothing you do is kept.
+
+[dev.preview-back]
+Back to today
+
+[dev.preview-not-kept]
+Not kept: Waystone is previewing another day. Go back to today to make changes.
 
 # ---- past
 

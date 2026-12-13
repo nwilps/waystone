@@ -314,3 +314,11 @@
 .dev-wording-where {
   color: var(--colour-muted);
 }
+
+/* Previewing a date (ADR-0031), dev mode only: quiet, under the title, with the way back beside it. */
+.preview-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}

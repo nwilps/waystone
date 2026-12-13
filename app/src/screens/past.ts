@@ -11,7 +11,7 @@ import type { Client } from "../data/client.ts";
 import type { Meeting, ReportCopy } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { slotOf } from "../logic/meetings.ts";
-import { localDay } from "../logic/today.ts";
+import { currentDay } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, fill, h, longDay, note } from "../ui/dom.ts";
 import { writeMissingReport } from "./report-writer.ts";
@@ -67,6 +67,6 @@ export async function pastDialog(client: Client): Promise<void> {
         ? null
         : h("p", { class: "quiet" }, t("past.quarterly-to-come")),
     h("h3", {}, t("past.memories")),
-    await memoriesPool(client, localDay()),
+    await memoriesPool(client, currentDay()),
   );
 }

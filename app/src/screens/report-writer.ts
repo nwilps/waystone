@@ -18,7 +18,7 @@ import { asOf, isWatched, loggedBy, revealedAt, trackedScores, untracked, type T
 import { buildReport, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
 import { RATING_TARGET, growthWords, recentRatings } from "../logic/rating-goals.ts";
 import { describeConfig } from "../logic/styles.ts";
-import { localDay } from "../logic/today.ts";
+import { currentDay, localDay } from "../logic/today.ts";
 import { activeItems, latest } from "../logic/versions.ts";
 
 const t = copyFrom("interface/shared.txt");
@@ -60,7 +60,7 @@ type Plan = { readonly categories: readonly Category[]; readonly goals: readonly
 export async function trackedAt(client: Client, meeting: Meeting, steps: readonly StepReached[], data: Plan): Promise<TrackedScores> {
   const slot = slotOf(meeting)!;
   const at = revealedAt(steps);
-  const day = localDay(at ? new Date(at) : new Date());
+  const day = at ? localDay(new Date(at)) : currentDay();
   const plan = at ? { categories: asOf(data.categories, at), goals: asOf(data.goals, at), tasks: asOf(data.tasks, at) } : data;
   const span = scoredUpTo(slot, day);
   if (!span) return untracked(plan.categories, plan.goals, slot.scored);
@@ -94,7 +94,7 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     client.listTrajectory(),
   ]);
   const frame = frameOf(meeting, all);
-  const date = localDay(new Date(meeting.finishedAt ?? Date.now()));
+  const date = meeting.finishedAt ? localDay(new Date(meeting.finishedAt)) : currentDay();
   // The report is built just before the meeting is marked finished: until
   // then, everything recorded so far belongs to it.
   const until = meeting.finishedAt ?? "9999-12-31T23:59:59.999Z";

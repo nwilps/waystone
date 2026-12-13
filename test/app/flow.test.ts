@@ -39,7 +39,7 @@ const CLOSE = everyday("dialog.close");
 const countdown = (days: number, day: number, month: string) =>
   everyday("countdown.days", { what: everyday("countdown.quarterly"), days, when: everyday("countdown.one-day", { day, month }) });
 
-const db: Record<string, any> = { profile: { name: null, birthday: null, faith: null, tradition: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], spots: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false, signalsOffered: false } };
+const db: Record<string, any> = { profile: { name: null, birthday: null, faith: null, tradition: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], spots: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false, signalsOffered: false, appearance: "system" } };
 let n = 0;
 const now = () => new Date(Date.now() + n++).toISOString();
 const id = () => `id${n++}`;
@@ -84,6 +84,7 @@ const handlers: Record<string, (a: any) => any> = {
   },
   get_settings: () => db.settings,
   set_early_meetings: (a) => (db.settings.earlyMeetings = a.on, db.settings),
+  set_appearance: (a) => (db.settings.appearance = a.appearance, db.settings),
   set_signals_offered: (a) => (db.settings.signalsOffered = a.on, db.settings),
   list_reports: () => db.reports,
   save_report: (a) => { if (!db.reports.some((r: any) => r.meetingId === a.meetingId)) db.reports.push({ ...a, writtenAt: now() }); return { fileName: a.fileName, path: null, problem: null }; },
@@ -189,6 +190,11 @@ const pickChoice = async (text: string, within: ParentNode = document) => {
   await tick();
 };
 /** Fills every field on a reflection or question screen. */
+/** Presses a key where it lands, as the keyboard would. */
+const press = async (key: string, target: EventTarget = document.body, init: KeyboardEventInit = {}) => {
+  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+  await tick();
+};
 const fillAll = (text: (i: number) => string) => $$(".step textarea").forEach((t, i) => type(t as HTMLTextAreaElement, text(i)));
 
 describe("the interface, end to end", () => {
@@ -201,15 +207,15 @@ describe("the interface, end to end", () => {
     await import("../../app/src/main.ts");
     await tick();
     expect($(".dashboard")).not.toBeNull();
-    expect($(".welcome").textContent).toBe(everyday("dashboard.welcome"));
     // The countdown's place holds the first meeting, and nothing has begun.
     expect($(".countdown")).toBeNull();
     expect($(".meeting-call button").textContent).toBe(everyday("dashboard.first-meeting-start"));
     expect(calls).not.toContain("begin_onboarding");
-    // Nothing to log: no entries, no counts, Signals empty, no Add task.
+    // Nothing to log: no entries, no counts, Signals and tasks empty, no Add task.
     expect($(".today-panel").textContent).toContain(everyday("check-in.nothing-yet"));
-    expect($(".today-panel").textContent).toContain(everyday("check-in.signals") + everyday("check-in.no-signals"));
-    expect($$(".today-panel .entry, .today-panel .entry-count")).toHaveLength(0);
+    expect($(".signals-panel").textContent).toBe(everyday("check-in.signals") + everyday("check-in.no-signals"));
+    expect($(".tasks-panel").textContent).toBe(everyday("dashboard.tasks-heading") + everyday("check-in.no-tasks"));
+    expect($$(".dashboard .entry, .dashboard .entry-count")).toHaveLength(0);
     expect($$("button").some((b) => b.textContent === everyday("dashboard.add-task"))).toBe(false);
     expect($$("button").some((b) => b.textContent === "Dev")).toBe(false); // DEV-TOOLS (ADR-0022): temporary.
     // The calendar shows every day empty, and none opens a check-in.
@@ -218,6 +224,43 @@ describe("the interface, end to end", () => {
     expect(days.every((d) => (d as HTMLButtonElement).disabled)).toBe(true);
     expect(days.some((d) => /day-(full|partial|empty)\b/.test(d.className))).toBe(false);
     expect(calls).not.toContain("list_check_ins");
+    // The layout (docs/design/visual-pass.md): the title alone in its lane with no card of its own,
+    // no welcome line, the cards, the quarter's three months in one card, and the pills along the bottom.
+    expect($(".brand .title-art")).not.toBeNull();
+    expect($(".brand").children).toHaveLength(1);
+    expect($(".brand").classList.contains("panel")).toBe(false);
+    expect($$(".dashboard h1")).toHaveLength(0);
+    const cards = [".meeting-panel", ".memory-panel", ".signals-panel", ".tasks-panel", ".today-panel", ".calendar"];
+    for (const card of cards) expect($(`.dashboard > ${card}`).classList.contains("panel")).toBe(true);
+    expect($$(".dashboard > .panel")).toHaveLength(cards.length);
+    expect($(".meeting-panel .meeting-call")).not.toBeNull();
+    expect($(".memory-panel .memory-of-the-day")).not.toBeNull();
+    expect($$(".calendar .panel")).toHaveLength(0);
+    expect($$(".calendar .weekday")).toHaveLength(7);
+    expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["October 2026", "November 2026", "December 2026"]);
+    expect($(".calendar-header h2").textContent).toBe("Q4 2026");
+    expect($$(".pills button").map((b) => b.textContent)).toEqual([everyday("dashboard.past"), everyday("dashboard.settings")]);
+    expect($(".dashboard").classList.contains("opening")).toBe(true);
+    await clickText(everyday("calendar.later"));
+    expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["January 2027", "February 2027", "March 2027"]);
+    await clickText(everyday("calendar.earlier"));
+    // Light and dark: the system's own by default, Light or Dark when picked, shown at once and kept.
+    await clickText(everyday("dashboard.settings"));
+    const appearance = (key: string) => $$("dialog[open] .appearance button").find((b) => b.textContent === everyday(key))!;
+    expect(appearance("settings.appearance-system").getAttribute("aria-pressed")).toBe("true");
+    appearance("settings.appearance-dark").click();
+    await tick();
+    expect(db.settings.appearance).toBe("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(appearance("settings.appearance-dark").getAttribute("aria-pressed")).toBe("true");
+    expect(appearance("settings.appearance-system").getAttribute("aria-pressed")).toBe("false");
+    appearance("settings.appearance-system").click();
+    await tick();
+    expect(db.settings.appearance).toBe("system");
+    expect(document.documentElement.dataset.theme).toBe("light"); // The test's window has no dark system setting.
+    await clickText(CLOSE);
+    // Drawn again, not opened: the cards don't ease in a second time.
+    expect($(".dashboard").classList.contains("opening")).toBe(false);
     // Settings and Past still open, with plain empty states.
     await clickText(everyday("dashboard.settings"));
     expect($("dialog[open]").textContent).toContain(everyday("settings.plan-none"));
@@ -252,6 +295,9 @@ describe("the interface, end to end", () => {
     expect(step()).toBe("profile");
     type(labelled(onboarding("profile.day-label")), "12");
     expect($(".step-profile .field .note").textContent).toBe("");
+    // The arrow keys never move on while a field is being typed in.
+    await press("ArrowRight", labelled(onboarding("profile.day-label")));
+    expect(step()).toBe("profile");
     await clickText(CONTINUE);
     expect(db.profile).toMatchObject({ name: "Sam", birthday: "1990-04-12" });
 
@@ -278,6 +324,21 @@ describe("the interface, end to end", () => {
     expect(step()).toBe("cairn");
     expect($("h1").textContent).toBe(script(ONBOARDING, "cairn").heading);
     expect($(".step-cairn .term")).toBeNull();
+    // The left and right arrows do what Back and Continue do, sliding in from the side travelled to;
+    // with a modifier held they are left alone (Ctrl+Shift+E stays Edit words').
+    expect($(".step").classList.contains("slide-forward")).toBe(true);
+    await press("ArrowLeft");
+    expect(step()).toBe("faith");
+    expect($(".step").classList.contains("slide-back")).toBe(true);
+    await press("ArrowRight", document.body, { ctrlKey: true });
+    await press("ArrowRight", document.body, { altKey: true });
+    expect(step()).toBe("faith");
+    await press("ArrowRight");
+    expect(step()).toBe("cairn");
+    // Back and Continue sit beside the card, not in it, so they never scroll away.
+    expect($(".step-cairn").querySelector("button")?.textContent).not.toBe(CONTINUE);
+    expect($(".slide-frame > .step-onward button").textContent).toBe(CONTINUE);
+    expect($(".slide-frame > .slide-side-back button").textContent).toBe(BACK);
     await clickText(CONTINUE);
     expect(step()).toBe("opening");
     expect($(".step-day").textContent).toBe(onboarding("common.half-first"));
@@ -320,7 +381,6 @@ describe("the interface, end to end", () => {
       if (i === 2) {
         // Left unfinished: the dashboard carries on at the very step.
         await clickText(onboarding("common.leave-for-now"));
-        expect($(".welcome").textContent).toBe(everyday("dashboard.welcome"));
         await clickText(everyday("dashboard.first-meeting-carry-on"));
         expect(step()).toBe("reflect:2");
         expect($(".step-reflect").textContent).toContain(onboarding("reflect.count", { number: 3, total: PROMPTS }));
@@ -623,7 +683,8 @@ describe("the interface, end to end", () => {
     expect(edits.map((b) => b.getAttribute("aria-label"))).toEqual(expect.arrayContaining([
       editOf("review.edit-areas"), editOf("review.edit-levels"), editOf("review.edit-each-area-felt"), editOf("review.edit-felt"), editOf("review.edit-vision"), editOf("review.edit-goals-for", { area: "Body" }),
     ]));
-    const review = $(".step-review").textContent!;
+    // The whole slide: the card, and the line beside Continue.
+    const review = $(".step-review").closest(".slide-frame")!.textContent!;
     const deepWork = whatHundredMeans("Deep work", { config: { style: "frequency", times: 3, per: "week" } });
     for (const part of ["Sam", `Career Core, ${onboarding("review.is-focus")}`, "A quiet house by the sea", "Career: Work I'm proud of, on my own terms", "Ten", "Five", "Move to the coast", "Learn to sail", "Save a deposit", onboarding("review.goals-for", { year: 2027 }), "Deep work", deepWork, `${HIGH}: Deep work`, `${LOW}: Extra 3`, onboarding("review.none-elevated")]) {
       expect(review).toContain(part);
@@ -679,7 +740,6 @@ describe("the interface, end to end", () => {
     expect(md).not.toContain("1990");
     expect(md).not.toMatch(/NaN|@spiritual|@faith/);
     await clickText(shared("stone.back-to-dashboard"));
-    expect($(".welcome").textContent).toBe(everyday("dashboard.welcome-name", { name: "Sam" }));
     expect(document.body.textContent).toContain(everyday("check-in.goals-start", { date: "Friday 1 January 2027" }));
     expect($(".countdown").textContent).toBe(countdown(84, 24, everyday("countdown.march")));
     // One memory a day; never one kept off the dashboard.
@@ -712,8 +772,9 @@ describe("the interface, end to end", () => {
     expect(db.signals.map((x: any) => x.versions[0].name)).toEqual(["Energy", "Calm"]);
     expect(db.settings.signalsOffered).toBe(true);
     expect($(".signal-offer")).toBeNull();
-    const entries = $$(".today-panel .entry");
-    expect(entries.map((e) => e.querySelector(".entry-name span")?.textContent ?? e.textContent)).toEqual(["Deep work", "Words", "Energy", "Calm"]);
+    const names = (panel: string) => $$(`${panel} .entry`).map((e) => e.querySelector(".entry-name span")?.textContent ?? e.textContent);
+    expect(names(".today-panel")).toEqual(["Deep work", "Words"]);
+    expect(names(".signals-panel")).toEqual(["Energy", "Calm"]);
     await clickText(shared("inputs.one-more", { label: "Deep work" }));
     await clickText(shared("inputs.one-more", { label: "Deep work" }));
     expect($(".today-panel .entry .entry-count").textContent).toBe(everyday("week-counts.of", { done: "2", target: "3", unit: "" }));
@@ -723,7 +784,7 @@ describe("the interface, end to end", () => {
     expect($$(".today-panel .entry-count")[1]!.textContent).toBe(everyday("week-counts.of", { done: "1,200", target: "1,500", unit: " words" }));
     expect($(".day.is-today").className).toContain("day-partial");
     for (const signal of ["Energy", "Calm"]) {
-      $$(".today-panel .entry").find((e) => e.querySelector(".entry-name span")?.textContent === signal)!.querySelectorAll<HTMLElement>(".segment")[6]!.click();
+      $$(".signals-panel .entry").find((e) => e.querySelector(".entry-name span")?.textContent === signal)!.querySelectorAll<HTMLElement>(".segment")[6]!.click();
       await tick();
     }
     expect($(".day.is-today").className).toContain("day-full");
@@ -759,6 +820,9 @@ describe("the interface, end to end", () => {
     // The one dropped while setting up the first meeting stays, dropped, on the record.
     expect(db.tasks.filter((x: any) => x.versions.at(-1).status === "open")).toHaveLength(1);
     expect(taxes().plannedAt).toBeNull();
+    // It shows in the Tasks card, under its area, not in Today's.
+    expect($(".tasks-panel .task").textContent).toBe("File the taxes");
+    expect($(".today-panel .task")).toBeNull();
     // A memory added from the dashboard: no meeting, this year to start.
     await clickText(everyday("memories.add"));
     type($("dialog[open] textarea") as HTMLTextAreaElement, "First snow on the hills");

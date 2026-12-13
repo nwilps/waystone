@@ -7,6 +7,9 @@
  */
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type * as T from "./types.ts";
+import { copyFrom } from "../logic/copy.ts";
+import type { Appearance } from "../logic/theme.ts";
+import { isPreviewing } from "../logic/today.ts";
 import type { DevOutcome, DevStatus } from "../dev/types.ts"; // DEV-TOOLS (ADR-0022): temporary.
 
 export type Invoke = <R>(command: string, args?: Record<string, unknown>) => Promise<R>;
@@ -18,8 +21,22 @@ export type Invoke = <R>(command: string, args?: Record<string, unknown>) => Pro
  */
 export const devSend: { clean: (<V>(value: V) => V) | null } = { clean: null };
 
+const t = copyFrom("interface/everyday.txt");
+
+/** Commands that only read, or open a folder: the only ones sent while a date is previewed. */
+const READS_TOO = new Set(["dev_status", "dev_read_content", "open_data_folder"]);
+export const onlyReads = (command: string) => command.startsWith("get_") || command.startsWith("list_") || READS_TOO.has(command);
+
+/** A write refused while a date is previewed (ADR-0031): it never reached the shell. */
+export class PreviewRefusal extends Error {}
+
 export function createClient(send: Invoke = tauriInvoke) {
-  const invoke: Invoke = (command, args) => send(command, import.meta.env.DEV && devSend.clean && args ? devSend.clean(args) : args);
+  const invoke: Invoke = (command, args) => {
+    // Preview a date (ADR-0031, dev mode only): nothing done on a previewed day is kept.
+    // Anything not known to only read is refused, a new command included.
+    if (import.meta.env.DEV && isPreviewing() && !onlyReads(command)) return Promise.reject(new PreviewRefusal(t("dev.preview-not-kept")));
+    return send(command, import.meta.env.DEV && devSend.clean && args ? devSend.clean(args) : args);
+  };
   return {
     getProfile: () => invoke<T.Profile>("get_profile"),
     setProfile: (name: string, birthday: T.Day) => invoke<T.Profile>("set_profile", { name, birthday }),
@@ -113,6 +130,7 @@ export function createClient(send: Invoke = tauriInvoke) {
     setReportFolder: (folder: string | null) => invoke<T.Settings>("set_report_folder", { folder }),
     chooseReportFolder: () => invoke<T.Settings>("choose_report_folder"),
     setEarlyMeetings: (on: boolean) => invoke<T.Settings>("set_early_meetings", { on }),
+    setAppearance: (appearance: Appearance) => invoke<T.Settings>("set_appearance", { appearance }),
     setSignalsOffered: (on: boolean) => invoke<T.Settings>("set_signals_offered", { on }),
 
     listReports: () => invoke<T.ReportCopy[]>("list_reports"),

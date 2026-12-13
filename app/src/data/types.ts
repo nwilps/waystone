@@ -5,6 +5,7 @@
  */
 import type { Day } from "../../../src/scoring/days.ts";
 import type { CheckInValue, Level, Priority, StyleConfig } from "../../../src/scoring/types.ts";
+import type { Appearance } from "../logic/theme.ts";
 
 export type { CheckInValue, Day, Level, Priority, StyleConfig };
 
@@ -339,6 +340,8 @@ export interface Settings {
   readonly earlyMeetings: boolean;
   /** Whether the first check-in has offered Signals yet (they are no longer set up at the onboarding). */
   readonly signalsOffered: boolean;
+  /** Light, dark, or following the system's setting (docs/design/visual-pass.md). */
+  readonly appearance: Appearance;
 }
 
 /** Waystone's own copy of a report (ADR-0002). */

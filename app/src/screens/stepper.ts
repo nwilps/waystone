@@ -2,12 +2,20 @@
  * The frame every meeting runs in, the onboarding included: one step on the
  * screen at a time, Back and Continue, and every step reached recorded, so an
  * unfinished meeting reopens at the exact step it was left on (ADR-0014).
+ *
+ * Each step is one large card in the middle of the window, with Back and
+ * Continue beside it, outside the card, so they stay where they are however
+ * far the card scrolls. The left and right arrow keys do the same as Back and
+ * Continue when nothing is being typed (logic/keys.ts). A new step slides in
+ * softly from the side it was travelled to (ui/motion.ts).
  */
 import { ArrowLeft, ArrowRight } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { StepReached } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
+import { arrowMove, type KeyTarget } from "../logic/keys.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
+import { slideIn, type Travel } from "../ui/motion.ts";
 import { linked } from "../ui/term.ts";
 
 const t = copyFrom("interface/shared.txt");
@@ -70,6 +78,23 @@ export const devStep: { current: { article: HTMLElement; redraw: () => Promise<v
 
 export async function runSteps(stepper: Stepper, start: string): Promise<void> {
   const { screen, client, meetingId } = stepper;
+  /** Which way the last move went: the next step slides in from that side. */
+  let travel: Travel = "forward";
+  /** What the arrow keys do on the step on screen. */
+  let keys: { article: HTMLElement; back: (() => void) | null; next: () => void } | null = null;
+  let moving = false;
+
+  const onKey = (event: KeyboardEvent) => {
+    if (!screen.isConnected) return window.removeEventListener("keydown", onKey);
+    // Only while the step's card is on screen: not on what a finished meeting shows next.
+    if (!keys?.article.isConnected || moving || document.querySelector("dialog[open]")) return;
+    const move = arrowMove(event, keyTarget(event.target));
+    const run = move === "back" ? keys.back : move === "next" ? keys.next : null;
+    if (!run) return;
+    event.preventDefault();
+    run();
+  };
+  window.addEventListener("keydown", onKey);
 
   const go = async (step: string) => {
     stepper.reached.push(await client.reachStep(meetingId, step));
@@ -86,6 +111,8 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     const back = index > 0 ? steps[index - 1]! : null;
     const next = page.nextStep ?? (index >= 0 && index + 1 < steps.length ? steps[index + 1]! : null);
     async function leave(target: string | null, check: boolean, jump = false, skipping = false): Promise<void> {
+      travel = check || skipping || jump ? "forward" : "back";
+      moving = true;
       try {
         if (skipping) await page.skip?.run?.();
         await page.save?.();
@@ -107,33 +134,41 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
         await go(target);
       } catch (error) {
         problem.say(String(error));
+      } finally {
+        moving = false;
       }
     }
     const label = stepper.label?.(step) ?? null;
     const words = stepper.words?.(step) ?? [];
+    const goBack = back ? () => void leave(back, false) : null;
+    const goOn = () => void leave(next, true);
     const article = h(
       "article",
-      { class: `step step-${step.replace(/:.*/, "")}` },
+      { class: `step step-${step.replace(/:.*/, "")} panel` },
       stepper.corner?.() ?? null,
       label ? h("p", { class: "step-day" }, label) : null,
       page.heading ? h("h1", {}, page.heading) : null,
       (page.lines ?? []).map((line) => h("p", { class: "script" }, linked(line, words))),
       page.body,
-      h(
-        "footer",
-        { class: "step-footer" },
-        back ? button(t("stepper.back"), () => void leave(back, false), { icon: ArrowLeft, className: "button quiet" }) : h("span", {}),
-        h(
-          "span",
-          { class: "step-onward" },
-          page.aside ?? null,
-          page.skip ? button(page.skip.text, () => void leave(next, false, false, true), { className: "button quiet" }) : null,
-          button(page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : t("stepper.continue")), () => void leave(next, true), { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" }),
-        ),
-      ),
       problem.element,
     );
-    fill(screen, article);
+    // Back and Continue sit outside the card, so they never scroll away with it.
+    const frame = h(
+      "div",
+      { class: "slide-frame" },
+      h("div", { class: "slide-side slide-side-back" }, goBack ? button(t("stepper.back"), goBack, { icon: ArrowLeft, className: "button quiet" }) : null),
+      article,
+      h(
+        "div",
+        { class: "slide-side step-onward" },
+        button(page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : t("stepper.continue")), goOn, { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" }),
+        page.skip ? button(page.skip.text, () => void leave(next, false, false, true), { className: "button quiet" }) : null,
+        page.aside ?? null,
+      ),
+    );
+    fill(screen, frame);
+    keys = { article, back: goBack, next: goOn };
+    if (arrived) slideIn(article, travel);
     // DEV-TOOLS (ADR-0029): temporary.
     if (import.meta.env.DEV) devStep.current = { article, redraw: async () => (await page.save?.(), await draw(step, false)) };
     screen.querySelector<HTMLElement>("[autofocus], textarea, input")?.focus();
@@ -142,4 +177,13 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
 
   if (stepper.reached.length === 0) await go(start);
   else await draw(start, false);
+}
+
+/** What an arrow key pressed on `target` is for: typing, a control that moves by arrows, or nothing. */
+function keyTarget(target: EventTarget | null): KeyTarget {
+  if (!(target instanceof HTMLElement)) return "other";
+  if (target.isContentEditable || target.closest("textarea, select, [contenteditable]")) return "field";
+  if (target instanceof HTMLInputElement) return ["checkbox", "radio", "button", "submit", "reset"].includes(target.type) ? "other" : "field";
+  if (target.closest("[role=slider], [role=radiogroup], [role=listbox], [role=menu], [role=grid]")) return "arrows";
+  return "other";
 }

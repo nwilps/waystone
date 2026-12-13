@@ -33,6 +33,8 @@
  * it doesn't know is kept and written back as it was found.
  */
 
+import { currentDay } from "../logic/today.ts";
+
 export type Action = "delete" | "merge" | "move" | "change";
 export const ACTIONS: readonly Action[] = ["delete", "merge", "move", "change"];
 
@@ -191,7 +193,7 @@ function actionOf(written: string): { action: string; target: string | null } {
   return { action: words || "change", target: null };
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = currentDay;
 
 export function parseChangeList(text: string): ChangeList {
   if (text.trim() === "") return emptyChangeList();

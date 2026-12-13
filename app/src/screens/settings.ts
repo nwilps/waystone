@@ -1,6 +1,6 @@
 /**
  * Settings (ADR-0015): your name and birthday, the faith and spirituality
- * preference (ADR-0021), your areas, goals and Signals,
+ * preference (ADR-0021), light or dark (docs/design/visual-pass.md), your areas, goals and Signals,
  * where reports are written (ADR-0002), and the backups (ADR-0001, ADR-0014).
  *
  * Goals change here like anywhere: a dated new version, with a reason the
@@ -13,8 +13,10 @@ import type { Client } from "../data/client.ts";
 import { devSettingsSection } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import { copyFrom } from "../logic/copy.ts";
 import { backupWords } from "../logic/notices.ts";
+import { APPEARANCES, appearanceOf, type Appearance } from "../logic/theme.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
+import { applyAppearance } from "../ui/theme.ts";
 import { faithPicker } from "./faith-picker.ts";
 import { planEditor } from "./plan-editor.ts";
 import { preferenceIn } from "./questions.ts";
@@ -24,15 +26,17 @@ const t = copyFrom("interface/everyday.txt");
 export function settingsDialog(client: Client, today: Day, onboarded: boolean, onChanged: () => void): void {
   const dialog = openDialog(t("settings.title"), onChanged);
   const you = h("section", { class: "settings-section" });
+  const looks = h("section", { class: "settings-section" });
   const reports = h("section", { class: "settings-section" });
   const backups = h("section", { class: "settings-section" });
   // Areas, goals and Signals are first set up at the first meeting.
   const plan = onboarded
     ? planEditor({ client, today })
     : h("section", { class: "settings-section" }, h("h3", {}, t("settings.plan")), h("p", { class: "quiet" }, t("settings.plan-none")));
-  dialog.body.append(you, plan, reports, backups);
-  dialog.body.append(devSettingsSection(client)); // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
+  dialog.body.append(you, looks, plan, reports, backups);
+  dialog.body.append(devSettingsSection(client, today, dialog.close)); // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
   void drawYou(client, you);
+  void drawAppearance(client, looks);
   void drawReports(client, reports);
   void drawBackups(client, backups, today);
 }
@@ -60,6 +64,35 @@ async function drawYou(client: Client, section: HTMLElement): Promise<void> {
     void client.setFaith(picked.faith, picked.tradition).then(() => problem.say(null), (e) => problem.say(String(e))),
   );
   fill(section, h("h3", {}, t("settings.you")), h("label", { class: "field" }, t("settings.name") + " ", name), h("label", { class: "field" }, t("settings.birthday") + " ", birthday), faith, problem.element);
+}
+
+/** System, Light or Dark: shown as soon as it is picked, and kept. */
+async function drawAppearance(client: Client, section: HTMLElement): Promise<void> {
+  let current = appearanceOf((await client.getSettings()).appearance);
+  const problem = note();
+  const words: Readonly<Record<Appearance, string>> = { system: t("settings.appearance-system"), light: t("settings.appearance-light"), dark: t("settings.appearance-dark") };
+  const choices = APPEARANCES.map((appearance) => {
+    const choice = button(words[appearance], async () => {
+      const before = current;
+      current = appearance;
+      show();
+      applyAppearance(appearance);
+      try {
+        await client.setAppearance(appearance);
+        problem.say(null);
+      } catch (error) {
+        current = before;
+        show();
+        applyAppearance(before);
+        problem.say(String(error));
+      }
+    }, { className: "segment" });
+    choice.dataset.appearance = appearance;
+    return choice;
+  });
+  const show = () => choices.forEach((choice) => choice.setAttribute("aria-pressed", String(choice.dataset.appearance === current)));
+  show();
+  fill(section, h("h3", {}, t("settings.appearance")), h("div", { class: "segmented appearance", role: "group", "aria-label": t("settings.appearance") }, choices), problem.element);
 }
 
 async function drawReports(client: Client, section: HTMLElement): Promise<void> {

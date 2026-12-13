@@ -35,7 +35,7 @@ export function stoneLaid(screen: HTMLElement, client: Client, meetingId: string
     screen,
     h(
       "article",
-      { class: "step step-laid" },
+      { class: "step step-laid panel" },
       h("h1", {}, heading),
       cairn(large ? 3 : 1),
       extra,

@@ -2138,7 +2138,7 @@ pub fn keep_report(
 // ---------------------------------------------------------------- settings
 
 /// Local settings (ADR-0001): they stay on this device and never sync.
-#[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     /// Where reports are written; none until the user picks one.
@@ -2147,7 +2147,25 @@ pub struct Settings {
     pub early_meetings: bool,
     /// Whether the first check-in has offered Signals yet.
     pub signals_offered: bool,
+    /// Light, dark, or following the system's setting: one of `APPEARANCES`.
+    pub appearance: String,
 }
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            report_folder: None,
+            early_meetings: false,
+            signals_offered: false,
+            appearance: SYSTEM_APPEARANCE.to_string(),
+        }
+    }
+}
+
+/// What Settings offers for light and dark; the first follows the system.
+pub const APPEARANCES: [&str; 3] = [SYSTEM_APPEARANCE, "light", "dark"];
+const SYSTEM_APPEARANCE: &str = "system";
+const APPEARANCE: &str = "appearance";
 
 const SIGNALS_OFFERED: &str = "signals_offered";
 const REPORT_FOLDER: &str = "report_folder";
@@ -2180,6 +2198,9 @@ pub fn settings(connection: &Connection) -> Result<Settings> {
         report_folder: setting(connection, REPORT_FOLDER)?,
         early_meetings: setting(connection, EARLY_MEETINGS)?.as_deref() == Some("1"),
         signals_offered: setting(connection, SIGNALS_OFFERED)?.as_deref() == Some("1"),
+        appearance: setting(connection, APPEARANCE)?
+            .filter(|value| APPEARANCES.contains(&value.as_str()))
+            .unwrap_or_else(|| SYSTEM_APPEARANCE.to_string()),
     })
 }
 
@@ -2197,6 +2218,19 @@ pub fn set_report_folder(connection: &Connection, folder: Option<&str>) -> Resul
 
 pub fn set_early_meetings(connection: &Connection, on: bool) -> Result<Settings> {
     set_setting(connection, EARLY_MEETINGS, on.then_some("1"))?;
+    settings(connection)
+}
+
+/// Sets light, dark or the system's own. Following the system is the default, so it is stored as nothing.
+pub fn set_appearance(connection: &Connection, appearance: &str) -> Result<Settings> {
+    if !APPEARANCES.contains(&appearance) {
+        return Err("Waystone can only be light, dark, or follow the system.".into());
+    }
+    set_setting(
+        connection,
+        APPEARANCE,
+        (appearance != SYSTEM_APPEARANCE).then_some(appearance),
+    )?;
     settings(connection)
 }
 
@@ -2750,6 +2784,19 @@ mod tests {
             set_report_folder(&connection, None).unwrap().report_folder,
             None
         );
+    }
+
+    #[test]
+    fn keeps_light_or_dark_and_follows_the_system_by_default() {
+        let connection = fresh();
+        assert_eq!(settings(&connection).unwrap().appearance, "system");
+        assert_eq!(set_appearance(&connection, "dark").unwrap().appearance, "dark");
+        assert_eq!(settings(&connection).unwrap().appearance, "dark");
+        assert_eq!(set_appearance(&connection, "light").unwrap().appearance, "light");
+        assert!(set_appearance(&connection, "sepia").is_err());
+        assert_eq!(settings(&connection).unwrap().appearance, "light");
+        assert_eq!(set_appearance(&connection, "system").unwrap().appearance, "system");
+        assert_eq!(setting(&connection, APPEARANCE).unwrap(), None);
     }
 
     #[test]
