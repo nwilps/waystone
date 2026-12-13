@@ -43,8 +43,8 @@ Don't build ahead of the design.
   onboarding starts small: one goal an area, or none, watched), 0028 (the onboarding's second
   round: goal cards, rating targets, merged screens), 0030 (the first visual pass: light and dark,
   faces, cards, the dashboard's cards and pills, meeting slides and their arrow keys, motion), 0031
-  (preview a date, temporary: `currentDay()` in `app/src/logic/today.ts` is the only clock for
-  today, and while a day is previewed the data client refuses every write).
+  (preview a date, temporary and dev mode only: `currentDay()` in `app/src/logic/today.ts` is the
+  only clock for today, and while a day is previewed the data client refuses every write).
 
 A new decision gets a new ADR, numbered next, saying who decided it and when. An ADR that changes an
 earlier one says so at its top, and the earlier one gets a line pointing at it.
@@ -64,7 +64,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 
 - `npm run app` — the app, through `tauri dev`.
 - `npm run app:dev` — the same with the temporary dev tools on (DEV-TOOLS, ADR-0022): reset a
-  meeting, wipe everything, the flow map, the wording editor (ADR-0027), Edit words (ADR-0029).
+  meeting, wipe everything, the flow map, the wording editor (ADR-0027), Edit words (ADR-0029),
+  Preview a date (ADR-0031).
   Don't build on them; they are to be deleted.
 - `npm test` — every TypeScript test (`vitest run`).
 - `npm run typecheck` — `tsc --noEmit`.

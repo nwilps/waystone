@@ -32,9 +32,9 @@ export class PreviewRefusal extends Error {}
 
 export function createClient(send: Invoke = tauriInvoke) {
   const invoke: Invoke = (command, args) => {
-    // Preview a date (ADR-0031): nothing done on a previewed day is kept.
+    // Preview a date (ADR-0031, dev mode only): nothing done on a previewed day is kept.
     // Anything not known to only read is refused, a new command included.
-    if (isPreviewing() && !onlyReads(command)) return Promise.reject(new PreviewRefusal(t("preview.not-saved")));
+    if (import.meta.env.DEV && isPreviewing() && !onlyReads(command)) return Promise.reject(new PreviewRefusal(t("dev.preview-not-kept")));
     return send(command, import.meta.env.DEV && devSend.clean && args ? devSend.clean(args) : args);
   };
   return {

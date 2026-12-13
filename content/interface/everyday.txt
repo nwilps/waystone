@@ -375,24 +375,24 @@ Backups
 [settings.no-backups]
 No copies yet. One is made each day you open Waystone.
 
-[settings.preview]
+# ---- preview a date (ADR-0031): dev mode only, temporary, while the goals haven't started
+
+[dev.preview]
 Preview a date
 
-[settings.preview-label]
+[dev.preview-label]
 The day to preview
 
-[settings.preview-show]
+[dev.preview-show]
 Preview this day
 
-# ---- preview a date (ADR-0031): temporary, while the goals haven't started
-
-[preview.previewing]
+[dev.preview-note]
 Previewing {date}. Nothing you do is kept.
 
-[preview.back-to-today]
+[dev.preview-back]
 Back to today
 
-[preview.not-saved]
+[dev.preview-not-kept]
 Not kept: Waystone is previewing another day. Go back to today to make changes.
 
 # ---- past

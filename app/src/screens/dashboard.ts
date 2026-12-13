@@ -11,18 +11,19 @@
  * holds the button that starts the first meeting, or carries on with it at
  * the step it was left on.
  *
- * While a date is previewed (ADR-0031) the dashboard shows that day, says so
- * under the title, and only looks: nothing starts a meeting, adds a task or
+ * While a date is previewed (ADR-0031, dev mode only) the dashboard shows that
+ * day, says so under the title, and only looks: nothing starts a meeting, adds a task or
  * logs a check-in, and the data client refuses any write that gets through.
  */
-import { ArrowRight, CalendarDays, Eye, History, ListTodo, Settings, SkipForward, Undo2 } from "lucide";
+import { ArrowRight, CalendarDays, History, ListTodo, Settings, SkipForward } from "lucide";
 import type { Client } from "../data/client.ts";
 import { devButton } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
+import { previewNote } from "../dev/preview.ts"; // DEV-TOOLS (ADR-0031): temporary.
 import type { Meeting, Onboarding } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { meetingStatus, meetingWords, type MeetingSlot, type MeetingStatus } from "../logic/meetings.ts";
 import { backupWords } from "../logic/notices.ts";
-import { currentDay, isPreviewing, setPreviewDate } from "../logic/today.ts";
+import { currentDay, isPreviewing } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, h, icon, longDay, note } from "../ui/dom.ts";
 import { panel } from "../ui/panel.ts";
@@ -116,7 +117,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         title(),
         // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
         backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
-        previewing ? previewNote(today, back) : null,
+        import.meta.env.DEV ? previewNote(back) : null, // DEV-TOOLS (ADR-0031): temporary; nothing unless previewing.
       ),
       panel(t("dashboard.next-meeting"), [h("div", { class: "meeting-call" }, call), problem.element], { className: "meeting-panel" }),
       // One memory a day, and a way to add one any time (ADR-0024).
@@ -135,19 +136,6 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
       ),
     ),
-  );
-}
-
-/** Previewing a date (ADR-0031), said quietly under the title, with the way back to today. */
-function previewNote(day: string, back: () => void): HTMLElement {
-  return h(
-    "p",
-    { class: "quiet preview-note", role: "status" },
-    h("span", { class: "icon-text" }, icon(Eye), t("preview.previewing", { date: longDay(day) })),
-    button(t("preview.back-to-today"), () => {
-      setPreviewDate(null);
-      back();
-    }, { icon: Undo2, className: "button quiet" }),
   );
 }
 
