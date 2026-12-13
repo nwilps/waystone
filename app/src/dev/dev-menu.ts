@@ -5,7 +5,8 @@
  *
  * The menu resets the current meeting or wipes everything (a backup is made
  * first, by the shell), opens the flow map or the wording editor (ADR-0027),
- * turns Edit words on and off (ADR-0029), and leaves a scratch run. The
+ * turns Edit words on and off (ADR-0029, also by its shortcut, from anywhere),
+ * and leaves a scratch run. The
  * shell refuses every one of these outside dev mode, whatever the page shows.
  *
  * Two locks keep it from real use. In a build for real use
@@ -17,6 +18,7 @@
  */
 import { Map as MapIcon, PenLine, RotateCcw, TextCursorInput, Trash2, Wrench } from "lucide";
 import type { Client } from "../data/client.ts";
+import { devStep } from "../screens/stepper.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { renderFlowMap } from "./flow-screen.ts";
@@ -33,12 +35,22 @@ interface DevContext {
 }
 
 let context: DevContext | null = null;
+/** Draws the Dev menu again while it is open. */
+let redrawMenu: (() => void) | null = null;
 
 export const CONFIRM = "This can't be undone, though a backup is saved first.";
 
 /** The wording tools, loaded only in a dev build: a build for real use has no way to them. */
 const wordingEditor = () => (import.meta.env.DEV ? import("./wording-screen.ts") : Promise.reject(new Error("The dev tools are off.")));
 const editWords = () => (import.meta.env.DEV ? import("./edit-words.ts") : Promise.reject(new Error("The dev tools are off.")));
+
+/** Draws again whatever is on screen, for Edit words' shortcut: a meeting's step where it stands, else the dashboard; and the Dev menu, if open. */
+function redrawHere(): void {
+  const step = devStep.current;
+  if (step?.article.isConnected) void step.redraw().catch(() => context?.restart());
+  else context?.restart();
+  redrawMenu?.();
+}
 
 async function status(client: Client): Promise<DevStatus | null> {
   try {
@@ -59,11 +71,12 @@ export function devButton(root: HTMLElement, client: Client, restart: () => void
     if (!found) return;
     scratchBanner(found.scratch, client, restart);
     slot.append(button("Dev", () => void openDevMenu(), { icon: Wrench, className: "button quiet" }));
+    const words = await editWords();
+    words.listenForShortcut(client, redrawHere);
     // After the paper is loaded again: the wording editor where it was (ADR-0027), Edit words still on (ADR-0029).
     const wording = await wordingEditor();
     const reopen = wording.reopenWanted();
     if (reopen) return void wording.renderWordingEditor(root, client, restart, reopen);
-    const words = await editWords();
     if (words.wantedOn() && !words.editWordsOn()) words.turnOn(client, () => context?.restart());
   });
   return slot;
@@ -84,7 +97,7 @@ export function devSettingsSection(client: Client): HTMLElement {
 async function openDevMenu(): Promise<void> {
   if (!context) return;
   const { client } = context;
-  const dialog = openDialog("Dev");
+  const dialog = openDialog("Dev", () => (redrawMenu = null));
   const draw = async (outcome: DevOutcome | null = null) => {
     const found = await status(client);
     const problem = note();
@@ -165,17 +178,18 @@ async function openDevMenu(): Promise<void> {
         h(
           "li",
           { class: "plan-item" },
-          h("span", {}, "Edit words", h("span", { class: "entry-detail" }, words.editWordsOn() ? " On. Click any words in the app to change them where they stand." : " Use the app as usual, and click any words to change them where they stand.")),
+          h("span", {}, "Edit words", h("span", { class: "entry-detail" }, words.editWordsOn() ? " On. Click any words in the app to change them where they stand." : " Use the app as usual, and click any words to change them where they stand.", ` ${words.SHORTCUT} turns it on and off from anywhere, inside a meeting too.`)),
           button(words.editWordsOn() ? "Turn off" : "Turn on", () => {
             closeOthers();
             if (words.editWordsOn()) words.turnOff();
             else words.turnOn(client, () => context?.restart());
-          }, { icon: TextCursorInput, className: "button quiet", label: words.editWordsOn() ? "Turn off Edit words" : "Turn on Edit words" }),
+          }, { icon: TextCursorInput, className: "button quiet", label: `${words.editWordsOn() ? "Turn off Edit words" : "Turn on Edit words"} (${words.SHORTCUT})` }),
         ),
       ),
       confirm,
       problem.element,
     );
   };
+  redrawMenu = () => void draw();
   await draw();
 }

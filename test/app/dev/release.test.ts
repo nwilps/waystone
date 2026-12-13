@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { EDIT_WORDS_ID } from "../../../app/src/dev/edit-words.ts";
+import { EDIT_WORDS_ID, SHORTCUT } from "../../../app/src/dev/edit-words.ts";
 
 /*
  * DEV-TOOLS (ADR-0029): a build for real use has no way to Edit words or the
@@ -16,8 +16,8 @@ import { EDIT_WORDS_ID } from "../../../app/src/dev/edit-words.ts";
  * started with `npm run app:dev`, is tested by `cargo test` (dev_wording.rs).
  */
 
-/** Strings only the wording tools contain: Edit words' bar, its words, the editor's search. */
-const TOOLS = [EDIT_WORDS_ID, "Edit words is on.", "dev-wording-search", "Search every word"];
+/** Strings only the wording tools contain: Edit words' bar, its words, its shortcut and the key it listens for, the editor's search. */
+const TOOLS = [EDIT_WORDS_ID, "Edit words is on.", SHORTCUT, "KeyE", "listenForShortcut", "dev-wording-search", "Search every word"];
 
 const scratch = mkdtempSync(join(tmpdir(), "waystone-build-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));

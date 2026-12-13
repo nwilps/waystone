@@ -5,7 +5,8 @@
  * with the line as written, `{placeholders}` and all, and Save writes that
  * one line back into its file in `content/`, checked by the same rules as
  * the wording editor. The paper shows the new words as they are typed.
- * Hold Alt to click through to the app. Temporary.
+ * Hold Alt to click through to the app. Ctrl+Shift+E turns it on and off
+ * from anywhere, inside a meeting or a dialog too. Temporary.
  *
  * How words are traced: while it is on, every line of words is read with
  * invisible marks around it (`marks.ts`). As the paper draws, the marks are
@@ -29,6 +30,12 @@ import { applyEdits, entriesOf, kindOf, type Entry } from "./wording.ts";
 
 /** The bar's id while Edit words is on. Also what the build test looks for: a build for real use must not contain it. */
 export const EDIT_WORDS_ID = "dev-edit-words-bar";
+/**
+ * The keys that turn Edit words on and off from anywhere: no screen uses
+ * Ctrl+Shift+E (the stepper has no keys, the felt slider takes arrows, Page
+ * Up and Down, Home and End, and Escape closes things).
+ */
+export const SHORTCUT = "Ctrl+Shift+E";
 /** Kept for the session, so a reload opens with Edit words still on. */
 const STORED = "waystone-edit-words";
 
@@ -365,7 +372,7 @@ export function turnOn(client: Client, restart: () => void): void {
     h("span", { class: "dev-ew-title" }, "Edit words is on."),
     h("span", { class: "quiet" }, "Click any words to change them. Hold Alt to use the app."),
     status,
-    button("Turn off Edit words", () => turnOff(), { icon: X, className: "button quiet" }),
+    button(`Turn off Edit words (${SHORTCUT})`, () => turnOff(), { icon: X, className: "button quiet" }),
   );
   document.body.append(bar);
   const stopWatching = watch(document.body);
@@ -376,7 +383,8 @@ export function turnOn(client: Client, restart: () => void): void {
   restart();
 }
 
-export function turnOff(): void {
+/** Turns Edit words off, and draws the paper again: with `redraw` if given, else as it was turned on. */
+export function turnOff(redraw?: () => void): void {
   if (!state) return;
   const { restart, stopWatching, bar } = state;
   editor?.cancel();
@@ -389,7 +397,7 @@ export function turnOff(): void {
   state = null;
   keep(false);
   stopMarking();
-  restart();
+  (redraw ?? restart)();
 }
 
 // ---------------------------------------------------------------- the editor beside the words
@@ -502,4 +510,32 @@ function openEditor(targets: readonly Target[]): void {
     ),
     h("div", { class: "actions" }, button("Cancel", () => cancel(), { icon: X, className: "button quiet" })),
   );
+}
+
+// ---------------------------------------------------------------- the shortcut
+
+let shortcut: { client: Client; redraw: () => void } | null = null;
+
+export const isShortcut = (event: KeyboardEvent) => event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && (event.code === "KeyE" || event.key.toLowerCase() === "e");
+
+/** Caught first, on the way down, so neither a box being typed in nor a dialog keeps it. */
+const onShortcut = (event: KeyboardEvent) => {
+  if (!shortcut || !isShortcut(event)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.repeat) return;
+  if (state) turnOff(shortcut.redraw);
+  else turnOn(shortcut.client, shortcut.redraw);
+};
+
+/** Listens for the shortcut; `redraw` draws again whatever is on screen. Called each time the dashboard draws. */
+export function listenForShortcut(client: Client, redraw: () => void): void {
+  if (!shortcut) window.addEventListener("keydown", onShortcut, true);
+  shortcut = { client, redraw };
+}
+
+/** Stops listening: for the tests. */
+export function stopListening(): void {
+  window.removeEventListener("keydown", onShortcut, true);
+  shortcut = null;
 }

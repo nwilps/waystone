@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { copyFrom } from "../../../app/src/logic/copy.ts";
 
 /*
  * DEV-TOOLS (ADR-0029), temporary: Edit words in a simulated page. The
@@ -160,7 +161,11 @@ describe("Edit words", () => {
     Element.prototype.scrollIntoView ??= () => {};
   });
   afterEach(async () => {
-    (await import("../../../app/src/dev/edit-words.ts")).turnOff();
+    const words = await import("../../../app/src/dev/edit-words.ts");
+    words.turnOff();
+    // Turning off draws the dashboard again, which listens again once the shell answers.
+    await tick(50);
+    words.stopListening();
   });
 
   it("is offered only in dev mode, and outside it the shell refuses to write", async () => {
@@ -188,7 +193,8 @@ describe("Edit words", () => {
     expect(contentText(everydayFile)).toMatch(MARKS);
     expect($("#dev-edit-words-bar")).not.toBeNull();
     expect(document.body.innerHTML).not.toMatch(MARKS);
-    await clickText("Turn off Edit words");
+    const { SHORTCUT } = await import("../../../app/src/dev/edit-words.ts");
+    await clickText(`Turn off Edit words (${SHORTCUT})`);
     expect($("#dev-edit-words-bar")).toBeNull();
     expect(contentText(everydayFile)).not.toMatch(MARKS);
     expect(contentText(everydayFile)).toBe(disk(everydayFile));
@@ -291,5 +297,74 @@ describe("Edit words", () => {
     expect(marked).toMatch(MARKS);
     await createClient().saveDraft("example", marked);
     expect(calls.every(([, args]) => !MARKS.test(JSON.stringify(args ?? {})))).toBe(true);
+  });
+
+  it("turns on and off by its shortcut inside a meeting, with focus in a text box, staying on the step", async () => {
+    reset(true);
+    handlers.save_draft = () => null;
+    await dashboard();
+    const { SHORTCUT } = await import("../../../app/src/dev/edit-words.ts");
+    const t = copyFrom("interface/everyday.txt");
+    await clickText(t("dashboard.first-meeting-start"), $(".dashboard"));
+    await tick(50);
+    const step = () => $(".onboarding article.step");
+    expect(step()).not.toBeNull();
+    const heading = step().querySelector("h1")?.textContent;
+    let field = step().querySelector<HTMLInputElement | HTMLTextAreaElement>("textarea, input[type=text]");
+    if (!field) step().append((field = document.createElement("textarea")));
+    field.focus();
+    let typed = 0;
+    field.addEventListener("keydown", () => typed++);
+    const shortcut = (at: Element) => {
+      const event = new KeyboardEvent("keydown", { key: "E", code: "KeyE", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
+      at.dispatchEvent(event);
+      return event;
+    };
+
+    const on = shortcut(field);
+    await tick(50);
+    expect(on.defaultPrevented).toBe(true);
+    expect(typed).toBe(0);
+    expect($("#dev-edit-words-bar")).not.toBeNull();
+    expect(byText(`Turn off Edit words (${SHORTCUT})`, $("#dev-edit-words-bar"))).toBeTruthy();
+    // Still in the meeting, on the same step, drawn again with its words traced.
+    expect($(".dashboard")).toBeNull();
+    expect(step().querySelector("h1")?.textContent).toBe(heading);
+    expect(document.body.innerHTML).not.toMatch(MARKS);
+
+    const box = step().querySelector<HTMLInputElement | HTMLTextAreaElement>("textarea, input[type=text]") ?? step().appendChild(document.createElement("textarea"));
+    box.focus();
+    shortcut(box);
+    await tick(50);
+    expect($("#dev-edit-words-bar")).toBeNull();
+    expect($(".dashboard")).toBeNull();
+    expect(step().querySelector("h1")?.textContent).toBe(heading);
+    // Other keys with Ctrl and Shift are left to the app.
+    const other = new KeyboardEvent("keydown", { key: "F", code: "KeyF", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
+    box.dispatchEvent(other);
+    expect(other.defaultPrevented).toBe(false);
+    expect($("#dev-edit-words-bar")).toBeNull();
+  });
+
+  it("turns on by its shortcut from a dialog, and the Dev menu shows the shortcut and follows it", async () => {
+    reset(true);
+    await dashboard();
+    const { SHORTCUT } = await import("../../../app/src/dev/edit-words.ts");
+    await clickText("Dev", $(".dashboard"));
+    const row = () => [...$("dialog[open]").querySelectorAll("li")].find((li) => li.textContent!.startsWith("Edit words"))!;
+    expect(row().textContent).toContain(SHORTCUT);
+    expect(row().querySelector("button")!.getAttribute("aria-label")).toContain(SHORTCUT);
+    $("dialog[open]").dispatchEvent(new KeyboardEvent("keydown", { key: "E", code: "KeyE", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    await tick(50);
+    expect($("#dev-edit-words-bar")).not.toBeNull();
+    expect(byText("Turn off", row())).toBeTruthy();
+  });
+
+  it("has no shortcut outside dev mode", async () => {
+    reset(false);
+    await dashboard();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "E", code: "KeyE", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    await tick(50);
+    expect($("#dev-edit-words-bar")).toBeNull();
   });
 });

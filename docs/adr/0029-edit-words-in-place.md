@@ -13,6 +13,13 @@ Edit words lets Noah use the app as usual and change any words where they stand.
 Only in dev mode (`npm run app:dev`): Dev, then Edit words, Turn on. A bar at the bottom right says
 it is on and has Turn off. It stays on for the session, through a reload.
 
+The Dev menu can't be reached inside a meeting, so **Ctrl+Shift+E** turns Edit words on and off from
+anywhere: a meeting, a dialog, a box being typed in. Inside a meeting the step is saved and drawn
+again where it stands; elsewhere the dashboard is. No screen uses the combination (the felt slider
+takes the arrows, Page Up and Down, Home and End; Escape closes things; Back and Continue have no
+keys). The bar's Turn off and the Dev menu name it. Like the rest, a build for real use doesn't
+contain it (`release.test.ts`). Asked for by Noah on 2026-12-12.
+
 ## How it works
 
 - **Hover** outlines the words under the pointer. **Click** opens a small editor beside them with
