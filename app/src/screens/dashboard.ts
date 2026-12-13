@@ -1,10 +1,12 @@
 /**
- * The home screen (ADR-0015): a greeting, today's check-in with this week's
+ * The home screen (ADR-0015): the title, today's check-in with this week's
  * plain counts (ADR-0010), the countdown to the next meeting, a memory of
- * the day (ADR-0024), and the check-in calendar. Settings, the Past view and Add task open as dialogs.
+ * the day (ADR-0024), the day's Signals and tasks, and the check-in
+ * calendar, each on a panel (docs/design/visual-pass.md). Settings, the Past
+ * view and Add task open as dialogs.
  *
  * A fresh install opens here too (ADR-0017). Until the first meeting (the
- * onboarding, ADR-0012) is finished, the greeting has no name, the check-in
+ * onboarding, ADR-0012) is finished, the check-in, Signals, tasks
  * and the calendar are empty, Add task is hidden, and the countdown's place
  * holds the button that starts the first meeting, or carries on with it at
  * the step it was left on.
@@ -19,6 +21,7 @@ import { backupWords } from "../logic/notices.ts";
 import { localDay } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, h, icon, longDay, note } from "../ui/dom.ts";
+import { panel } from "../ui/panel.ts";
 import { applyAppearance } from "../ui/theme.ts";
 import { title } from "../ui/title.ts";
 import { addTaskDialog } from "./add-task.ts";
@@ -45,8 +48,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     });
   }
   shownDay = today;
-  const [profile, meetings, settings, onboarding, skips, backupProblem] = await Promise.all([
-    client.getProfile(),
+  const [meetings, settings, onboarding, skips, backupProblem] = await Promise.all([
     client.listMeetings(),
     client.getSettings(),
     client.getOnboarding(),
@@ -80,7 +82,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     call = [firstMeetingButton(onboarding, () => void renderOnboarding(root, client, back).catch((e) => problem.say(String(e))))];
   }
 
-  const todayPanel = checkInPanel({ client, day: today, showCounts: true, onboarded, onChange: () => void calendar.refresh() });
+  const todayPanel = checkInPanel({ client, day: today, showCounts: true, onboarded, split: true, onChange: () => void calendar.refresh() });
   const calendar = checkInCalendar({
     client,
     today,
@@ -102,18 +104,20 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     h(
       "div",
       { class: `dashboard${opening ? " opening" : ""}` },
+      // The title's lane across the top: nothing beside it but Next meeting, top right.
       h(
         "header",
         { class: "brand" },
         title(),
-        h("h1", { class: "welcome" }, onboarded ? t("dashboard.welcome-name", { name: profile.name ?? t("dashboard.friend") }) : t("dashboard.welcome")),
         // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
         backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
       ),
-      h("section", { class: "panel meeting-panel", "aria-label": t("dashboard.next-meeting") }, h("h3", {}, t("dashboard.next-meeting")), h("div", { class: "meeting-call" }, call), problem.element),
+      panel(t("dashboard.next-meeting"), [h("div", { class: "meeting-call" }, call), problem.element], { className: "meeting-panel" }),
       // One memory a day, and a way to add one any time (ADR-0024).
-      h("div", { class: "panel memory-panel" }, h("h3", {}, t("dashboard.memory-heading")), memoryOfTheDayCard(client, today)),
-      h("section", { class: "panel today-panel", "aria-label": t("dashboard.today-label") }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element),
+      panel(t("dashboard.memory-heading"), memoryOfTheDayCard(client, today), { scroll: true, className: "memory-panel" }),
+      panel(t("check-in.signals"), todayPanel.signals, { scroll: true, className: "signals-panel" }),
+      panel(t("dashboard.tasks-heading"), todayPanel.tasks, { scroll: true, className: "tasks-panel" }),
+      panel(h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element, { scroll: true, className: "today-panel", label: t("dashboard.today-label") }),
       calendar.element,
       h(
         "nav",

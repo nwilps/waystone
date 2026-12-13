@@ -6,6 +6,8 @@
  *
  * Used for today on the dashboard (with this week's plain counts, ADR-0010)
  * and for any past day in the calendar's dialog (without them, ADR-0016).
+ * On the dashboard the Signals and the tasks have panels of their own: with
+ * `split`, they go in `signals` and `tasks` instead of under the goals.
  * Before the first meeting is finished there is nothing to log yet, so it
  * shows only that, and an empty Signals section.
  */
@@ -26,6 +28,9 @@ const t = copyFrom("interface/everyday.txt");
 
 export interface CheckInPanel {
   readonly element: HTMLElement;
+  /** With `split`: the day's Signals, and its tasks by area. Empty otherwise. */
+  readonly signals: HTMLElement;
+  readonly tasks: HTMLElement;
   refresh(): Promise<void>;
 }
 
@@ -35,18 +40,21 @@ function weeklyAnchor(goal: Goal, day: Day): Day {
   return daysOf(week).find((d) => activeOn(goal, d)) ?? day;
 }
 
-export function checkInPanel(options: { client: Client; day: Day; showCounts: boolean; onboarded?: boolean; onChange?: () => void }): CheckInPanel {
+export function checkInPanel(options: { client: Client; day: Day; showCounts: boolean; onboarded?: boolean; split?: boolean; onChange?: () => void }): CheckInPanel {
   const { client, day } = options;
   const element = h("div", { class: "check-in" });
+  const signalsElement = h("div", { class: "check-in" });
+  const tasksElement = h("div", { class: "check-in" });
   const problem = note();
 
   const refresh = async () => {
     if (options.onboarded === false) {
-      fill(
-        element,
-        h("p", { class: "quiet" }, t("check-in.nothing-yet")),
-        h("section", { class: "area" }, h("h3", {}, t("check-in.signals")), h("p", { class: "quiet" }, t("check-in.no-signals"))),
-      );
+      const noSignals = h("p", { class: "quiet" }, t("check-in.no-signals"));
+      if (options.split) {
+        fill(element, h("p", { class: "quiet" }, t("check-in.nothing-yet")));
+        fill(signalsElement, noSignals);
+        fill(tasksElement, h("p", { class: "quiet" }, t("check-in.no-tasks")));
+      } else fill(element, h("p", { class: "quiet" }, t("check-in.nothing-yet")), h("section", { class: "area" }, h("h3", {}, t("check-in.signals")), noSignals));
       return;
     }
     const week = weekSpanOf(day);
@@ -159,20 +167,23 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
 
     const activeGoals = activeItems(goals, day);
     const dayTasks = tasksFor(tasks, day);
-    const sections = categories.flatMap((category) => {
-      const name = activeOn(category, day)?.name ?? latest(category)?.name ?? "";
-      const own = activeGoals.filter((g) => g.version.categoryId === category.id);
-      const ownTasks = dayTasks.filter((t) => t.version.categoryId === category.id);
-      if (own.length === 0 && ownTasks.length === 0) return [];
-      return [
-        h(
-          "section",
-          { class: "area" },
-          h("h3", {}, name),
-          h("ul", { class: "entries" }, own.map((g) => goalRow(g.item, g.version)), ownTasks.map((t) => taskRow(t.task))),
-        ),
-      ];
-    });
+    // Each area's goals, and its tasks unless they have a panel of their own.
+    const byArea = (goalsToo: boolean, tasksToo: boolean) =>
+      categories.flatMap((category) => {
+        const name = activeOn(category, day)?.name ?? latest(category)?.name ?? "";
+        const own = goalsToo ? activeGoals.filter((g) => g.version.categoryId === category.id) : [];
+        const ownTasks = tasksToo ? dayTasks.filter((t) => t.version.categoryId === category.id) : [];
+        if (own.length === 0 && ownTasks.length === 0) return [];
+        return [
+          h(
+            "section",
+            { class: "area" },
+            h("h3", {}, name),
+            h("ul", { class: "entries" }, own.map((g) => goalRow(g.item, g.version)), ownTasks.map((t) => taskRow(t.task))),
+          ),
+        ];
+      });
+    const sections = byArea(true, !options.split);
     const rated = new Map(ratings.map((r) => [r.signalId, r.rating]));
     const signalRows = activeItems(signals, day).map(({ item, version }) => {
       const rating = rated.get(item.id) ?? undefined;
@@ -187,8 +198,8 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     });
 
     // Signals are offered once, at the first check-in after the first meeting (ADR-0026).
-    const offer = options.showCounts && !settings.signalsOffered && activeItems(signals, day).length === 0 ? signalOffer(client, day, () => void refresh()) : null;
-    const nothing = sections.length === 0 && signalRows.length === 0;
+    const offer = options.showCounts && !settings.signalsOffered && activeItems(signals, day).length === 0 ? signalOffer(client, day, !options.split, () => void refresh()) : null;
+    const nothing = sections.length === 0 && (options.split || signalRows.length === 0);
     const firstStart = goals.map((g) => g.versions[0]?.effectiveOn).filter((d): d is string => !!d && d > day).sort()[0];
     fill(
       element,
@@ -198,14 +209,19 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
           ? h("p", { class: "quiet" }, t("check-in.nothing-today"))
           : null,
       sections,
-      signalRows.length > 0 ? h("section", { class: "area" }, h("h3", {}, t("check-in.signals")), h("ul", { class: "entries" }, signalRows)) : null,
-      offer,
+      options.split ? null : signalRows.length > 0 ? h("section", { class: "area" }, h("h3", {}, t("check-in.signals")), h("ul", { class: "entries" }, signalRows)) : null,
+      options.split ? null : offer,
       problem.element,
     );
+    if (options.split) {
+      const taskSections = byArea(false, true);
+      fill(signalsElement, signalRows.length > 0 ? h("ul", { class: "entries" }, signalRows) : offer ?? h("p", { class: "quiet" }, t("check-in.no-signals")));
+      fill(tasksElement, taskSections.length > 0 ? taskSections : h("p", { class: "quiet" }, t("check-in.no-tasks")));
+    }
   };
 
   void refresh();
-  return { element, refresh };
+  return { element, signals: signalsElement, tasks: tasksElement, refresh };
 }
 
 /** The Signals suggested at the first check-in, and room for the person's own. */
@@ -216,7 +232,7 @@ export const SUGGESTED_SIGNALS = ["Energy", "Mood", "Sleep"] as const;
  * or named, then rated each day from here. "Not now" is a fine answer; it
  * isn't asked again, and Signals can be added in Settings.
  */
-function signalOffer(client: Client, day: Day, onDone: () => void): HTMLElement {
+function signalOffer(client: Client, day: Day, headed: boolean, onDone: () => void): HTMLElement {
   const picked = new Set<string>();
   const problem = note();
   const own = h("input", { type: "text", "aria-label": t("check-in.own-signal-label"), placeholder: t("check-in.own-signal-placeholder") });
@@ -243,7 +259,7 @@ function signalOffer(client: Client, day: Day, onDone: () => void): HTMLElement 
   return h(
     "section",
     { class: "area signal-offer" },
-    h("h3", {}, t("check-in.signals")),
+    headed ? h("h3", {}, t("check-in.signals")) : null,
     h("p", { class: "script" }, t("check-in.signal-explained")),
     h("p", { class: "quiet" }, t("check-in.signal-offer")),
     h("div", { class: "segmented", role: "group", "aria-label": t("check-in.suggested-label") }, tiles),

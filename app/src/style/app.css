@@ -38,7 +38,6 @@ h1,
 h2,
 .script,
 .memory,
-.welcome,
 textarea,
 blockquote {
   font-family: var(--face-reading);
@@ -415,7 +414,7 @@ textarea.writing {
   min-width: 0;
 }
 
-.dashboard > .panel {
+.dashboard > .panel-scroll {
   overflow: var(--dashboard-panel-overflow);
 }
 
@@ -437,6 +436,7 @@ textarea.writing {
   gap: var(--space-small);
 }
 
+/* The title's lane: the art at its full height, with nothing else in it but Next meeting. */
 .brand {
   grid-area: brand;
   display: flex;
@@ -445,22 +445,47 @@ textarea.writing {
   padding: var(--space-small) var(--space-small) 0;
 }
 
-.welcome {
-  font-size: var(--size-step-heading);
+.meeting-panel,
+.memory-panel,
+.signals-panel,
+.tasks-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
 }
 
 .meeting-panel {
   grid-area: meeting;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-gap);
+  align-self: start;
+}
+
+/* The lane never gives up height to the cards under it. */
+.brand,
+.meeting-panel {
+  min-height: auto;
+}
+
+.skip-form[hidden] {
+  display: none;
 }
 
 .memory-panel {
   grid-area: memory;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-gap);
+  max-height: var(--height-memory-panel-max);
+  overflow: auto;
+}
+
+.signals-panel {
+  grid-area: signals;
+}
+
+/* One to ten on one line in the side column. */
+.signals-panel .segment {
+  padding-inline: var(--space-tight);
+}
+
+.tasks-panel {
+  grid-area: tasks;
 }
 
 .today-panel {
@@ -468,7 +493,7 @@ textarea.writing {
   display: flex;
   flex-direction: column;
   gap: var(--space-large);
-  padding: var(--space-card-large);
+  padding: var(--space-today-panel);
 }
 
 .today-panel > h2 {
@@ -516,6 +541,14 @@ textarea.writing {
 
 .dashboard.opening > :nth-child(6) {
   animation-delay: calc(var(--delay-card-step) * 3);
+}
+
+.dashboard.opening > :nth-child(7) {
+  animation-delay: calc(var(--delay-card-step) * 3.5);
+}
+
+.dashboard.opening > :nth-child(8) {
+  animation-delay: calc(var(--delay-card-step) * 4);
 }
 
 @keyframes card-in {
@@ -580,22 +613,23 @@ textarea.writing {
   gap: var(--space-small);
 }
 
-/* The check-in calendar: completeness only (ADR-0015). A tall thin column of
-   the quarter's months, each on its own card. */
+/* The check-in calendar: completeness only (ADR-0015). One tall card, the
+   quarter's months flowing one into the next under one row of weekdays,
+   each month's name a light divider. */
 
 .calendar {
   grid-area: calendar;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-small);
-  overflow: var(--dashboard-panel-overflow);
 }
 
 .calendar-header {
+  align-self: stretch;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline: var(--space-small);
 }
 
 .calendar-header h2 {
@@ -604,18 +638,29 @@ textarea.writing {
 
 .calendar-months {
   display: flex;
-  flex-direction: var(--calendar-months-direction);
-  flex-wrap: wrap;
-  gap: var(--space-panels);
+  flex-direction: column;
+  gap: var(--space-small);
 }
 
 .calendar-month {
   display: flex;
   flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.calendar-month-name {
+  display: flex;
   align-items: center;
   gap: var(--space-small);
-  padding: var(--space-gap);
-  flex: 1 0 auto;
+  font-size: var(--size-small);
+  font-weight: var(--weight-medium);
+  color: var(--colour-muted);
+}
+
+.calendar-month-name::after {
+  content: "";
+  flex: 1;
+  border-top: var(--border-width) solid var(--colour-border);
 }
 
 .calendar-grid {

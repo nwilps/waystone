@@ -4,9 +4,9 @@
  * Before the first meeting is finished there is nothing to log: every day
  * shows empty and none opens.
  *
- * On the dashboard it is a tall, thin column: the three months of the
- * current quarter, top to bottom, each on its own card. The arrows move a
- * quarter at a time.
+ * On the dashboard it is one tall card: the three months of the current
+ * quarter flowing one into the next, each month's name a light divider. The
+ * arrows move a quarter at a time.
  */
 import { ChevronLeft, ChevronRight } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
@@ -15,6 +15,7 @@ import { dayState, logged, monthGrid, monthsSpan, quarterKey, quarterMonths, typ
 import { copyFrom } from "../logic/copy.ts";
 import { quarterLabel } from "../logic/meetings.ts";
 import { button, fill, h, longDay, monthName } from "../ui/dom.ts";
+import { panel } from "../ui/panel.ts";
 
 const t = copyFrom("interface/everyday.txt");
 
@@ -29,19 +30,29 @@ const stateWords = (): Readonly<Record<DayState, string>> => ({
 export function checkInCalendar(options: { client: Client; today: Day; onboarded: boolean; onPick: (day: Day) => void }) {
   const { client, today } = options;
   let shift = 0;
-  const element = h("section", { class: "calendar", "aria-label": t("calendar.label") });
+  const move = (by: number) => {
+    shift += by;
+    void refresh();
+  };
+  const quarter = h("h2", {});
+  const months = h("div", { class: "calendar-months" });
+  const header = h(
+    "header",
+    { class: "calendar-header" },
+    button(t("calendar.earlier"), () => move(-1), { icon: ChevronLeft, iconOnly: true, className: "icon-button" }),
+    quarter,
+    button(t("calendar.later"), () => move(1), { icon: ChevronRight, iconOnly: true, className: "icon-button" }),
+  );
+  const weekdays = h("div", { class: "calendar-grid calendar-weekdays" });
+  const element = panel(header, [weekdays, months], { scroll: true, className: "calendar", label: t("calendar.label") });
 
   const refresh = async () => {
-    const months = quarterMonths(today, shift);
-    const span = monthsSpan(months);
+    const shown = quarterMonths(today, shift);
+    const span = monthsSpan(shown);
     const [goals, signals, checkIns, ratings] = options.onboarded
       ? await Promise.all([client.listGoals(), client.listSignals(), client.listCheckIns(span.start, span.end), client.listSignalRatings(span.start, span.end)])
       : [[], [], [], []];
     const log = logged(checkIns, ratings);
-    const move = (by: number) => {
-      shift += by;
-      void refresh();
-    };
     const words = stateWords();
     const cell = (day: Day | null) => {
       if (day === null) return h("span", { class: "day blank" });
@@ -60,27 +71,18 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
         String(Number(day.slice(8))),
       );
     };
-    const weekdays = [t("calendar.mon"), t("calendar.tue"), t("calendar.wed"), t("calendar.thu"), t("calendar.fri"), t("calendar.sat"), t("calendar.sun")];
-    const [first] = months;
+    const [first] = shown;
+    quarter.textContent = quarterLabel(quarterKey(first![0], first![1]));
+    // One row of weekday names over the whole quarter, as on a paper calendar.
+    fill(weekdays, [t("calendar.mon"), t("calendar.tue"), t("calendar.wed"), t("calendar.thu"), t("calendar.fri"), t("calendar.sat"), t("calendar.sun")].map((d) => h("span", { class: "weekday" }, d)));
     fill(
-      element,
-      h(
-        "header",
-        { class: "calendar-header" },
-        button(t("calendar.earlier"), () => move(-1), { icon: ChevronLeft, iconOnly: true, className: "icon-button" }),
-        h("h2", {}, quarterLabel(quarterKey(first![0], first![1]))),
-        button(t("calendar.later"), () => move(1), { icon: ChevronRight, iconOnly: true, className: "icon-button" }),
-      ),
-      h(
-        "div",
-        { class: "calendar-months" },
-        months.map(([year, month]) =>
-          h(
-            "section",
-            { class: "calendar-month panel" },
-            h("h3", {}, `${monthName(month)} ${year}`),
-            h("div", { class: "calendar-grid", role: "grid" }, weekdays.map((d) => h("span", { class: "weekday" }, d)), monthGrid(year, month).flat().map(cell)),
-          ),
+      months,
+      shown.map(([year, month]) =>
+        h(
+          "section",
+          { class: "calendar-month" },
+          h("h3", { class: "calendar-month-name" }, `${monthName(month)} ${year}`),
+          h("div", { class: "calendar-grid", role: "grid" }, monthGrid(year, month).flat().map(cell)),
         ),
       ),
     );

@@ -123,8 +123,9 @@
   --size-title: 27px;
   /* The reading face sits a touch larger: questions, memories, answers. */
   --size-reading: 17px;
-  /* The ASCII title: never larger than this, smaller to fit the window. */
-  --size-title-art-max: 13px;
+  /* The ASCII title: never larger than this, smaller to fit its lane. Before
+     the visual pass it was 16px at most, fitted to a 976px header: about 13.6px. */
+  --size-title-art-max: 18px;
   /* A monospace glyph's width over its font size (about 0.6), with room spare. */
   --glyph-width: 0.62;
   --leading-body: 1.5;
@@ -147,6 +148,8 @@
   /* Inside a card. */
   --space-card: 20px;
   --space-card-large: 36px;
+  /* Inside Today: roomy where the middle column is wide, less where it narrows. */
+  --space-today-panel: var(--space-card-large);
 
   --border-width: 1px;
   --focus-width: 2px;
@@ -167,24 +170,25 @@
   --size-icon-button: 30px;
   --height-writing: 280px;
 
-  /* The dashboard: its left column, the calendar's thin one, and where it stacks. */
+  /* The dashboard: its two side columns, one width, with Today between them. */
   --width-dashboard-side: 340px;
-  --width-dashboard-calendar: 268px;
   --width-dashboard-max: 1680px;
+  /* The memory of the day: a small card, scrolling inside itself past this. */
+  --height-memory-panel-max: 220px;
   /* Meeting slides: the side columns holding Back and Continue. */
   --width-slide-side: 168px;
 
   /*
-   * The dashboard's layout, for a large window: title, Next meeting and the
-   * memory on the left, Today in the middle, the quarter on the right, pills
-   * along the bottom. Each card scrolls inside itself. Smaller windows below.
+   * The dashboard's layout, for a large window: the title's lane across the
+   * top, with Next meeting at its right end; the memory, Signals and tasks on
+   * the left, Today in the middle, the quarter on the right, pills along the
+   * bottom. Each card scrolls inside itself. Smaller windows below.
    */
-  --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr) var(--width-dashboard-calendar);
-  --dashboard-rows: auto auto minmax(var(--height-panel-min), 1fr) auto;
-  --dashboard-areas: "brand today calendar" "meeting today calendar" "memory today calendar" "pills pills pills";
+  --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr) var(--width-dashboard-side);
+  --dashboard-rows: auto auto minmax(var(--height-panel-min), 1fr) minmax(var(--height-panel-min), 1fr) auto;
+  --dashboard-areas: "brand brand meeting" "memory today calendar" "signals today calendar" "tasks today calendar" "pills pills pills";
   --dashboard-height: 100vh;
   --dashboard-panel-overflow: auto;
-  --calendar-months-direction: column;
   --pills-position: static;
   --height-panel-min: 120px;
 
@@ -263,11 +267,19 @@
 }
 
 /*
- * Smaller windows. Medium: the calendar's months move under the rest, side by
- * side. Narrow: one column. Short: the cards keep their places but grow, and
- * the dashboard scrolls. Wherever the dashboard scrolls, the pills stay in
- * reach at the bottom.
+ * Smaller windows. Too narrow for the title at full size beside Next meeting:
+ * the title takes the whole lane, and Next meeting heads the right column.
+ * Medium: two columns, the calendar under the tasks. Narrow: one column.
+ * Short: the cards keep their places but grow, and the dashboard scrolls.
+ * Wherever the dashboard scrolls, the pills stay in reach at the bottom.
  */
+@media (max-width: 1399px) {
+  :root {
+    --dashboard-areas: "brand brand brand" "memory today meeting" "signals today calendar" "tasks today calendar" "pills pills pills";
+    --space-today-panel: var(--space-card);
+  }
+}
+
 @media (max-width: 1099px), (max-height: 619px) {
   :root {
     --dashboard-height: auto;
@@ -279,9 +291,8 @@
 @media (max-width: 1099px) {
   :root {
     --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr);
-    --dashboard-rows: auto auto 1fr auto auto;
-    --dashboard-areas: "brand today" "meeting today" "memory today" "calendar calendar" "pills pills";
-    --calendar-months-direction: row;
+    --dashboard-rows: auto auto auto auto auto 1fr auto;
+    --dashboard-areas: "brand brand" "meeting today" "memory today" "signals today" "tasks today" "calendar today" "pills pills";
   }
 }
 
@@ -289,7 +300,7 @@
   :root {
     --dashboard-columns: minmax(0, 1fr);
     --dashboard-rows: auto;
-    --dashboard-areas: "brand" "meeting" "today" "memory" "calendar" "pills";
+    --dashboard-areas: "brand" "meeting" "today" "memory" "signals" "tasks" "calendar" "pills";
     --slide-columns: 1fr 1fr;
     --slide-rows: minmax(0, 1fr) auto;
     --slide-areas: "panel panel" "back onward";

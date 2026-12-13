@@ -207,15 +207,15 @@ describe("the interface, end to end", () => {
     await import("../../app/src/main.ts");
     await tick();
     expect($(".dashboard")).not.toBeNull();
-    expect($(".welcome").textContent).toBe(everyday("dashboard.welcome"));
     // The countdown's place holds the first meeting, and nothing has begun.
     expect($(".countdown")).toBeNull();
     expect($(".meeting-call button").textContent).toBe(everyday("dashboard.first-meeting-start"));
     expect(calls).not.toContain("begin_onboarding");
-    // Nothing to log: no entries, no counts, Signals empty, no Add task.
+    // Nothing to log: no entries, no counts, Signals and tasks empty, no Add task.
     expect($(".today-panel").textContent).toContain(everyday("check-in.nothing-yet"));
-    expect($(".today-panel").textContent).toContain(everyday("check-in.signals") + everyday("check-in.no-signals"));
-    expect($$(".today-panel .entry, .today-panel .entry-count")).toHaveLength(0);
+    expect($(".signals-panel").textContent).toBe(everyday("check-in.signals") + everyday("check-in.no-signals"));
+    expect($(".tasks-panel").textContent).toBe(everyday("dashboard.tasks-heading") + everyday("check-in.no-tasks"));
+    expect($$(".dashboard .entry, .dashboard .entry-count")).toHaveLength(0);
     expect($$("button").some((b) => b.textContent === everyday("dashboard.add-task"))).toBe(false);
     expect($$("button").some((b) => b.textContent === "Dev")).toBe(false); // DEV-TOOLS (ADR-0022): temporary.
     // The calendar shows every day empty, and none opens a check-in.
@@ -224,14 +224,19 @@ describe("the interface, end to end", () => {
     expect(days.every((d) => (d as HTMLButtonElement).disabled)).toBe(true);
     expect(days.some((d) => /day-(full|partial|empty)\b/.test(d.className))).toBe(false);
     expect(calls).not.toContain("list_check_ins");
-    // The layout (docs/design/visual-pass.md): the title and welcome together with no card of their own,
-    // the cards, the quarter's three months stacked, and the pills along the bottom.
+    // The layout (docs/design/visual-pass.md): the title alone in its lane with no card of its own,
+    // no welcome line, the cards, the quarter's three months in one card, and the pills along the bottom.
     expect($(".brand .title-art")).not.toBeNull();
-    expect($(".brand .welcome")).not.toBeNull();
+    expect($(".brand").children).toHaveLength(1);
     expect($(".brand").classList.contains("panel")).toBe(false);
-    for (const card of [".meeting-panel", ".memory-panel", ".today-panel"]) expect($(`.dashboard > ${card}`).classList.contains("panel")).toBe(true);
+    expect($$(".dashboard h1")).toHaveLength(0);
+    const cards = [".meeting-panel", ".memory-panel", ".signals-panel", ".tasks-panel", ".today-panel", ".calendar"];
+    for (const card of cards) expect($(`.dashboard > ${card}`).classList.contains("panel")).toBe(true);
+    expect($$(".dashboard > .panel")).toHaveLength(cards.length);
     expect($(".meeting-panel .meeting-call")).not.toBeNull();
     expect($(".memory-panel .memory-of-the-day")).not.toBeNull();
+    expect($$(".calendar .panel")).toHaveLength(0);
+    expect($$(".calendar .weekday")).toHaveLength(7);
     expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["October 2026", "November 2026", "December 2026"]);
     expect($(".calendar-header h2").textContent).toBe("Q4 2026");
     expect($$(".pills button").map((b) => b.textContent)).toEqual([everyday("dashboard.past"), everyday("dashboard.settings")]);
@@ -376,7 +381,6 @@ describe("the interface, end to end", () => {
       if (i === 2) {
         // Left unfinished: the dashboard carries on at the very step.
         await clickText(onboarding("common.leave-for-now"));
-        expect($(".welcome").textContent).toBe(everyday("dashboard.welcome"));
         await clickText(everyday("dashboard.first-meeting-carry-on"));
         expect(step()).toBe("reflect:2");
         expect($(".step-reflect").textContent).toContain(onboarding("reflect.count", { number: 3, total: PROMPTS }));
@@ -736,7 +740,6 @@ describe("the interface, end to end", () => {
     expect(md).not.toContain("1990");
     expect(md).not.toMatch(/NaN|@spiritual|@faith/);
     await clickText(shared("stone.back-to-dashboard"));
-    expect($(".welcome").textContent).toBe(everyday("dashboard.welcome-name", { name: "Sam" }));
     expect(document.body.textContent).toContain(everyday("check-in.goals-start", { date: "Friday 1 January 2027" }));
     expect($(".countdown").textContent).toBe(countdown(84, 24, everyday("countdown.march")));
     // One memory a day; never one kept off the dashboard.
@@ -769,8 +772,9 @@ describe("the interface, end to end", () => {
     expect(db.signals.map((x: any) => x.versions[0].name)).toEqual(["Energy", "Calm"]);
     expect(db.settings.signalsOffered).toBe(true);
     expect($(".signal-offer")).toBeNull();
-    const entries = $$(".today-panel .entry");
-    expect(entries.map((e) => e.querySelector(".entry-name span")?.textContent ?? e.textContent)).toEqual(["Deep work", "Words", "Energy", "Calm"]);
+    const names = (panel: string) => $$(`${panel} .entry`).map((e) => e.querySelector(".entry-name span")?.textContent ?? e.textContent);
+    expect(names(".today-panel")).toEqual(["Deep work", "Words"]);
+    expect(names(".signals-panel")).toEqual(["Energy", "Calm"]);
     await clickText(shared("inputs.one-more", { label: "Deep work" }));
     await clickText(shared("inputs.one-more", { label: "Deep work" }));
     expect($(".today-panel .entry .entry-count").textContent).toBe(everyday("week-counts.of", { done: "2", target: "3", unit: "" }));
@@ -780,7 +784,7 @@ describe("the interface, end to end", () => {
     expect($$(".today-panel .entry-count")[1]!.textContent).toBe(everyday("week-counts.of", { done: "1,200", target: "1,500", unit: " words" }));
     expect($(".day.is-today").className).toContain("day-partial");
     for (const signal of ["Energy", "Calm"]) {
-      $$(".today-panel .entry").find((e) => e.querySelector(".entry-name span")?.textContent === signal)!.querySelectorAll<HTMLElement>(".segment")[6]!.click();
+      $$(".signals-panel .entry").find((e) => e.querySelector(".entry-name span")?.textContent === signal)!.querySelectorAll<HTMLElement>(".segment")[6]!.click();
       await tick();
     }
     expect($(".day.is-today").className).toContain("day-full");
@@ -816,6 +820,9 @@ describe("the interface, end to end", () => {
     // The one dropped while setting up the first meeting stays, dropped, on the record.
     expect(db.tasks.filter((x: any) => x.versions.at(-1).status === "open")).toHaveLength(1);
     expect(taxes().plannedAt).toBeNull();
+    // It shows in the Tasks card, under its area, not in Today's.
+    expect($(".tasks-panel .task").textContent).toBe("File the taxes");
+    expect($(".today-panel .task")).toBeNull();
     // A memory added from the dashboard: no meeting, this year to start.
     await clickText(everyday("memories.add"));
     type($("dialog[open] textarea") as HTMLTextAreaElement, "First snow on the hills");

@@ -19,20 +19,14 @@ Past
 [dashboard.settings]
 Settings
 
-[dashboard.welcome-name]
-Welcome, {name}!
-
-[dashboard.friend]
-friend
-
-[dashboard.welcome]
-Welcome!
-
 [dashboard.next-meeting]
 Next meeting
 
 [dashboard.memory-heading]
 Memory of the day
+
+[dashboard.tasks-heading]
+Tasks
 
 [dashboard.today-label]
 Today's check-in
@@ -144,6 +138,9 @@ Signals
 
 [check-in.no-signals]
 No Signals yet.
+
+[check-in.no-tasks]
+No open tasks.
 
 [check-in.amount]
 amount

@@ -12,10 +12,9 @@ const PLAIN: readonly string[] = [
   "dashboard.add-task",
   "dashboard.past",
   "dashboard.settings",
-  "dashboard.friend",
-  "dashboard.welcome",
   "dashboard.next-meeting",
   "dashboard.memory-heading",
+  "dashboard.tasks-heading",
   "dashboard.today-label",
   "dashboard.first-meeting-carry-on",
   "dashboard.first-meeting-start",
@@ -43,6 +42,7 @@ const PLAIN: readonly string[] = [
   "check-in.nothing-yet",
   "check-in.signals",
   "check-in.no-signals",
+  "check-in.no-tasks",
   "check-in.amount",
   "check-in.not-a-number",
   "check-in.session-label",
@@ -138,7 +138,6 @@ const PLAIN: readonly string[] = [
 
 /** Sentences around a name or a number, filled with invented values. */
 const FILLED: readonly Row[] = [
-  ["dashboard.welcome-name", { name: "Robin" }],
   ["dashboard.skip-meeting", { meeting: "Q2 2027" }],
   ["dashboard.meeting-start-early", { meeting: "Q3 2027" }],
   ["countdown.today", { what: "Quarterly meeting" }],
