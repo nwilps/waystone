@@ -6,6 +6,9 @@
 
 *Added to by ADR-0024: a memory of the day on the dashboard, and a Memories pool in Past.*
 
+*Changed by ADR-0030: the dashboard as cards filling the window, the tools as pills, and the calendar
+as the quarter's three months.*
+
 **The dashboard is the home screen:** today's check-in, goals by category with this week's plain
 counts only (ADR-0010), Signals to rate, and a countdown to the next meeting. Fast and plain on
 purpose.

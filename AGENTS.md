@@ -15,7 +15,9 @@ the faith and spirituality preference (ADR-0021), and the onboarding redesigned 
 the day and the memories pool (ADR-0024), and the trajectory by area with stepping stones in two
 stages (ADR-0025), and its second round (ADR-0028): six goal cards on one screen an area, a 1–10
 goal's target from where you start with a quarterly check, optional screens to order the goals and
-elevate one, and merged screens. The Past view lists the stones and the memories and can write a report again;
+elevate one, and merged screens; and the first visual pass (ADR-0030, spec in
+`docs/design/visual-pass.md`): light and dark, the two bundled faces, cards on a topographic map, the
+dashboard as cards, meeting slides with arrow keys, gentle motion. The Past view lists the stones and the memories and can write a report again;
 charts, the cairn history, Signals notes and time capsules are not started.
 Don't build ahead of the design.
 
@@ -39,7 +41,8 @@ Don't build ahead of the design.
   name and birthday, and more), 0017 (a fresh install opens on the dashboard), 0018 (the
   onboarding's guided goals, load check and review), 0019 (a missed meeting waits), 0020 (the
   onboarding starts small: one goal an area, or none, watched), 0028 (the onboarding's second
-  round: goal cards, rating targets, merged screens).
+  round: goal cards, rating targets, merged screens), 0030 (the first visual pass: light and dark,
+  faces, cards, the dashboard's cards and pills, meeting slides and their arrow keys, motion).
 
 A new decision gets a new ADR, numbered next, saying who decided it and when. An ADR that changes an
 earlier one says so at its top, and the earlier one gets a line pointing at it.
@@ -75,7 +78,7 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     the goal cards in `guided-goals.ts`, ordering and elevating in `order.ts`, a 1–10 goal's target and
     growth in `rating-goals.ts`, the load check with its tunable thresholds in `load.ts`, merging areas, the typed birth date,
     which Waystone words are taught where (`glossary.ts`); who is asked which tagged question, in
-    `faith.ts`; felt drafts and the slider's words (`felt.ts`), memory prompts and the memory of
+    `faith.ts`; light and dark (`theme.ts`); the meeting's arrow keys (`keys.ts`); felt drafts and the slider's words (`felt.ts`), memory prompts and the memory of
     the day (`memories.ts`), active time (`time.ts`), the trajectory by area (`trajectory.ts`); for
     meetings:
     availability windows and missed meetings, the question draw, the reveal's staging in
@@ -88,7 +91,9 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     everywhere a felt score is set; an underlined Waystone word is `ui/term.ts`. `questions.ts` holds every shipped question, filtered by the faith
     preference; `faith-picker.ts` asks it, on the first screen and in Settings.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
-    enforced by `test/app/no-styling-literals.test.ts`.
+    enforced by `test/app/no-styling-literals.test.ts`. That includes the layout at each window size
+    and the two faces, `--face-reading` and `--face-interface`, bundled in `fonts/` with their OFL
+    licences (`test/app/tokens.test.ts`). `topo.svg` is the background map, drawn as a mask.
 - `content/` — text that ships with the app (ADR-0004): prompts and meeting scripts, one entry per
   line under `[section]` lines, a question optionally ending in quiet `@tags` (ADR-0021), a `+ `
   line under a question being a follow-up field on its screen, and a `[bucket] draw N` drawing N

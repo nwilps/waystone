@@ -4,6 +4,9 @@
 way into the same saving, and an upgraded list) and to ADR-0022 (a fourth dev tool, removed with the
 others).*
 
+*Since ADR-0030, Back and Continue have keys too: the bare left and right arrows. Ctrl+Shift+E is
+still free.*
+
 **Why.** The wording editor shows every word one screen at a time, beside a preview. That is the way
 to read through everything, but not the quickest way to fix one word seen while walking a meeting.
 Edit words lets Noah use the app as usual and change any words where they stand.
