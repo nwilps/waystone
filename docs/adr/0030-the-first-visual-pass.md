@@ -22,7 +22,8 @@ clean modern app with the calm of a paper journal.
   than the background.
 - **A topographic map** behind the cards at watermark strength (`app/src/style/topo.svg`, drawn as a
   mask in a token colour, so it follows the theme).
-- **The dashboard** fills the window (revised with Noah on 2026-12-13): the ASCII title at full size
+- **The dashboard** fills the window (revised with Noah on 2026-12-13; its columns revised again the
+  same day, see ADR-0015's "The dashboard's columns", which replaces the placement below): the ASCII title at full size
   in a lane of its own across the top, with no card and no welcome line, and Next meeting in the
   lane's top-right corner; the memory of the day, Signals and Tasks as cards down the left, Today
   largest in the middle, and the current quarter as one tall card on the right, its months flowing

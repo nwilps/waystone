@@ -91,12 +91,12 @@ describe("meeting availability", () => {
 describe("the dashboard's meeting line", () => {
   it("counts down to the next meeting, or says one is ready or waiting", () => {
     expect(meetingWords(meetingStatus("2026-12-31", [onboarding], false), "2026-12-31")).toBe(
-      everyday("countdown.days", { what: everyday("countdown.quarterly"), days: 83, when: everyday("countdown.one-day", { day: 24, month: everyday("countdown.march") }) }),
+      everyday("countdown.days", { what: everyday("countdown.quarterly"), days: 83, when: "March 24th" }),
     );
     const quarters = meetingSlots(2027, 2027).slice(0, 4).map((q) => held(q));
     expect(meetingWords(meetingStatus("2027-12-29", [onboarding, ...quarters], false), "2027-12-29")).toBe(t("common.status-due", { label: "2027" }));
     expect(meetingWords(meetingStatus("2027-12-26", [onboarding, ...quarters], false), "2027-12-26")).toBe(
-      everyday("countdown.days", { what: everyday("countdown.yearly"), days: 4, when: everyday("countdown.day-range", { first: 30, last: 31, month: everyday("countdown.december") }) }),
+      everyday("countdown.days", { what: everyday("countdown.yearly"), days: 4, when: "December 30th–31st" }),
     );
     expect(meetingWords(meetingStatus("2027-03-25", [onboarding, held(meetingSlots(2027, 2027)[0]!, null)], false), "2027-03-25")).toBe(t("common.status-resume"));
   });

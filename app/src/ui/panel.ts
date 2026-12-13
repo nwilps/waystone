@@ -4,13 +4,30 @@
  * The title is a heading, or a header of its own (the calendar's, with its
  * arrows). A panel that scrolls does so inside itself where the dashboard
  * fills the window, and grows with the rest where the dashboard scrolls.
+ * With `plus`, a small plus in the title's top-right corner adds one more of
+ * what the panel holds, the same on every panel.
  */
-import { h } from "./dom.ts";
+import { Plus } from "lucide";
+import { button, h } from "./dom.ts";
 
 type Body = Node | null | (Node | null)[];
 
-export function panel(title: string | HTMLElement, body: Body, options: { scroll?: boolean; className?: string; label?: string } = {}): HTMLElement {
-  const heading = typeof title === "string" ? h("h3", { class: "panel-title" }, title) : title;
+export interface PanelPlus {
+  /** Said for a screen reader and as the tooltip: the button has no words of its own. */
+  label: string;
+  onClick: () => void;
+}
+
+export function panel(
+  title: string | HTMLElement,
+  body: Body,
+  options: { scroll?: boolean; className?: string; label?: string; plus?: PanelPlus | null } = {},
+): HTMLElement {
+  let heading = typeof title === "string" ? h("h3", { class: "panel-title" }, title) : title;
+  if (options.plus) {
+    const plus = button(options.plus.label, options.plus.onClick, { icon: Plus, iconOnly: true, className: "panel-plus" });
+    heading = h("header", { class: "panel-header" }, heading, plus);
+  }
   const classes = ["panel", options.scroll ? "panel-scroll" : null, options.className ?? null].filter(Boolean).join(" ");
   const label = options.label ?? (typeof title === "string" ? title : undefined);
   return h("section", { class: classes, "aria-label": label }, heading, ...(Array.isArray(body) ? body : [body]));

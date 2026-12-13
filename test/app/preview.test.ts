@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { copyFrom } from "../../app/src/logic/copy.ts";
-import { longDay } from "../../app/src/ui/dom.ts";
+import { longDate as longDay } from "../../app/src/logic/dates-format.ts";
 
 /*
  * DEV-TOOLS (ADR-0022, ADR-0031): Preview a date, dev mode only. Waystone acts
@@ -176,10 +176,10 @@ describe("the dashboard on a previewed day", () => {
     expect($(".today-panel h2").textContent).toBe(longDay("2027-01-04"));
     expect(entries()).toEqual(["Example walks"]);
     expect($(".today-panel").textContent).not.toContain(everyday("check-in.goals-start", { date: longDay("2027-01-01") }));
-    // Only looking: the check-in can't be changed, and nothing starts a meeting or adds a task.
+    // Only looking: the check-in can't be changed, and nothing starts a meeting or adds anything.
     expect($(".today-panel .check-in").inert).toBe(true);
     expect($$(".meeting-call button")).toEqual([]);
-    expect($$("button").some((b) => b.textContent?.trim() === everyday("dashboard.add-task"))).toBe(false);
+    expect($$(".panel-plus")).toEqual([]);
     // Nothing was written anywhere: no command but reads, no storage.
     expect(calls.filter((c) => !c.startsWith("get_") && !c.startsWith("list_") && !c.startsWith("dev_read") && c !== "dev_status")).toEqual([]);
     expect(writes()).toBe(0);
@@ -192,6 +192,7 @@ describe("the dashboard on a previewed day", () => {
     expect($(".preview-note")).toBeNull();
     expect($(".today-panel h2").textContent).toBe(longDay("2026-12-13"));
     expect($(".today-panel .check-in").inert).toBe(false);
+    expect($$(".panel-plus").map((b) => b.closest(".panel")!.classList[2])).toEqual(["memory-panel", "signals-panel", "tasks-panel"]);
     expect($(".today-panel").textContent).toContain(everyday("check-in.goals-start", { date: longDay("2027-01-01") }));
     vi.useRealTimers();
   });

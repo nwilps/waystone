@@ -5,6 +5,7 @@
  */
 import { daysBetween, type Day } from "../../../src/scoring/days.ts";
 import { copyFrom } from "./copy.ts";
+import { dayMonthRange } from "./dates-format.ts";
 
 const t = copyFrom("interface/everyday.txt");
 
@@ -41,20 +42,12 @@ export function nextMeeting(today: Day): Countdown {
   throw new Error("unreachable: every year has meetings");
 }
 
-const months = () => [
-  t("countdown.january"), t("countdown.february"), t("countdown.march"), t("countdown.april"), t("countdown.may"), t("countdown.june"),
-  t("countdown.july"), t("countdown.august"), t("countdown.september"), t("countdown.october"), t("countdown.november"), t("countdown.december"),
-];
-
-/** "24 March", "30–31 December". */
+/** "March 24th", "December 30th–31st". */
 export function formatMeetingDays(meeting: MeetingDate): string {
-  const month = months()[Number(meeting.start.slice(5, 7)) - 1]!;
-  const first = Number(meeting.start.slice(8));
-  const last = Number(meeting.end.slice(8));
-  return first === last ? t("countdown.one-day", { day: first, month }) : t("countdown.day-range", { first, last, month });
+  return dayMonthRange(meeting.start, meeting.end);
 }
 
-/** "Quarterly meeting in 12 days, on 24 March." */
+/** "Quarterly meeting in 12 days, on March 24th." */
 export function describeCountdown(countdown: Countdown): string {
   const what = countdown.kind === "yearly" ? t("countdown.yearly") : t("countdown.quarterly");
   const when = formatMeetingDays(countdown);

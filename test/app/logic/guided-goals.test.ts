@@ -127,7 +127,7 @@ describe("what scoring 100 means, for every style", () => {
   });
 
   it("a one-off task: done on time", () => {
-    expect(whatHundredMeans("Book the dentist", { task: { dueOn: "2027-02-12" } })).toBe(t("goals.hundred-task", { what: "Book the dentist", by: "Friday 12 February 2027" }));
+    expect(whatHundredMeans("Book the dentist", { task: { dueOn: "2027-02-12" } })).toBe(t("goals.hundred-task", { what: "Book the dentist", by: "Friday, February 12th 2027" }));
     expect(whatHundredMeans("Fix the gate", { task: { dueOn: null } })).toBe(t("goals.hundred-task", { what: "Fix the gate", by: t("goals.hundred-quarter-end") }));
     expect(whatHundredMeans(" ", { config: { style: "frequency", per: "week", times: 3 } })).toBe(t("goals.hundred-frequency", { what: t("goals.hundred-it"), times: times(3), per: "week", every: every("week") }));
   });

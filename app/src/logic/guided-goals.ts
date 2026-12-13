@@ -12,8 +12,8 @@ import { concreteTargets } from "../../../src/scoring/styles/qualitative.ts";
 import type { StyleConfig } from "../../../src/scoring/types.ts";
 import type { Day } from "../data/types.ts";
 import { copyFrom } from "./copy.ts";
+import { longDate as longDay } from "./dates-format.ts";
 import { RATING_TARGET, cleanRating, ratingConfig, ratingTarget } from "./rating-goals.ts";
-import { reportDay as longDay } from "./report.ts";
 import type { StyleChoice } from "./styles.ts";
 
 const t = copyFrom("interface/onboarding.txt");

@@ -436,7 +436,7 @@ textarea.writing {
   gap: var(--space-small);
 }
 
-/* The title's lane: the art at its full height, with nothing else in it but Next meeting. */
+/* The title's lane: the art at its full height, with nothing else in it. */
 .brand {
   grid-area: brand;
   display: flex;
@@ -459,10 +459,43 @@ textarea.writing {
   align-self: start;
 }
 
-/* The lane never gives up height to the cards under it. */
+/* The lane and Next meeting never give up height to the cards under them. */
 .brand,
 .meeting-panel {
   min-height: auto;
+}
+
+/* A panel's title with its plus in the top-right corner. The plus takes no
+   height of its own, so the title sits exactly where it sits without one. */
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+
+.panel-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-panel-plus);
+  height: var(--size-panel-plus);
+  margin-block: calc(var(--size-panel-plus) / -2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--colour-faint);
+  cursor: pointer;
+  transition: color var(--duration-hover) ease-out;
+}
+
+.panel-plus .icon {
+  width: var(--size-panel-plus);
+  height: var(--size-panel-plus);
+}
+
+.panel-plus:hover {
+  color: var(--colour-accent);
 }
 
 .skip-form[hidden] {
@@ -479,9 +512,20 @@ textarea.writing {
   grid-area: signals;
 }
 
-/* One to ten on one line in the side column. */
-.signals-panel .segment {
-  padding-inline: var(--space-tight);
+/* Each Signal on one line: its name, cut short only if it must be, then its gauge. */
+.signal-row {
+  flex-wrap: nowrap;
+  gap: var(--space-small);
+}
+
+.signal-row .entry-name {
+  min-width: 0;
+}
+
+.signal-row .entry-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tasks-panel {
@@ -497,7 +541,11 @@ textarea.writing {
 }
 
 .today-panel > h2 {
-  font-size: var(--size-step-heading);
+  font-size: var(--size-today-heading);
+}
+
+.date-year {
+  color: var(--colour-date-year);
 }
 
 .countdown {
@@ -619,10 +667,17 @@ textarea.writing {
 
 .calendar {
   grid-area: calendar;
+  /* Its column is exactly a week wide plus the card's padding: a scrollbar
+     would crowd the days, so the quarter scrolls without one. */
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-small);
+}
+
+.calendar::-webkit-scrollbar {
+  display: none;
 }
 
 .calendar-header {
@@ -1361,6 +1416,69 @@ button.day-future {
 
 .date-part-4 {
   width: var(--width-date-year);
+}
+
+/*
+ * The LED gauge (ui/led-gauge.ts): narrow rounded bars on a dark well, lit
+ * up to the value with a soft glow; the rest dim in their own colour.
+ */
+.led-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+  flex: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.led-bars {
+  display: flex;
+  gap: var(--space-led);
+  padding: var(--space-led-well);
+  background: var(--colour-led-well);
+  border-radius: var(--radius);
+}
+
+.led {
+  width: var(--width-led);
+  height: var(--height-led);
+  border-radius: var(--radius-pill);
+  background: var(--led-dim);
+  transition:
+    background-color var(--duration-hover) ease-out,
+    box-shadow var(--duration-hover) ease-out;
+}
+
+.led-red {
+  --led-on: var(--colour-led-red);
+  --led-dim: var(--colour-led-red-dim);
+}
+
+.led-yellow {
+  --led-on: var(--colour-led-yellow);
+  --led-dim: var(--colour-led-yellow-dim);
+}
+
+.led-green {
+  --led-on: var(--colour-led-green);
+  --led-dim: var(--colour-led-green-dim);
+}
+
+.led.lit {
+  background: var(--led-on);
+  box-shadow: 0 0 var(--size-led-glow) var(--led-on);
+}
+
+.led-number {
+  min-width: var(--width-led-number);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.led-unset .led-number {
+  color: var(--colour-faint);
 }
 
 /* Memories. */

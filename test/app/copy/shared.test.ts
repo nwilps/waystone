@@ -103,6 +103,8 @@ const WORDS: readonly Row[] = [
   // report
   ["report.focus-level", { level: "Core" }],
   // felt-slider
+  ["led-gauge.not-set", {}],
+  ["led-gauge.reading", { value: 7, max: 10 }],
   ["felt-slider.word-rough", {}],
   ["felt-slider.word-mixed", {}],
   ["felt-slider.word-steady", {}],

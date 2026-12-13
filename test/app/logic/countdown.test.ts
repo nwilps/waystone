@@ -20,8 +20,8 @@ describe("the countdown to the next meeting (ADR-0015)", () => {
   it("reads as a sentence", () => {
     const quarterly = t("countdown.quarterly");
     expect(describeCountdown(nextMeeting("2027-03-24"))).toBe(t("countdown.today", { what: quarterly }));
-    expect(describeCountdown(nextMeeting("2027-03-23"))).toBe(t("countdown.tomorrow", { what: quarterly, when: t("countdown.one-day", { day: 24, month: t("countdown.march") }) }));
-    expect(describeCountdown(nextMeeting("2027-06-13"))).toBe(t("countdown.days", { what: quarterly, days: 10, when: t("countdown.one-day", { day: 23, month: t("countdown.june") }) }));
-    expect(describeCountdown(nextMeeting("2027-12-28"))).toBe(t("countdown.days", { what: t("countdown.yearly"), days: 2, when: t("countdown.day-range", { first: 30, last: 31, month: t("countdown.december") }) }));
+    expect(describeCountdown(nextMeeting("2027-03-23"))).toBe(t("countdown.tomorrow", { what: quarterly, when: "March 24th" }));
+    expect(describeCountdown(nextMeeting("2027-06-13"))).toBe(t("countdown.days", { what: quarterly, days: 10, when: "June 23rd" }));
+    expect(describeCountdown(nextMeeting("2027-12-28"))).toBe(t("countdown.days", { what: t("countdown.yearly"), days: 2, when: "December 30th–31st" }));
   });
 });

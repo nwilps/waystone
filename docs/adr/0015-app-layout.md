@@ -9,6 +9,9 @@
 *Changed by ADR-0030: the dashboard as cards filling the window, the tools as pills, and the calendar
 as the quarter's three months.*
 
+*Revised in place by Noah, 2026-12-13: the dashboard's columns, the panels' plus buttons, the Signals
+gauge and the way dates are written (below).*
+
 **The dashboard is the home screen:** today's check-in, goals by category with this week's plain
 counts only (ADR-0010), Signals to rate, and a countdown to the next meeting. Fast and plain on
 purpose.
@@ -23,6 +26,33 @@ day in. It shows completeness only, never scores, and is also how missing days a
 **Dialogs for secondary things:** Settings, the Past view (earlier quarters, their scores and
 reports), adding a task, and others as they come up.
 
+**The dashboard's columns (Noah, 2026-12-13).** At 1100px wide and more, four columns under the
+title's lane, which has nothing beside it:
+
+- **Left:** Next meeting (as tall as it needs), the memory of the day (a short card), and Signals,
+  taking the height left over. Next meeting heads this column at every width.
+- **Today**, the check-in, takes the rest of the width.
+- **Tasks**, a full-height column of its own between Today and the calendar.
+- **The calendar**, a full-height column: as narrow as a week of day cells, with as much card on
+  either side of them as the card has above them.
+
+The left column, Tasks and the calendar share that one width (`--width-dashboard-side`). Narrower
+windows stack the cards as before.
+
+**A plus to add (Noah, 2026-12-13).** The memory, Signals and Tasks panels each have a small plus,
+icon only, in the title's top-right corner: it adds a memory, a Signal or a task in a dialog. It
+replaces the Add task pill and the memory card's add button. The memory of the day has no buttons:
+it is fixed for the day, with no skipping and no hiding from the dashboard (that is done in Past).
+
+**Signals on a gauge (Noah, 2026-12-13).** Each Signal is one line: its name, an LED gauge of ten
+bars (red, yellow, green from the left; lit up to the rating, the rest dim in their own colour) and
+the number, or a dash before it is rated today. Click or drag across the bars, or use the arrow
+keys. The gauge (`app/src/ui/led-gauge.ts`) is made to be reused, for meetings' sliders later.
+
+**Dates (Noah, 2026-12-13).** Written in full as "Sunday, December 13th 2026", the year a shade
+dimmer where the date stands alone (Today's heading), and as "December 24th" without the year (the
+countdown, due dates). One helper writes them: `app/src/logic/dates-format.ts`.
+
 **Branding.** Noah will make an ASCII "WAYSTONE" title, as in Write-ist, and it should sit well in
 the layout.
 
@@ -31,5 +61,7 @@ the layout.
 ## In the code
 
 `app/src/screens/dashboard.ts`. The pure parts are in `app/src/logic/`: the week's counts
-(`week-counts.ts`), the calendar's day states (`calendar.ts`) and the countdown (`countdown.ts`).
+(`week-counts.ts`), the calendar's day states (`calendar.ts`), the countdown (`countdown.ts`), the
+dates (`dates-format.ts`) and the gauge's arithmetic (`led-gauge.ts`). The grid is tokens in
+`app/src/style/tokens.css`; the panels and their plus are `app/src/ui/panel.ts`.
 The title's place is marked in `app/src/ui/title.ts`.

@@ -1,0 +1,104 @@
+/**
+ * The LED gauge: a row of narrow, rounded bars like an audio level meter,
+ * red on the left through yellow to green. The bars up to the value glow;
+ * the rest stay dim in their own colour, so the shape always shows. Unset,
+ * every bar is dim and the number is a dash.
+ *
+ * Click a bar, or drag across them; the arrow keys move it by one, Home and
+ * End to the ends. Used for Signals on the dashboard, and made to be reused.
+ */
+import { copyFrom } from "../logic/copy.ts";
+import { gaugeKey, isLit, valueAt, zoneOf } from "../logic/led-gauge.ts";
+import { h } from "./dom.ts";
+
+const t = copyFrom("interface/shared.txt");
+
+/** Keys pressed in a run save once, when they pause: each save is a row kept. */
+const KEY_PAUSE_MS = 400;
+
+export interface LedGauge {
+  readonly element: HTMLElement;
+  value(): number | null;
+}
+
+export function ledGauge(options: { label: string; value: number | null; bars?: number; onChange?: (value: number) => void }): LedGauge {
+  const bars = options.bars ?? 10;
+  let value = options.value;
+  const lights = Array.from({ length: bars }, (_, i) => h("span", { class: `led led-${zoneOf(i + 1, bars)}` }));
+  const row = h("span", { class: "led-bars" }, lights);
+  const number = h("span", { class: "led-number", "aria-hidden": "true" });
+  const element = h(
+    "span",
+    { class: "led-gauge", role: "slider", tabindex: 0, "aria-label": options.label, "aria-valuemin": 1, "aria-valuemax": bars },
+    row,
+    number,
+  );
+
+  const show = (at: number | null) => {
+    lights.forEach((light, i) => light.classList.toggle("lit", isLit(i + 1, at)));
+    element.classList.toggle("led-unset", at === null);
+    number.textContent = at === null ? "–" : String(at);
+    if (at === null) {
+      element.removeAttribute("aria-valuenow");
+      element.setAttribute("aria-valuetext", t("led-gauge.not-set"));
+    } else {
+      element.setAttribute("aria-valuenow", String(at));
+      element.setAttribute("aria-valuetext", t("led-gauge.reading", { value: at, max: bars }));
+    }
+  };
+  const commit = (next: number) => {
+    const changed = next !== value;
+    value = next;
+    show(value);
+    if (changed) options.onChange?.(value);
+  };
+
+  const at = (event: PointerEvent) => {
+    const box = row.getBoundingClientRect();
+    return valueAt(event.clientX, box.left, box.width, bars);
+  };
+  let dragging = false;
+  let shown: number | null = value;
+  element.addEventListener("pointerdown", (event) => {
+    dragging = true;
+    element.setPointerCapture?.(event.pointerId);
+    element.focus();
+    shown = at(event);
+    show(shown);
+  });
+  element.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    shown = at(event);
+    show(shown);
+  });
+  const release = () => {
+    if (!dragging) return;
+    dragging = false;
+    if (shown !== null) commit(shown);
+  };
+  element.addEventListener("pointerup", release);
+  element.addEventListener("pointercancel", release);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: number | null = null;
+  const flush = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    if (pending !== null) commit(pending);
+    pending = null;
+  };
+  element.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const next = gaugeKey(pending ?? value, event.key, bars);
+    if (next === null) return;
+    event.preventDefault();
+    pending = next;
+    show(next);
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(flush, KEY_PAUSE_MS);
+  });
+  element.addEventListener("blur", flush);
+
+  show(value);
+  return { element, value: () => value };
+}

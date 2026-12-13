@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Category, Goal, Task, TrajectoryItem } from "../../../app/src/data/types.ts";
+import { longDate } from "../../../app/src/logic/dates-format.ts";
 import { copyFrom } from "../../../app/src/logic/copy.ts";
 import { buildReport, describeChanges, memoriesByYear, reportFileName, type ReportInput } from "../../../app/src/logic/report.ts";
 
@@ -71,7 +72,7 @@ describe("a report", () => {
       `## ${t("report.reflection")}`, `## ${t("report.memories")}`, `## ${t("report.changes")}`,
       `## ${t("report.plan")}`, "### Q2 2027", `### ${t("report.trajectory")}`,
     ]);
-    const header = [t("report.kind-quarterly"), "Wednesday 24 March 2027", t("report.age", { age: 36 }), t("report.took", { duration: shared("time.an-hour") })];
+    const header = [t("report.kind-quarterly"), longDate("2027-03-24"), t("report.age", { age: 36 }), t("report.took", { duration: shared("time.an-hour") })];
     expect(md.split("\n")[2]).toBe(`*${header.join(" · ")}*`);
   });
 
@@ -121,7 +122,7 @@ describe("a report", () => {
 
   it("has felt scores only at the first meeting, and is named for its stone", () => {
     const first = buildReport({ ...quarterly, kind: "yearly", first: true, label: "2026", date: "2026-12-31", changes: [] });
-    expect(first.startsWith(`# ${t("report.title-yearly", { label: "2026" })}\n\n*${t("report.kind-first")} · Thursday 31 December 2026`)).toBe(true);
+    expect(first.startsWith(`# ${t("report.title-yearly", { label: "2026" })}\n\n*${t("report.kind-first")} · ${longDate("2026-12-31")}`)).toBe(true);
     expect(first).toContain(`| ${OVERALL} | 70 | |`);
     expect(first).toContain("| Health | 65 | Knee trouble |");
     expect(first).not.toContain(`| ${t("report.col-tracked")} |`);

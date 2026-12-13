@@ -27,6 +27,7 @@ import type { Category, FeltScore, Meeting, MeetingState, MemorySpot, Profile, S
 import { MARKS, markAge } from "../logic/ages.ts";
 import { contentText } from "../logic/content-files.ts";
 import { copyFrom } from "../logic/copy.ts";
+import { nearDate } from "../logic/dates-format.ts";
 import { headed, parseScript, type Prompt } from "../logic/content.ts";
 import { DRAW, drawQuestions } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
@@ -444,7 +445,7 @@ async function tasksPage(context: Context): Promise<Page> {
         "span",
         {},
         r.version.title,
-        h("span", { class: "entry-detail" }, ` ${area ? latest(area)?.name ?? "" : ""}${r.version.dueOn ? t("tasks.due", { date: r.version.dueOn }) : ""}`),
+        h("span", { class: "entry-detail" }, ` ${area ? latest(area)?.name ?? "" : ""}${r.version.dueOn ? t("tasks.due", { date: nearDate(r.version.dueOn, currentDay()) }) : ""}`),
       ),
       decided ? h("span", { class: "felt-locked" }, decided) : null,
       reason,

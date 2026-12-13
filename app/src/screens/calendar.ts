@@ -14,7 +14,8 @@ import type { Client } from "../data/client.ts";
 import { dayState, logged, monthGrid, monthsSpan, quarterKey, quarterMonths, type DayState } from "../logic/calendar.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { quarterLabel } from "../logic/meetings.ts";
-import { button, fill, h, longDay, monthName } from "../ui/dom.ts";
+import { longDate, monthName } from "../logic/dates-format.ts";
+import { button, fill, h } from "../ui/dom.ts";
 import { panel } from "../ui/panel.ts";
 
 const t = copyFrom("interface/everyday.txt");
@@ -57,7 +58,7 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
     const cell = (day: Day | null) => {
       if (day === null) return h("span", { class: "day blank" });
       const state = dayState(day, today, goals, signals, log);
-      const label = t("calendar.day-label", { day: longDay(day), state: words[state] });
+      const label = t("calendar.day-label", { day: longDate(day), state: words[state] });
       return h(
         "button",
         {

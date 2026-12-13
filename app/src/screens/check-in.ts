@@ -17,13 +17,15 @@ import type { Client } from "../data/client.ts";
 import type { Goal, GoalVersion, Task } from "../data/types.ts";
 import { amountFrom, inputKind, quarterKey, sessionDone, stepCount, tasksFor } from "../logic/check-in.ts";
 import { copyFrom } from "../logic/copy.ts";
+import { longDate, nearDate } from "../logic/dates-format.ts";
 import { describeConfig } from "../logic/styles.ts";
 import { isPreviewing } from "../logic/today.ts";
 import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
 import { onContextMenu } from "../ui/context-menu.ts";
-import { button, fill, h, longDay, note } from "../ui/dom.ts";
+import { button, fill, h, note } from "../ui/dom.ts";
 import { counter, ratingPicker, segmented } from "../ui/inputs.ts";
+import { ledGauge } from "../ui/led-gauge.ts";
 
 const t = copyFrom("interface/everyday.txt");
 
@@ -165,7 +167,7 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
           }),
         ),
       );
-      return h("li", { class: done ? "entry logged" : "entry" }, h("label", { class: "task" }, box, h("span", {}, version.title)), version.dueOn ? h("span", { class: "entry-detail" }, t("check-in.due", { date: version.dueOn })) : null);
+      return h("li", { class: done ? "entry logged" : "entry" }, h("label", { class: "task" }, box, h("span", {}, version.title)), version.dueOn ? h("span", { class: "entry-detail" }, t("check-in.due", { date: nearDate(version.dueOn, day) })) : null);
     };
 
     const activeGoals = activeItems(goals, day);
@@ -190,11 +192,16 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     const rated = new Map(ratings.map((r) => [r.signalId, r.rating]));
     const signalRows = activeItems(signals, day).map(({ item, version }) => {
       const rating = rated.get(item.id) ?? undefined;
+      // On the dashboard, one line: the name, the gauge, its number.
+      const input = options.split
+        ? ledGauge({ label: version.name, value: rating ?? null, onChange: (r) => void changed(() => client.rateSignal(item.id, day, r)) }).element
+        : ratingPicker(version.name, rating, (r) => changed(() => client.rateSignal(item.id, day, r)));
+      input.dataset.signal = item.id;
       const row = h(
         "li",
-        { class: rating ? "entry logged" : "entry" },
-        h("div", { class: "entry-name" }, h("span", {}, version.name)),
-        ratingPicker(version.name, rating, (r) => changed(() => client.rateSignal(item.id, day, r))),
+        { class: `${rating ? "entry logged" : "entry"}${options.split ? " signal-row" : ""}` },
+        h("div", { class: "entry-name" }, h("span", { title: version.name }, version.name)),
+        input,
       );
       onContextMenu(row, () => (rating ? [{ label: t("check-in.clear-rating"), action: () => void changed(() => client.rateSignal(item.id, day, null)) }] : []));
       return row;
@@ -207,7 +214,7 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     fill(
       element,
       activeGoals.length === 0 && firstStart
-        ? h("p", { class: "quiet" }, t("check-in.goals-start", { date: longDay(firstStart) }))
+        ? h("p", { class: "quiet" }, t("check-in.goals-start", { date: longDate(firstStart) }))
         : nothing
           ? h("p", { class: "quiet" }, t("check-in.nothing-today"))
           : null,
@@ -218,7 +225,10 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     );
     if (options.split) {
       const taskSections = byArea(false, true);
+      // A gauge is drawn again once its rating is saved: the keyboard stays on it.
+      const focused = signalsElement.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.signal : undefined;
       fill(signalsElement, signalRows.length > 0 ? h("ul", { class: "entries" }, signalRows) : offer ?? h("p", { class: "quiet" }, t("check-in.no-signals")));
+      if (focused) signalsElement.querySelector<HTMLElement>(`[data-signal="${focused}"]`)?.focus();
       fill(tasksElement, taskSections.length > 0 ? taskSections : h("p", { class: "quiet" }, t("check-in.no-tasks")));
     }
   };

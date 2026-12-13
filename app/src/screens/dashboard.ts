@@ -2,20 +2,21 @@
  * The home screen (ADR-0015): the title, today's check-in with this week's
  * plain counts (ADR-0010), the countdown to the next meeting, a memory of
  * the day (ADR-0024), the day's Signals and tasks, and the check-in
- * calendar, each on a panel (docs/design/visual-pass.md). Settings, the Past
- * view and Add task open as dialogs.
+ * calendar, each on a panel (docs/design/visual-pass.md). Settings and the
+ * Past view open as dialogs; the plus on the memory, Signals and Tasks panels
+ * opens the dialog that adds one.
  *
  * A fresh install opens here too (ADR-0017). Until the first meeting (the
  * onboarding, ADR-0012) is finished, the check-in, Signals, tasks
- * and the calendar are empty, Add task is hidden, and the countdown's place
+ * and the calendar are empty, Signals and Tasks have no plus, and the countdown's place
  * holds the button that starts the first meeting, or carries on with it at
  * the step it was left on.
  *
  * While a date is previewed (ADR-0031, dev mode only) the dashboard shows that
- * day, says so under the title, and only looks: nothing starts a meeting, adds a task or
+ * day, says so under the title, and only looks: nothing starts a meeting, adds anything or
  * logs a check-in, and the data client refuses any write that gets through.
  */
-import { ArrowRight, CalendarDays, History, ListTodo, Settings, SkipForward } from "lucide";
+import { ArrowRight, CalendarDays, History, Settings, SkipForward } from "lucide";
 import type { Client } from "../data/client.ts";
 import { devButton } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import { previewNote } from "../dev/preview.ts"; // DEV-TOOLS (ADR-0031): temporary.
@@ -25,16 +26,19 @@ import { meetingStatus, meetingWords, type MeetingSlot, type MeetingStatus } fro
 import { backupWords } from "../logic/notices.ts";
 import { currentDay, isPreviewing } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
-import { button, h, icon, longDay, note } from "../ui/dom.ts";
+import { longDate } from "../logic/dates-format.ts";
+import { longDateElement } from "../ui/dates.ts";
+import { button, h, icon, note } from "../ui/dom.ts";
 import { panel } from "../ui/panel.ts";
 import { applyAppearance } from "../ui/theme.ts";
 import { title } from "../ui/title.ts";
+import { addSignalDialog } from "./add-signal.ts";
 import { addTaskDialog } from "./add-task.ts";
 import { checkInCalendar } from "./calendar.ts";
 import { checkInPanel } from "./check-in.ts";
 import { renderMeeting, startMeeting } from "./meeting.ts";
 import { renderOnboarding } from "./onboarding.ts";
-import { memoryOfTheDayCard } from "./memories.ts";
+import { addMemoryDialog, memoryOfTheDayCard } from "./memories.ts";
 import { pastDialog } from "./past.ts";
 import { settingsDialog } from "./settings.ts";
 
@@ -94,7 +98,7 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     today,
     onboarded,
     onPick: (day) => {
-      const dialog = openDialog(longDay(day), () => {
+      const dialog = openDialog(longDate(day), () => {
         void calendar.refresh();
         void todayPanel.refresh();
       });
@@ -105,12 +109,15 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     void todayPanel.refresh();
     void calendar.refresh();
   };
+  const memory = memoryOfTheDayCard(client, today);
+  // Adding needs the first meeting's areas (tasks) or its end (Signals); a memory can be added any time. Never while previewing.
+  const adding = onboarded && !previewing;
 
   root.replaceChildren(
     h(
       "div",
       { class: `dashboard${opening ? " opening" : ""}` },
-      // The title's lane across the top: nothing beside it but Next meeting, top right.
+      // The title's lane across the top, with nothing beside it.
       h(
         "header",
         { class: "brand" },
@@ -119,18 +126,29 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
         import.meta.env.DEV ? previewNote(back) : null, // DEV-TOOLS (ADR-0031): temporary; nothing unless previewing.
       ),
+      // Down the left: Next meeting, the memory, Signals. Then Today, Tasks and the quarter.
       panel(t("dashboard.next-meeting"), [h("div", { class: "meeting-call" }, call), problem.element], { className: "meeting-panel" }),
       // One memory a day, and a way to add one any time (ADR-0024).
-      panel(t("dashboard.memory-heading"), memoryOfTheDayCard(client, today), { scroll: true, className: "memory-panel" }),
-      panel(t("check-in.signals"), todayPanel.signals, { scroll: true, className: "signals-panel" }),
-      panel(t("dashboard.tasks-heading"), todayPanel.tasks, { scroll: true, className: "tasks-panel" }),
-      panel(h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element, { scroll: true, className: "today-panel", label: t("dashboard.today-label") }),
+      panel(t("dashboard.memory-heading"), memory.element, {
+        scroll: true,
+        className: "memory-panel",
+        plus: previewing ? null : { label: t("memories.add"), onClick: () => addMemoryDialog(client, today, () => void memory.refresh()) },
+      }),
+      panel(t("check-in.signals"), todayPanel.signals, {
+        scroll: true,
+        className: "signals-panel",
+        plus: adding ? { label: t("dashboard.add-signal"), onClick: () => addSignalDialog(client, today, refreshAll) } : null,
+      }),
+      panel(h("h2", { class: "icon-text" }, icon(CalendarDays), longDateElement(today)), todayPanel.element, { scroll: true, className: "today-panel", label: t("dashboard.today-label") }),
+      panel(t("dashboard.tasks-heading"), todayPanel.tasks, {
+        scroll: true,
+        className: "tasks-panel",
+        plus: adding ? { label: t("dashboard.add-task"), onClick: () => void addTaskDialog(client, today, refreshAll) } : null,
+      }),
       calendar.element,
       h(
         "nav",
         { class: "pills" },
-        // Tasks belong to areas, which the first meeting sets up.
-        onboarded && !previewing ? button(t("dashboard.add-task"), () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "pill" }) : null,
         button(t("dashboard.past"), () => pastDialog(client), { icon: History, className: "pill" }),
         button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "pill" }),
         devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
