@@ -89,3 +89,26 @@ export function shiftMonth(year: number, month: number, by: number): [number, nu
   const index = year * 12 + (month - 1) + by;
   return [Math.floor(index / 12), (index % 12) + 1];
 }
+
+/**
+ * The three months of a quarter, as [year, month], top to bottom: the
+ * dashboard's calendar shows the quarter holding `day`, moved by `by`
+ * quarters, as a tall column (docs/design/visual-pass.md).
+ */
+export function quarterMonths(day: Day, by = 0): [number, number][] {
+  const year = Number(day.slice(0, 4));
+  const first = Math.floor((Number(day.slice(5, 7)) - 1) / 3) * 3 + 1;
+  const [y, m] = shiftMonth(year, first, by * 3);
+  return [0, 1, 2].map((i) => shiftMonth(y, m, i));
+}
+
+/** The quarter of a month, as "YYYY-Qn". */
+export function quarterKey(year: number, month: number): string {
+  return `${year}-Q${Math.floor((month - 1) / 3) + 1}`;
+}
+
+/** The span to load for several months' grids: the first one's first Monday to the last one's last Sunday. */
+export function monthsSpan(months: readonly (readonly [number, number])[]): { start: Day; end: Day } {
+  const [first, last] = [months[0]!, months.at(-1)!];
+  return { start: gridSpan(first[0], first[1]).start, end: gridSpan(last[0], last[1]).end };
+}

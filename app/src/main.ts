@@ -5,8 +5,12 @@
 import { createClient } from "./data/client.ts";
 import { renderDashboard } from "./screens/dashboard.ts";
 import { h } from "./ui/dom.ts";
+import { startTheme } from "./ui/theme.ts";
 import "./style/tokens.css";
 import "./style/app.css";
+
+// Light or dark before anything is drawn, as it was last time.
+startTheme();
 
 const root = document.querySelector<HTMLDivElement>("#app");
 

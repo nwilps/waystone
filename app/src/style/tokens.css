@@ -5,46 +5,136 @@
  * font name. A theme is then a set of values rather than a code path.
  * `test/app/no-styling-literals.test.ts` keeps that true.
  *
- * The first values are Write-ist's dark palette (gruvbox dark), so the two
- * apps feel related. Waystone's own look is still to be designed.
+ * Waystone's own look (docs/design/visual-pass.md): a clean modern app with
+ * the calm of a paper journal. Light is quiet paper, warm off-white with
+ * ink-dark text; dark is a cozy fireside, warm charcoal. One accent, a muted
+ * moss green, tuned for each. Which one shows is `data-theme` on the root,
+ * set from Settings or the system's own setting (ui/theme.ts).
  */
 
-:root {
-  --colour-base: #1d2021;
-  --colour-raised: #282828;
-  --colour-text: #ebdbb2;
-  --colour-muted: #bdae93;
-  --colour-faint: #928374;
-  --colour-border: #3c3836;
-  --colour-accent: #fabd2f;
-  --colour-title: var(--colour-accent);
-  --colour-on-accent: #1d2021;
-  /* A quiet problem worth saying, never a toast. */
-  --colour-problem: #fb4934;
-  /* The calendar's days (ADR-0015): completeness, never a score. */
-  --colour-day-full: #b8bb26;
-  --colour-day-partial: #d79921;
-  --colour-day-empty: #3c3836;
-  --colour-shade: #000000b3;
+/*
+ * The two faces, bundled so they work offline (both SIL Open Font License,
+ * the licence files beside them in fonts/). The faces are named only here:
+ * everything else uses --face-reading or --face-interface.
+ */
+@font-face {
+  font-family: "Literata";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/literata-latin-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Literata";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/literata-latin-ext-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Literata";
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/literata-latin-opsz-italic.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Literata";
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/literata-latin-ext-opsz-italic.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/source-sans-3-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/source-sans-3-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/source-sans-3-latin-wght-italic.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/source-sans-3-latin-ext-wght-italic.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
-  /* No font is bundled yet; the system's own monospace face stands in. */
-  --face-interface: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+:root {
+  /* The two faces: swapping one is a change to its one line here. */
+  --face-reading: "Literata", Georgia, serif;
+  --face-interface: "Source Sans 3", system-ui, sans-serif;
+
+  /* Quiet paper: the light theme, and what shows before the theme is known. */
+  color-scheme: light;
+  --colour-base: #f3eee3;
+  --colour-raised: #fbf8f2;
+  /* A field or a well inside a card: a touch deeper than the card. */
+  --colour-sunken: #f5f0e6;
+  --colour-text: #2a251f;
+  --colour-muted: #5b5348;
+  --colour-faint: #857b6d;
+  --colour-border: #e1d8c8;
+  --colour-accent: #587543;
+  /* The accent behind a highlight: a wash of moss, not a fill. */
+  --colour-accent-soft: #e2e8d5;
+  --colour-accent-hover: #4b6639;
+  --colour-title: var(--colour-accent);
+  --colour-on-accent: #fbf8f2;
+  /* A quiet problem worth saying, never a toast. */
+  --colour-problem: #a3472f;
+  /* The calendar's days (ADR-0015): completeness, never a score. */
+  --colour-day-full: #7b9860;
+  --colour-day-partial: #d2b77c;
+  --colour-day-empty: #ebe4d6;
+  --colour-shade: #2a251f59;
+  /* The topographic map behind the cards (bg/topo.svg): watermark-level. */
+  --colour-contour: #7a6a4f;
+  --opacity-contour: 0.13;
+  --shadow-card: 0 1px 2px #3b301f14, 0 6px 20px #3b301f12;
+  --shadow-pill: 0 1px 2px #3b301f1a, 0 4px 12px #3b301f14;
 
   --size-body: 15px;
   --size-small: 13px;
   --size-heading: 19px;
-  --size-step-heading: 23px;
+  --size-step-heading: 25px;
   --size-title: 27px;
+  /* The reading face sits a touch larger: questions, memories, answers. */
+  --size-reading: 17px;
   /* The ASCII title: never larger than this, smaller to fit the window. */
-  --size-title-art-max: 16px;
+  --size-title-art-max: 13px;
   /* A monospace glyph's width over its font size (about 0.6), with room spare. */
   --glyph-width: 0.62;
   --leading-body: 1.5;
-  --leading-title: 1.1;
+  --leading-reading: 1.6;
+  --leading-title: 1.2;
   --leading-title-art: 1.15;
   --weight-regular: 400;
-  --weight-bold: 700;
-  --tracking-label: 0.08em;
+  --weight-medium: 500;
+  --weight-bold: 650;
+  --tracking-label: 0.06em;
 
   --space-gap: 12px;
   --space-tight: 4px;
@@ -52,29 +142,73 @@
   --space-large: 24px;
   --space-page: 32px;
   --space-stone-overlap: -10px;
+  /* Between the dashboard's cards: small and even. */
+  --space-panels: 14px;
+  /* Inside a card. */
+  --space-card: 20px;
+  --space-card-large: 36px;
 
   --border-width: 1px;
   --focus-width: 2px;
-  --radius: 4px;
+  --radius: 6px;
+  /* Gently rounded cards; pills fully round. */
+  --radius-card: 14px;
+  --radius-pill: 999px;
 
   --width-page: 1040px;
-  --width-step: 680px;
+  --width-step: 720px;
   --width-dialog: 640px;
   --width-number: 72px;
   --width-field: 220px;
   --width-wide: 420px;
   --width-label: 140px;
-  --size-day: 36px;
+  --size-day: 28px;
   --size-icon: 18px;
   --size-icon-button: 30px;
   --height-writing: 280px;
+
+  /* The dashboard: its left column, the calendar's thin one, and where it stacks. */
+  --width-dashboard-side: 340px;
+  --width-dashboard-calendar: 268px;
+  --width-dashboard-max: 1680px;
+  /* Meeting slides: the side columns holding Back and Continue. */
+  --width-slide-side: 168px;
+
+  /*
+   * The dashboard's layout, for a large window: title, Next meeting and the
+   * memory on the left, Today in the middle, the quarter on the right, pills
+   * along the bottom. Each card scrolls inside itself. Smaller windows below.
+   */
+  --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr) var(--width-dashboard-calendar);
+  --dashboard-rows: auto auto minmax(var(--height-panel-min), 1fr) auto;
+  --dashboard-areas: "brand today calendar" "meeting today calendar" "memory today calendar" "pills pills pills";
+  --dashboard-height: 100vh;
+  --dashboard-panel-overflow: auto;
+  --calendar-months-direction: column;
+  --pills-position: static;
+  --height-panel-min: 120px;
+
+  /* A meeting's slide: Back, the card, Continue, side by side. */
+  --slide-columns: var(--width-slide-side) minmax(0, var(--width-step)) var(--width-slide-side);
+  --slide-rows: minmax(0, 1fr);
+  --slide-areas: "back panel onward";
 
   --height-window: 100vh;
   --height-dialog: 90vh;
   --opacity-disabled: 0.5;
   --layer-menu: 10;
+  --layer-background: -1;
 
   --duration-reveal: 900ms;
+
+  /* Motion: gentle and quick, nothing bounces. Reduce motion sets them all to nothing. */
+  --duration-slide: 220ms;
+  --distance-slide: 28px;
+  --duration-card-in: 320ms;
+  --distance-card-in: 10px;
+  --delay-card-step: 50ms;
+  --duration-hover: 120ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* The felt-score slider (ADR-0023): a radio dial, tuned by feel. */
   --height-felt-track: 44px;
@@ -97,4 +231,79 @@
   --size-stone-medium: 52px;
   --size-stone-large: 72px;
   --stroke-stone: 1.5;
+}
+
+/* Cozy fireside: warm charcoal, never a cold blue-black. Cards sit a shade
+   lighter than the background, so they still read as raised. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --colour-base: #1d1a16;
+  --colour-raised: #2a2621;
+  --colour-sunken: #231f1b;
+  --colour-text: #ece4d5;
+  --colour-muted: #c0b5a3;
+  --colour-faint: #8f8574;
+  --colour-border: #3e3730;
+  --colour-accent: #95af77;
+  --colour-accent-soft: #34392a;
+  --colour-accent-hover: #a8c08b;
+  --colour-on-accent: #1d1a16;
+  --colour-problem: #e3927a;
+  --colour-day-full: #7e9a63;
+  --colour-day-partial: #a98a4f;
+  --colour-day-empty: #37312a;
+  --colour-shade: #0b0a08b3;
+  --colour-contour: #d8c7a6;
+  --opacity-contour: 0.07;
+  --shadow-card: 0 1px 2px #00000040, 0 8px 24px #00000052;
+  --shadow-pill: 0 1px 2px #00000040, 0 4px 14px #0000004d;
+}
+
+/*
+ * Smaller windows. Medium: the calendar's months move under the rest, side by
+ * side. Narrow: one column. Short: the cards keep their places but grow, and
+ * the dashboard scrolls. Wherever the dashboard scrolls, the pills stay in
+ * reach at the bottom.
+ */
+@media (max-width: 1099px), (max-height: 619px) {
+  :root {
+    --dashboard-height: auto;
+    --dashboard-panel-overflow: visible;
+    --pills-position: sticky;
+  }
+}
+
+@media (max-width: 1099px) {
+  :root {
+    --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr);
+    --dashboard-rows: auto auto 1fr auto auto;
+    --dashboard-areas: "brand today" "meeting today" "memory today" "calendar calendar" "pills pills";
+    --calendar-months-direction: row;
+  }
+}
+
+@media (max-width: 759px) {
+  :root {
+    --dashboard-columns: minmax(0, 1fr);
+    --dashboard-rows: auto;
+    --dashboard-areas: "brand" "meeting" "today" "memory" "calendar" "pills";
+    --slide-columns: 1fr 1fr;
+    --slide-rows: minmax(0, 1fr) auto;
+    --slide-areas: "panel panel" "back onward";
+    --space-card-large: 22px;
+  }
+}
+
+/* Reduce motion turns it all off. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-slide: 0ms;
+    --distance-slide: 0px;
+    --duration-card-in: 0ms;
+    --distance-card-in: 0px;
+    --delay-card-step: 0ms;
+    --duration-hover: 0ms;
+    --duration-reveal: 0ms;
+    --duration-felt: 0ms;
+  }
 }

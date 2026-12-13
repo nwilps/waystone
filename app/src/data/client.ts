@@ -7,6 +7,7 @@
  */
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type * as T from "./types.ts";
+import type { Appearance } from "../logic/theme.ts";
 import type { DevOutcome, DevStatus } from "../dev/types.ts"; // DEV-TOOLS (ADR-0022): temporary.
 
 export type Invoke = <R>(command: string, args?: Record<string, unknown>) => Promise<R>;
@@ -113,6 +114,7 @@ export function createClient(send: Invoke = tauriInvoke) {
     setReportFolder: (folder: string | null) => invoke<T.Settings>("set_report_folder", { folder }),
     chooseReportFolder: () => invoke<T.Settings>("choose_report_folder"),
     setEarlyMeetings: (on: boolean) => invoke<T.Settings>("set_early_meetings", { on }),
+    setAppearance: (appearance: Appearance) => invoke<T.Settings>("set_appearance", { appearance }),
     setSignalsOffered: (on: boolean) => invoke<T.Settings>("set_signals_offered", { on }),
 
     listReports: () => invoke<T.ReportCopy[]>("list_reports"),

@@ -8,6 +8,7 @@ import type { Client } from "../data/client.ts";
 import type { StepReached } from "../data/types.ts";
 import { pageOf, pageStep } from "../logic/onboarding.ts";
 import { fill, h } from "../ui/dom.ts";
+import { slideIn } from "../ui/motion.ts";
 import type { Page } from "./stepper.ts";
 
 /** One page's content, and what happens on leaving it. */
@@ -45,9 +46,11 @@ export async function pagedStep(options: {
   async function move(to: number): Promise<void> {
     await part?.save?.();
     if (to >= total) return options.onward();
+    const travel = to < index ? "back" : "forward";
     index = to;
     await record();
     await draw();
+    slideIn(container, travel);
     container.scrollIntoView?.({ block: "start" });
     container.querySelector<HTMLElement>("textarea, input, [role=slider]")?.focus();
   }

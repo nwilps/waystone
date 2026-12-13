@@ -28,6 +28,12 @@ friend
 [dashboard.welcome]
 Welcome!
 
+[dashboard.next-meeting]
+Next meeting
+
+[dashboard.memory-heading]
+Memory of the day
+
 [dashboard.today-label]
 Today's check-in
 
@@ -249,10 +255,10 @@ still to come
 {day}: {state}
 
 [calendar.earlier]
-Earlier month
+Earlier quarter
 
 [calendar.later]
-Later month
+Later quarter
 
 [calendar.mon]
 Mon
@@ -308,6 +314,18 @@ Birthday
 
 [settings.early-label]
 Let the next meeting start early
+
+[settings.appearance]
+Light and dark
+
+[settings.appearance-system]
+System
+
+[settings.appearance-light]
+Light
+
+[settings.appearance-dark]
+Dark
 
 [settings.reports]
 Reports and meetings

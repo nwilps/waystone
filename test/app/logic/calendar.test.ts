@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CheckIn, Goal, GoalVersion, Signal, SignalRating } from "../../../app/src/data/types.ts";
 import type { StyleConfig } from "../../../src/scoring/types.ts";
-import { dayState, gridSpan, logged, monthGrid, shiftMonth } from "../../../app/src/logic/calendar.ts";
+import { dayState, gridSpan, logged, monthGrid, monthsSpan, quarterKey, quarterMonths, shiftMonth } from "../../../app/src/logic/calendar.ts";
 
 /** Invented example data. */
 const T = "2027-01-01T00:00:00.000Z";
@@ -61,5 +61,27 @@ describe("the calendar's month grid", () => {
   it("steps across years", () => {
     expect(shiftMonth(2027, 1, -1)).toEqual([2026, 12]);
     expect(shiftMonth(2026, 12, 1)).toEqual([2027, 1]);
+  });
+});
+
+describe("the dashboard's quarter of months", () => {
+  it("is the three months of the quarter holding the day, top to bottom", () => {
+    expect(quarterMonths("2026-12-30")).toEqual([[2026, 10], [2026, 11], [2026, 12]]);
+    expect(quarterMonths("2027-01-01")).toEqual([[2027, 1], [2027, 2], [2027, 3]]);
+    expect(quarterMonths("2027-06-30")).toEqual([[2027, 4], [2027, 5], [2027, 6]]);
+  });
+
+  it("moves a quarter at a time, across years", () => {
+    expect(quarterMonths("2026-12-30", 1)).toEqual([[2027, 1], [2027, 2], [2027, 3]]);
+    expect(quarterMonths("2027-02-10", -1)).toEqual([[2026, 10], [2026, 11], [2026, 12]]);
+    expect(quarterMonths("2027-02-10", -5)).toEqual([[2025, 10], [2025, 11], [2025, 12]]);
+  });
+
+  it("names its quarter, and loads from the first month's first Monday to the last month's last Sunday", () => {
+    expect(quarterKey(2026, 10)).toBe("2026-Q4");
+    expect(quarterKey(2027, 3)).toBe("2027-Q1");
+    const months = quarterMonths("2026-11-15");
+    expect(monthsSpan(months)).toEqual({ start: gridSpan(2026, 10).start, end: gridSpan(2026, 12).end });
+    expect(monthsSpan(months)).toEqual({ start: "2026-09-28", end: "2027-01-03" });
   });
 });

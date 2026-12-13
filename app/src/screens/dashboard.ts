@@ -19,6 +19,7 @@ import { backupWords } from "../logic/notices.ts";
 import { localDay } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, h, icon, longDay, note } from "../ui/dom.ts";
+import { applyAppearance } from "../ui/theme.ts";
 import { title } from "../ui/title.ts";
 import { addTaskDialog } from "./add-task.ts";
 import { checkInCalendar } from "./calendar.ts";
@@ -52,7 +53,10 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
     client.listMeetingSkips(),
     client.getBackupProblem(),
   ]);
+  applyAppearance(settings.appearance);
   const onboarded = !!onboarding.meeting?.finishedAt;
+  // The cards ease in when the dashboard opens, not each time it is drawn again.
+  const opening = !root.querySelector(":scope > .dashboard");
   const problem = note();
   const back = () => void renderDashboard(root, client);
   let call: (Node | null)[];
@@ -97,32 +101,28 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
   root.replaceChildren(
     h(
       "div",
-      { class: "dashboard" },
+      { class: `dashboard${opening ? " opening" : ""}` },
       h(
         "header",
-        { class: "top" },
+        { class: "brand" },
         title(),
-        h(
-          "nav",
-          { class: "tools" },
-          // Tasks belong to areas, which the first meeting sets up.
-          onboarded ? button(t("dashboard.add-task"), () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "button quiet" }) : null,
-          button(t("dashboard.past"), () => pastDialog(client), { icon: History, className: "button quiet" }),
-          button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "button quiet" }),
-          devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
-        ),
+        h("h1", { class: "welcome" }, onboarded ? t("dashboard.welcome-name", { name: profile.name ?? t("dashboard.friend") }) : t("dashboard.welcome")),
+        // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
+        backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
       ),
-      h("h1", { class: "welcome" }, onboarded ? t("dashboard.welcome-name", { name: profile.name ?? t("dashboard.friend") }) : t("dashboard.welcome")),
-      h("div", { class: "meeting-call" }, call, problem.element),
-      // A failed backup never stops Waystone opening (ADR-0014): it is said here, quietly.
-      backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
+      h("section", { class: "panel meeting-panel", "aria-label": t("dashboard.next-meeting") }, h("h3", {}, t("dashboard.next-meeting")), h("div", { class: "meeting-call" }, call), problem.element),
       // One memory a day, and a way to add one any time (ADR-0024).
-      memoryOfTheDayCard(client, today),
+      h("div", { class: "panel memory-panel" }, h("h3", {}, t("dashboard.memory-heading")), memoryOfTheDayCard(client, today)),
+      h("section", { class: "panel today-panel", "aria-label": t("dashboard.today-label") }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element),
+      calendar.element,
       h(
-        "div",
-        { class: "columns" },
-        h("section", { class: "today-panel", "aria-label": t("dashboard.today-label") }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDay(today)), todayPanel.element),
-        calendar.element,
+        "nav",
+        { class: "pills" },
+        // Tasks belong to areas, which the first meeting sets up.
+        onboarded ? button(t("dashboard.add-task"), () => addTaskDialog(client, today, refreshAll), { icon: ListTodo, className: "pill" }) : null,
+        button(t("dashboard.past"), () => pastDialog(client), { icon: History, className: "pill" }),
+        button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "pill" }),
+        devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
       ),
     ),
   );

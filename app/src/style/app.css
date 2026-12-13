@@ -1,15 +1,55 @@
 /* Every value comes from tokens.css; nothing here is a literal. */
 
+html {
+  background: var(--colour-base);
+}
+
 html,
 body {
   margin: 0;
   min-height: 100%;
-  background: var(--colour-base);
   color: var(--colour-text);
   font-family: var(--face-interface);
   font-size: var(--size-body);
   font-weight: var(--weight-regular);
   line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * The quiet topographic map behind everything (topo.svg): drawn as a mask in
+ * the contour colour, so it follows light and dark, at watermark strength so
+ * the cards and the words always win.
+ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-background);
+  pointer-events: none;
+  background: var(--colour-contour);
+  opacity: var(--opacity-contour);
+  -webkit-mask: url("./topo.svg") center / cover no-repeat;
+  mask: url("./topo.svg") center / cover no-repeat;
+}
+
+/* The reading face: questions, headings, memories, answers. The interface face: everything else. */
+h1,
+h2,
+.script,
+.memory,
+.welcome,
+textarea,
+blockquote {
+  font-family: var(--face-reading);
+}
+
+.panel {
+  box-sizing: border-box;
+  padding: var(--space-card);
+  background: var(--colour-raised);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 #app {
@@ -25,6 +65,7 @@ h3,
 h4 {
   margin: 0;
   line-height: var(--leading-title);
+  font-weight: var(--weight-medium);
 }
 
 h2 {
@@ -32,9 +73,11 @@ h2 {
 }
 
 h3 {
-  font-size: var(--size-body);
-  color: var(--colour-muted);
+  font-size: var(--size-small);
+  font-weight: var(--weight-bold);
+  color: var(--colour-faint);
   letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 h4 {
@@ -57,6 +100,10 @@ ol {
   outline-offset: var(--focus-width);
 }
 
+::selection {
+  background: var(--colour-accent-soft);
+}
+
 /* Inputs and buttons */
 
 input,
@@ -70,10 +117,23 @@ button {
 input,
 select,
 textarea {
-  background: var(--colour-raised);
+  background: var(--colour-sunken);
   border: var(--border-width) solid var(--colour-border);
   border-radius: var(--radius);
   padding: var(--space-tight) var(--space-small);
+  transition: border-color var(--duration-hover) ease-out;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--colour-accent);
+}
+
+textarea {
+  font-size: var(--size-reading);
+  line-height: var(--leading-reading);
+  padding: var(--space-small) var(--space-gap);
 }
 
 input[type="checkbox"] {
@@ -106,20 +166,45 @@ textarea.writing {
 .chip,
 .segment,
 .icon-button,
-.context-menu-item {
+.context-menu-item,
+.pill {
   display: inline-flex;
   align-items: center;
   gap: var(--space-tight);
   border-radius: var(--radius);
   cursor: pointer;
+  transition:
+    background-color var(--duration-hover) ease-out,
+    border-color var(--duration-hover) ease-out,
+    color var(--duration-hover) ease-out;
 }
 
 .button {
-  padding: var(--space-tight) var(--space-gap);
+  padding: var(--space-small) var(--space-gap);
   background: var(--colour-accent);
   color: var(--colour-on-accent);
   border: var(--border-width) solid var(--colour-accent);
   font-weight: var(--weight-bold);
+}
+
+.button:not(.quiet):not(:disabled):hover {
+  background: var(--colour-accent-hover);
+  border-color: var(--colour-accent-hover);
+}
+
+/* The dashboard's pills along the bottom, as in Write-ist. */
+.pill {
+  padding: var(--space-small) var(--space-large);
+  border-radius: var(--radius-pill);
+  border: var(--border-width) solid var(--colour-border);
+  background: var(--colour-raised);
+  color: var(--colour-text);
+  box-shadow: var(--shadow-pill);
+}
+
+.pill:hover {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
 }
 
 .button.quiet,
@@ -178,6 +263,10 @@ textarea.writing {
   padding: var(--space-tight) var(--space-small);
   background: transparent;
   border: var(--border-width) solid var(--colour-border);
+}
+
+.segment:hover {
+  border-color: var(--colour-faint);
 }
 
 .segment[aria-pressed="true"] {
@@ -284,14 +373,14 @@ textarea.writing {
  * `--title-columns` is set from the art itself in title.ts.
  */
 .title-art {
-  flex: 1 0 100%;
   min-width: 0;
   container-type: inline-size;
 }
 
+/* ASCII art needs every glyph one width: the system's own monospace, not a third face. */
 .title-art-text {
   margin: 0;
-  font-family: var(--face-interface);
+  font-family: monospace;
   font-size: min(var(--size-title-art-max), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
   font-weight: var(--weight-regular);
   letter-spacing: normal;
@@ -300,31 +389,71 @@ textarea.writing {
   color: var(--colour-title);
 }
 
-/* The dashboard */
+/*
+ * The dashboard (docs/design/visual-pass.md): cards filling the window, each
+ * scrolling inside itself. Its columns, rows and areas are tokens, which
+ * change with the window's size in tokens.css: a narrow window stacks the
+ * cards in one column, and the whole dashboard scrolls instead.
+ */
 
 .dashboard {
-  width: min(var(--width-page), 100%);
   box-sizing: border-box;
-  padding: var(--space-page);
+  width: 100%;
+  max-width: var(--width-dashboard-max);
+  height: var(--dashboard-height);
+  min-height: var(--height-window);
+  padding: var(--space-panels);
+  display: grid;
+  grid-template-columns: var(--dashboard-columns);
+  grid-template-rows: var(--dashboard-rows);
+  grid-template-areas: var(--dashboard-areas);
+  gap: var(--space-panels);
+}
+
+.dashboard > * {
+  min-height: 0;
+  min-width: 0;
+}
+
+.dashboard > .panel {
+  overflow: var(--dashboard-panel-overflow);
+}
+
+.brand {
+  grid-area: brand;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-small) 0;
+}
+
+.welcome {
+  font-size: var(--size-step-heading);
+}
+
+.meeting-panel {
+  grid-area: meeting;
   display: flex;
   flex-direction: column;
   gap: var(--space-gap);
 }
 
-.top {
+.memory-panel {
+  grid-area: memory;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--space-gap);
 }
 
-.tools {
+.today-panel {
+  grid-area: today;
   display: flex;
-  gap: var(--space-small);
+  flex-direction: column;
+  gap: var(--space-large);
+  padding: var(--space-card-large);
 }
 
-.welcome {
+.today-panel > h2 {
   font-size: var(--size-step-heading);
 }
 
@@ -332,18 +461,54 @@ textarea.writing {
   color: var(--colour-muted);
 }
 
-.columns {
+.pills {
+  grid-area: pills;
+  position: var(--pills-position);
+  bottom: var(--space-panels);
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-page);
+  justify-content: center;
+  gap: var(--space-gap);
 }
 
-.today-panel {
-  flex: 1 1 var(--width-wide);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-gap);
+.pills .dev-slot:empty {
+  display: none;
+}
+
+/* The cards ease in when the dashboard opens, one after another, quickly. */
+.dashboard.opening > * {
+  animation: card-in var(--duration-card-in) var(--ease-out) both;
+}
+
+.dashboard.opening > :nth-child(2) {
+  animation-delay: var(--delay-card-step);
+}
+
+.dashboard.opening > :nth-child(3) {
+  animation-delay: calc(var(--delay-card-step) * 2);
+}
+
+.dashboard.opening > :nth-child(4) {
+  animation-delay: calc(var(--delay-card-step) * 1.5);
+}
+
+.dashboard.opening > :nth-child(5) {
+  animation-delay: calc(var(--delay-card-step) * 2.5);
+}
+
+.dashboard.opening > :nth-child(6) {
+  animation-delay: calc(var(--delay-card-step) * 3);
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--distance-card-in));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .check-in {
@@ -397,18 +562,42 @@ textarea.writing {
   gap: var(--space-small);
 }
 
-/* The check-in calendar: completeness only (ADR-0015). */
+/* The check-in calendar: completeness only (ADR-0015). A tall thin column of
+   the quarter's months, each on its own card. */
 
 .calendar {
+  grid-area: calendar;
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
+  overflow: var(--dashboard-panel-overflow);
 }
 
 .calendar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding-inline: var(--space-small);
+}
+
+.calendar-header h2 {
+  font-size: var(--size-heading);
+}
+
+.calendar-months {
+  display: flex;
+  flex-direction: var(--calendar-months-direction);
+  flex-wrap: wrap;
+  gap: var(--space-panels);
+}
+
+.calendar-month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-small);
+  padding: var(--space-gap);
+  flex: 1 0 auto;
 }
 
 .calendar-grid {
@@ -473,11 +662,12 @@ button.day-future {
   width: min(var(--width-dialog), 100%);
   max-height: var(--height-dialog);
   box-sizing: border-box;
-  padding: var(--space-large);
+  padding: var(--space-card-large);
   background: var(--colour-raised);
   color: var(--colour-text);
-  border: var(--border-width) solid var(--colour-border);
-  border-radius: var(--radius);
+  border: none;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 .dialog::backdrop {
@@ -557,16 +747,90 @@ button.day-future {
 
 /* The onboarding (ADR-0012) */
 
+/*
+ * A meeting's slide (docs/design/visual-pass.md): one large card in the
+ * middle of the window, Back to its left and Continue to its right, outside
+ * the card so they stay put however far it scrolls. A narrow window puts
+ * them under it. The arrangement is tokens, set by the window's size.
+ */
 .onboarding {
-  width: min(var(--width-step), 100%);
+  width: 100%;
+  height: var(--height-window);
   box-sizing: border-box;
-  padding: var(--space-page);
+  padding: var(--space-panels);
+  display: flex;
+}
+
+.slide-frame {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--slide-columns);
+  grid-template-rows: var(--slide-rows);
+  grid-template-areas: var(--slide-areas);
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-panels);
+}
+
+.slide-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.slide-side-back {
+  grid-area: back;
+  align-items: flex-end;
+  justify-self: end;
+}
+
+.step-onward {
+  grid-area: onward;
+  align-items: flex-start;
+  justify-self: start;
 }
 
 .step {
+  grid-area: panel;
+  max-height: 100%;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-large);
+  padding: var(--space-card-large);
+}
+
+/* The soft slide and fade, from the side travelled to. */
+.slide-forward {
+  animation: slide-from-right var(--duration-slide) var(--ease-out) both;
+}
+
+.step.slide-back,
+.paged.slide-back {
+  animation: slide-from-left var(--duration-slide) var(--ease-out) both;
+}
+
+@keyframes slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(var(--distance-slide));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--distance-slide) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .step h1 {
@@ -581,12 +845,8 @@ button.day-future {
 
 .script {
   color: var(--colour-muted);
-}
-
-.step-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-gap);
+  font-size: var(--size-reading);
+  line-height: var(--leading-reading);
 }
 
 .memories,
@@ -860,13 +1120,6 @@ button.day-future {
    words, follow-up fields, memory prompts, the path, cards. Structure only:
    the full visual pass comes later. */
 
-.step-onward {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-gap);
-}
 
 .fields,
 .area-lines,
@@ -1288,4 +1541,14 @@ button.day-future {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
+}
+
+/* Reduce motion turns it all off: the lengths are nothing in tokens.css, and nothing animates. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

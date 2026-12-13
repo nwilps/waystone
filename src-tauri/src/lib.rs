@@ -101,6 +101,7 @@ pub fn run() {
             commands::get_settings,
             commands::set_report_folder,
             commands::set_early_meetings,
+            commands::set_appearance,
             commands::set_signals_offered,
             commands::choose_report_folder,
             commands::list_reports,

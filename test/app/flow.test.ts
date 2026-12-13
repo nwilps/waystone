@@ -39,7 +39,7 @@ const CLOSE = everyday("dialog.close");
 const countdown = (days: number, day: number, month: string) =>
   everyday("countdown.days", { what: everyday("countdown.quarterly"), days, when: everyday("countdown.one-day", { day, month }) });
 
-const db: Record<string, any> = { profile: { name: null, birthday: null, faith: null, tradition: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], spots: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false, signalsOffered: false } };
+const db: Record<string, any> = { profile: { name: null, birthday: null, faith: null, tradition: null }, meeting: null, meetings: [], skips: [], backupProblem: null, failNextFinish: null, folderProblem: null, steps: [], answers: [], memories: [], spots: [], felt: [], categories: [], goals: [], signals: [], tasks: [], trajectory: [], drafts: {}, focus: [], checkIns: [], ratings: [], draws: [], reports: [], settings: { reportFolder: null, earlyMeetings: false, signalsOffered: false, appearance: "system" } };
 let n = 0;
 const now = () => new Date(Date.now() + n++).toISOString();
 const id = () => `id${n++}`;
@@ -84,6 +84,7 @@ const handlers: Record<string, (a: any) => any> = {
   },
   get_settings: () => db.settings,
   set_early_meetings: (a) => (db.settings.earlyMeetings = a.on, db.settings),
+  set_appearance: (a) => (db.settings.appearance = a.appearance, db.settings),
   set_signals_offered: (a) => (db.settings.signalsOffered = a.on, db.settings),
   list_reports: () => db.reports,
   save_report: (a) => { if (!db.reports.some((r: any) => r.meetingId === a.meetingId)) db.reports.push({ ...a, writtenAt: now() }); return { fileName: a.fileName, path: null, problem: null }; },
@@ -189,6 +190,11 @@ const pickChoice = async (text: string, within: ParentNode = document) => {
   await tick();
 };
 /** Fills every field on a reflection or question screen. */
+/** Presses a key where it lands, as the keyboard would. */
+const press = async (key: string, target: EventTarget = document.body, init: KeyboardEventInit = {}) => {
+  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+  await tick();
+};
 const fillAll = (text: (i: number) => string) => $$(".step textarea").forEach((t, i) => type(t as HTMLTextAreaElement, text(i)));
 
 describe("the interface, end to end", () => {
@@ -218,6 +224,38 @@ describe("the interface, end to end", () => {
     expect(days.every((d) => (d as HTMLButtonElement).disabled)).toBe(true);
     expect(days.some((d) => /day-(full|partial|empty)\b/.test(d.className))).toBe(false);
     expect(calls).not.toContain("list_check_ins");
+    // The layout (docs/design/visual-pass.md): the title and welcome together with no card of their own,
+    // the cards, the quarter's three months stacked, and the pills along the bottom.
+    expect($(".brand .title-art")).not.toBeNull();
+    expect($(".brand .welcome")).not.toBeNull();
+    expect($(".brand").classList.contains("panel")).toBe(false);
+    for (const card of [".meeting-panel", ".memory-panel", ".today-panel"]) expect($(`.dashboard > ${card}`).classList.contains("panel")).toBe(true);
+    expect($(".meeting-panel .meeting-call")).not.toBeNull();
+    expect($(".memory-panel .memory-of-the-day")).not.toBeNull();
+    expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["October 2026", "November 2026", "December 2026"]);
+    expect($(".calendar-header h2").textContent).toBe("Q4 2026");
+    expect($$(".pills button").map((b) => b.textContent)).toEqual([everyday("dashboard.past"), everyday("dashboard.settings")]);
+    expect($(".dashboard").classList.contains("opening")).toBe(true);
+    await clickText(everyday("calendar.later"));
+    expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["January 2027", "February 2027", "March 2027"]);
+    await clickText(everyday("calendar.earlier"));
+    // Light and dark: the system's own by default, Light or Dark when picked, shown at once and kept.
+    await clickText(everyday("dashboard.settings"));
+    const appearance = (key: string) => $$("dialog[open] .appearance button").find((b) => b.textContent === everyday(key))!;
+    expect(appearance("settings.appearance-system").getAttribute("aria-pressed")).toBe("true");
+    appearance("settings.appearance-dark").click();
+    await tick();
+    expect(db.settings.appearance).toBe("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(appearance("settings.appearance-dark").getAttribute("aria-pressed")).toBe("true");
+    expect(appearance("settings.appearance-system").getAttribute("aria-pressed")).toBe("false");
+    appearance("settings.appearance-system").click();
+    await tick();
+    expect(db.settings.appearance).toBe("system");
+    expect(document.documentElement.dataset.theme).toBe("light"); // The test's window has no dark system setting.
+    await clickText(CLOSE);
+    // Drawn again, not opened: the cards don't ease in a second time.
+    expect($(".dashboard").classList.contains("opening")).toBe(false);
     // Settings and Past still open, with plain empty states.
     await clickText(everyday("dashboard.settings"));
     expect($("dialog[open]").textContent).toContain(everyday("settings.plan-none"));
@@ -252,6 +290,9 @@ describe("the interface, end to end", () => {
     expect(step()).toBe("profile");
     type(labelled(onboarding("profile.day-label")), "12");
     expect($(".step-profile .field .note").textContent).toBe("");
+    // The arrow keys never move on while a field is being typed in.
+    await press("ArrowRight", labelled(onboarding("profile.day-label")));
+    expect(step()).toBe("profile");
     await clickText(CONTINUE);
     expect(db.profile).toMatchObject({ name: "Sam", birthday: "1990-04-12" });
 
@@ -278,6 +319,21 @@ describe("the interface, end to end", () => {
     expect(step()).toBe("cairn");
     expect($("h1").textContent).toBe(script(ONBOARDING, "cairn").heading);
     expect($(".step-cairn .term")).toBeNull();
+    // The left and right arrows do what Back and Continue do, sliding in from the side travelled to;
+    // with a modifier held they are left alone (Ctrl+Shift+E stays Edit words').
+    expect($(".step").classList.contains("slide-forward")).toBe(true);
+    await press("ArrowLeft");
+    expect(step()).toBe("faith");
+    expect($(".step").classList.contains("slide-back")).toBe(true);
+    await press("ArrowRight", document.body, { ctrlKey: true });
+    await press("ArrowRight", document.body, { altKey: true });
+    expect(step()).toBe("faith");
+    await press("ArrowRight");
+    expect(step()).toBe("cairn");
+    // Back and Continue sit beside the card, not in it, so they never scroll away.
+    expect($(".step-cairn").querySelector("button")?.textContent).not.toBe(CONTINUE);
+    expect($(".slide-frame > .step-onward button").textContent).toBe(CONTINUE);
+    expect($(".slide-frame > .slide-side-back button").textContent).toBe(BACK);
     await clickText(CONTINUE);
     expect(step()).toBe("opening");
     expect($(".step-day").textContent).toBe(onboarding("common.half-first"));
@@ -623,7 +679,8 @@ describe("the interface, end to end", () => {
     expect(edits.map((b) => b.getAttribute("aria-label"))).toEqual(expect.arrayContaining([
       editOf("review.edit-areas"), editOf("review.edit-levels"), editOf("review.edit-each-area-felt"), editOf("review.edit-felt"), editOf("review.edit-vision"), editOf("review.edit-goals-for", { area: "Body" }),
     ]));
-    const review = $(".step-review").textContent!;
+    // The whole slide: the card, and the line beside Continue.
+    const review = $(".step-review").closest(".slide-frame")!.textContent!;
     const deepWork = whatHundredMeans("Deep work", { config: { style: "frequency", times: 3, per: "week" } });
     for (const part of ["Sam", `Career Core, ${onboarding("review.is-focus")}`, "A quiet house by the sea", "Career: Work I'm proud of, on my own terms", "Ten", "Five", "Move to the coast", "Learn to sail", "Save a deposit", onboarding("review.goals-for", { year: 2027 }), "Deep work", deepWork, `${HIGH}: Deep work`, `${LOW}: Extra 3`, onboarding("review.none-elevated")]) {
       expect(review).toContain(part);

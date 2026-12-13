@@ -425,6 +425,11 @@ pub fn set_early_meetings(db: State<Database>, on: bool) -> Result<store::Settin
 }
 
 #[tauri::command]
+pub fn set_appearance(db: State<Database>, appearance: String) -> Result<store::Settings> {
+    with(&db, |c| store::set_appearance(c, &appearance))
+}
+
+#[tauri::command]
 pub fn set_signals_offered(db: State<Database>, on: bool) -> Result<store::Settings> {
     with(&db, |c| store::set_signals_offered(c, on))
 }

@@ -16,3 +16,14 @@ describe("stylesheets outside tokens.css", () => {
     expect(css).not.toMatch(/\brgba?\(|\bhsla?\(/);
   });
 });
+
+// Nor does a component's code: a colour set from a script is a theme that can't be swapped either.
+const scripts = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? scripts(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []));
+
+describe("the interface's code", () => {
+  it.each(scripts("app/src"))("%s holds no colour literal", (name) => {
+    const code = readFileSync(name, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    expect(code).not.toMatch(/["'`]#[0-9a-fA-F]{3,8}\b/);
+    expect(code).not.toMatch(/\brgba?\(|\bhsla?\(/);
+  });
+});
