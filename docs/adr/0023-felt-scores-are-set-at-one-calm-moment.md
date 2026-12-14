@@ -40,3 +40,17 @@ score honest without the pressure.
 - `app/src/ui/felt-slider.ts`: the slider. `app/src/screens/meeting.ts`: the `commit` step.
   `app/src/screens/onboarding.ts`: `commitFelt` as the first stone is laid.
 - A felt score set before this decision shows where it was set, and can't be moved.
+
+## Note, 2026-12-14: the onboarding's felt scores on the LED gauge
+
+Decided by Noah. At the onboarding, how the year felt and how each area felt are set on the
+Signals' LED gauge with a hundred bars, 1 to 100 (`feltGauge` in `ui/felt-slider.ts`), instead of
+the slider; nothing else about setting them changes. Each bar is its own colour: red up to 25,
+orange to 50, yellow to 75, green to 100, blended red to orange across 15–35, orange to yellow
+across 40–60, yellow to green across 65–85; below 15 the red darkens toward a dried-blood red at 1,
+above 85 the green deepens toward an emerald at 100. The colours are tokens for each theme; which
+two a value sits between is `logic/felt-colour.ts`. Page Up and Down move by ten.
+
+Scores are kept as before, 0 to 100, so nothing is migrated: the report and the reveal read them as
+they did. A 0 set on the old slider shows at 1 on the gauge, and stays 0 unless it is moved. The
+meetings' felt scores are still on the slider.

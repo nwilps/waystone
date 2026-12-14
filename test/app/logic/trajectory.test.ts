@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrajectoryItem } from "../../../app/src/data/types.ts";
-import { STONES_PER_STAGE, areaLineShown, markText, nearestStone, stonesOf } from "../../../app/src/logic/trajectory.ts";
+import { STONES_PER_STAGE, markText, nearestStone, stonesOf, wholeMark } from "../../../app/src/logic/trajectory.ts";
 
 // Invented example data only.
 const version = (text: string, position = 0, retired = false) => ({ id: `${text}-v`, effectiveOn: "2026-12-31", retired, recordedAt: "2026-12-31T10:00:00.000Z", text, position });
@@ -33,9 +33,46 @@ describe("the trajectory by area, and stones by stage (ADR-0025)", () => {
     expect(STONES_PER_STAGE).toBe(3);
   });
 
-  it("opens a Core area's line, lightens an Important one's, folds a Light one's", () => {
-    expect(areaLineShown("Core")).toBe("open");
-    expect(areaLineShown("Important")).toBe("lighter");
-    expect(areaLineShown("Light")).toBe("folded");
+});
+
+describe("a mark as one piece of writing (2026-12-14)", () => {
+  const line = (area: string, text: string) => `${area} | ${text}`;
+  const areas = [
+    { id: "craft", name: "Craft" },
+    { id: "health", name: "Health" },
+  ];
+
+  it("is the whole-life words alone when no area has its own line", () => {
+    const items = [item("v", "vision", "A quiet house by the sea")];
+    expect(wholeMark(items, "vision", areas, line)).toEqual({ text: "A quiet house by the sea", folded: [] });
+    expect(wholeMark([], "ten-year", areas, line)).toEqual({ text: "", folded: [] });
+  });
+
+  it("keeps the old lines by area, under the whole-life words in the areas' order, each worded by `line`", () => {
+    const items = [
+      item("v", "vision", "A quiet house by the sea"),
+      item("vh", "vision", "Strong enough to hike every summer", { categoryId: "health" }),
+      item("vc", "vision", "Work I'm proud of", { categoryId: "craft" }),
+      item("th", "ten-year", "Ten", { categoryId: "health" }),
+    ];
+    const vision = wholeMark(items, "vision", areas, line);
+    expect(vision.text.split("\n")).toEqual(["A quiet house by the sea", line("Craft", "Work I'm proud of"), line("Health", "Strong enough to hike every summer")]);
+    expect(vision.folded.map((i) => i.id)).toEqual(["vc", "vh"]);
+    // An area's line with no whole-life words above it still shows, alone.
+    expect(wholeMark(items, "ten-year", areas, line)).toEqual({ text: line("Health", "Ten"), folded: [items[3]] });
+  });
+
+  it("leaves out a set-aside line, and a retired area's, which stays as it was", () => {
+    const items = [
+      item("v", "vision", "A quiet house by the sea"),
+      item("vh", "vision", "Old words", { categoryId: "health" }, 0, true),
+      item("vg", "vision", "A garden", { categoryId: "garden" }),
+    ];
+    expect(wholeMark(items, "vision", areas, line)).toEqual({ text: "A quiet house by the sea", folded: [] });
+  });
+
+  it("puts a draft of the whole-life words in their place, keeping the areas' lines", () => {
+    const items = [item("v", "vision", "A quiet house"), item("vh", "vision", "Hiking", { categoryId: "health" })];
+    expect(wholeMark(items, "vision", areas, line, " A quiet house by the sea ").text).toBe(`A quiet house by the sea\n${line("Health", "Hiking")}`);
   });
 });

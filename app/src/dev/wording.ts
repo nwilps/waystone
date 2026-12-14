@@ -13,6 +13,7 @@
  * quietly; only a real problem is said, with the line and what to do.
  */
 import { PLACEHOLDER, headed, parsePrompts, parseScript, parseSections, splitTags } from "../logic/content.ts";
+import { MAY_BE_EMPTY } from "../logic/copy.ts";
 import { parseGlossary } from "../logic/glossary.ts";
 
 /** How a content file is read. */
@@ -105,6 +106,8 @@ export const ROLE_WORDS: Readonly<Record<Role, string>> = {
 };
 
 const FOLLOW_UP = /^\+\s+/;
+/** A key whose words may be emptied: the line above a step's heading (`MAY_BE_EMPTY`). */
+const mayBeEmpty = (path: string, section: string | null) => section !== null && MAY_BE_EMPTY.has(`${path}|${section}`);
 const isSkipped = (trimmed: string) => trimmed === "" || trimmed.startsWith("#");
 /** A `[section]` line, as the real parser sees it. */
 const isHeader = (trimmed: string) => parseSections(trimmed).length > 0;
@@ -120,6 +123,12 @@ export function entriesOf(path: string, text: string): Entry[] {
   let asked = false;
   doc.lines.forEach((raw, i) => {
     const trimmed = raw.trim();
+    // A key that may be empty, emptied: its blank line just under the key is still its line, to fill again.
+    if (trimmed === "" && first && kind === "copy" && mayBeEmpty(path, section) && isHeader(doc.lines[i - 1]?.trim() ?? "") && emptyBelow(doc.lines, i)) {
+      out.push({ path, line: i + 1, section: section!, role: "words", words: "", indent: "", marker: "", tags: "", first });
+      first = false;
+      return;
+    }
     if (isSkipped(trimmed)) return;
     if (isHeader(trimmed)) {
       section = parseSections(trimmed)[0]!.name;
@@ -154,6 +163,16 @@ export function entriesOf(path: string, text: string): Entry[] {
   return out;
 }
 
+/** Whether no words follow line `i` before the next `[key]` or the end: the key holds none. */
+function emptyBelow(lines: readonly string[], i: number): boolean {
+  for (const raw of lines.slice(i + 1)) {
+    const trimmed = raw.trim();
+    if (isHeader(trimmed)) return true;
+    if (!isSkipped(trimmed)) return false;
+  }
+  return true;
+}
+
 // ---------------------------------------------------------------- saving
 
 export interface Problem {
@@ -181,6 +200,7 @@ const listWords = (names: readonly string[]) => {
 /** Why a line's new words can't be written, in a plain sentence, or null. */
 function lineProblem(entry: Entry, words: string, kind: FileKind): string | null {
   const at = `Line ${entry.line}`;
+  if (words === "" && kind === "copy" && mayBeEmpty(entry.path, entry.section)) return null;
   if (words === "") return `${at} is empty. Put some words back. To take a line out, flag the screen for Claude instead.`;
   if (words.startsWith("#")) return `${at} starts with #, which makes the whole line a comment, so it would disappear. Start it with a word.`;
   if (isHeader(entry.marker + words)) return `${at} looks like a [section] line, which would start a new section. Take the square brackets off.`;
@@ -198,8 +218,9 @@ function lineProblem(entry: Entry, words: string, kind: FileKind): string | null
 }
 
 /** How a file is read, as the real parsers read it: what an edit must not change. */
-function shape(kind: FileKind, text: string): string {
-  const sections = parseSections(text).map((s) => [s.name, s.tags, s.draw ?? null, s.lines.length]);
+function shape(kind: FileKind, text: string, path: string): string {
+  // A key that may be empty reads the same with its words or without.
+  const sections = parseSections(text).map((s) => [s.name, s.tags, s.draw ?? null, kind === "copy" && mayBeEmpty(path, s.name) ? 1 : s.lines.length]);
   const extra =
     kind === "prompts"
       ? parsePrompts(text).map((p) => [p.bucket, p.tags, p.draw, p.followUps.map((f) => f.tags)])
@@ -254,7 +275,7 @@ export function applyEdits(path: string, text: string, edits: ReadonlyMap<number
   // Measured against the file with the same quiet corrections, which may rightly change how it reads.
   const before = splitDoc(text);
   correct(kind, before);
-  if (shape(kind, out) !== shape(kind, joinDoc(before))) {
+  if (shape(kind, out, path) !== shape(kind, joinDoc(before), path)) {
     const line = lines[0] ?? 0;
     return { problem: { path, line, message: `Line ${line} changes how the file is read, not just its words. Put it back the way it was, or flag the screen for Claude.` } };
   }

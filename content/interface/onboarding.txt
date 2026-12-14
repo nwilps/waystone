@@ -59,9 +59,6 @@ one-off
 [common.setup-removal]
 Removed while setting up the first meeting.
 
-[common.setup-combined]
-Combined into {name} while setting up the first meeting.
-
 [common.first-quarter-focus]
 The first quarter's focus
 
@@ -159,9 +156,6 @@ You left the 10-year mark for later, and that is fine. Picture five years from n
 
 # ---- categories
 
-[categories.combine-two]
-Combine two areas
-
 [categories.from-writing]
 From what you wrote
 
@@ -170,45 +164,6 @@ Others to consider
 
 [categories.some]
 Some to consider
-
-[categories.pick-first-label]
-Combine
-
-[categories.pick-second-label]
-With
-
-[categories.merged-name]
-{first} and {second}
-
-[categories.merged-name-label]
-Name of the combined area
-
-[categories.keep-which-felt]
-Keep which felt score?
-
-[categories.felt-to-keep-label]
-Felt score to keep
-
-[categories.combine-lead]
-Combine
-
-[categories.combine-with]
-with
-
-[categories.call-it]
-Call it
-
-[categories.cancel]
-Cancel
-
-[categories.combine-button]
-Combine
-
-[categories.pick-two-different]
-Pick two different areas.
-
-[categories.pick-felt]
-Both have a felt score. Pick the one to keep.
 
 [categories.new-area-label]
 A new area
@@ -234,9 +189,6 @@ One area so far.
 
 [categories.combine-overlap]
 Combining two that overlap can help.
-
-[categories.split-or-combine]
-Areas can be split or combined, to fit the way you organise your life.
 
 # ---- category-felt
 

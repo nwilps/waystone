@@ -120,7 +120,6 @@ const PLAIN: readonly string[] = [
   "memories.a-memory",
   "memories.add",
   "memories.gather",
-  "memories.off-dashboard",
   "memories.field-label",
   "memories.year-label",
   "memories.describe",
@@ -131,8 +130,6 @@ const PLAIN: readonly string[] = [
   "memories.from-dashboard",
   "memories.from-a-meeting",
   "memories.none",
-  "memories.not-on-dashboard",
-  "memories.back-on-dashboard",
   "dialog.close",
 ];
 

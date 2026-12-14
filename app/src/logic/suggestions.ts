@@ -87,7 +87,4 @@ export function areaCountWords(count: number): string {
   return `${so} ${range}`;
 }
 
-/** The gentle note beside the areas (ADR-0026). Read once; the screen asks as it draws. */
-export const SPLIT_OR_COMBINE = t("categories.split-or-combine");
-
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);

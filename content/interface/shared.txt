@@ -25,23 +25,11 @@ Continue
 [memory.field-label]
 One memory, in a sentence
 
-[memory.not-on-dashboard]
-Not on the dashboard
-
-[memory.skip]
-Skip this one
-
 [memory.perhaps]
 Perhaps {nudge}.
 
-[memory.count-full]
-That's a whole sentence.
-
-[memory.count-one]
-{left} character left.
-
-[memory.count-many]
-{left} characters left.
+[memory.count]
+{count}/{limit}
 
 # ---- trajectory
 
@@ -60,40 +48,14 @@ Why it changed
 [trajectory.why-placeholder]
 Why it changed (it goes in the report)
 
-[trajectory.area-label]
-{mark}, for {area}
-
-[trajectory.lighter]
-A line, if one comes to mind
-
-[trajectory.add-line]
-Add a line for {area}?
-
-[trajectory.each-area]
-And, if you like, a line for each area.
+[trajectory.area-line]
+{area}: {text}
 
 [trajectory.why]
 Why
 
 [trajectory.say-why]
 Say why it changed, so the record shows it.
-
-# ---- path
-
-[path.label]
-Today, three stepping stones, the 5-year mark, three more, the 10-year mark, and the 30-year vision beyond
-
-[path.today]
-Today
-
-[path.five-years]
-5 years
-
-[path.ten-years]
-10 years
-
-[path.thirty-years]
-30 years
 
 # ---- stones
 

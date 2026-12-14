@@ -32,7 +32,6 @@ Halfway there is a natural place to rest, if you would like to split it over two
 Take your time. Write as much or as little as you like.
 
 [memory]
-= A memory
 Describe one memory from {year} in a single sentence.
 
 [felt]

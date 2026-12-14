@@ -12,10 +12,19 @@ export function valueAt(x: number, left: number, width: number, bars: number): n
   return Math.min(bars, Math.max(1, Math.ceil(((x - left) / width) * bars)));
 }
 
-/** Where a key moves the value: the arrows by one, Home to 1, End to the top. Null for any other key. Unset, the arrows start at 1. */
+/**
+ * Where a key moves the value: the arrows by one, Page Up and Down by a
+ * tenth of the bars (ten on a hundred), Home to 1, End to the top. Null for
+ * any other key. Unset, the arrows start at 1 and the page keys a tenth up.
+ */
 export function gaugeKey(value: number | null, key: string, bars: number): number | null {
   const clamp = (n: number) => Math.min(bars, Math.max(1, n));
+  const page = Math.max(1, Math.round(bars / 10));
   switch (key) {
+    case "PageUp":
+      return value === null ? page : clamp(value + page);
+    case "PageDown":
+      return value === null ? 1 : clamp(value - page);
     case "ArrowRight":
     case "ArrowUp":
       return value === null ? 1 : clamp(value + 1);

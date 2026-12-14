@@ -25,7 +25,7 @@
  * the onboarding reopens at the exact step it was left on (ADR-0014). The
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
-import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Eye, Gauge, GripVertical, Hash, Merge, Pause, Pencil, Plus, Repeat, Stone, X } from "lucide";
+import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Eye, Gauge, GripVertical, Hash, Pencil, Plus, Repeat, Stone, X } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
@@ -39,7 +39,6 @@ import { taughtBefore } from "../logic/glossary.ts";
 import { CADENCES, CARD_PERIODS, GOAL_CARDS, SESSION_PERIODS, areaProgress, cardDefaults, cardGoal, cardOf, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
 import { areaCount, goalsAcross, loadCheck } from "../logic/load.ts";
 import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
-import { mergedName, planMerge } from "../logic/merge.ts";
 import { halfOf, halfWords, memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
 import { PRIORITY_ORDER, byPriority, elevatedOf, elevationChanges, shifted } from "../logic/order.ts";
 import { describeConfig } from "../logic/styles.ts";
@@ -49,17 +48,18 @@ import { markText, nearestStone, stonesOf } from "../logic/trajectory.ts";
 import { currentDay, localDay } from "../logic/today.ts";
 import { latest } from "../logic/versions.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
-import { feltMark, feltSlider } from "../ui/felt-slider.ts";
+import { feltGauge, feltMark } from "../ui/felt-slider.ts";
 import { ledGauge } from "../ui/led-gauge.ts";
-import { choices, segmented } from "../ui/inputs.ts";
+import { choices } from "../ui/inputs.ts";
 import { cairn } from "../ui/cairn.ts";
+import { writingField } from "../ui/writing.ts";
 import { ALL_WORDS } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
 import { taskQuarter } from "./check-in.ts";
 import { NUDGES, onboardingPrompts, preferenceIn } from "./questions.ts";
 import { pagedStep } from "./paged.ts";
 import { finishWithReport } from "./report-writer.ts";
-import { MARK_WORDS, memoryStep, pathDiagram, quoted, stoneList, stonesStep, trajectoryStep, writingStep, type AreaLine, type Mark } from "./shared-steps.ts";
+import { MARK_WORDS, memoryStep, quoted, stoneList, stonesStep, trajectoryStep, writingStep, type AreaLine, type Mark } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
@@ -153,7 +153,7 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
       label: (step) => halfWords(halfOf(step)),
       words: (step) => taughtBefore(context.steps, step, ALL_WORDS),
       // Everything is saved already: leaving only closes the screen.
-      corner: () => h("div", { class: "corner" }, button(t("common.leave-for-now"), () => onDone(), { icon: Pause, className: "button quiet" })),
+      leave: { label: t("common.leave-for-now"), run: onDone },
     },
     context.reached.length === 0 ? context.steps[0]! : resumeStep(context.steps, context.reached),
   );
@@ -236,7 +236,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
       return towardPage(context, step);
     case "direction":
     case "stones-intro":
-      return explain(context, step, pathDiagram());
+      return explain(context, step);
     case "categories":
       return categoriesPage(context);
     case "category-felt":
@@ -368,12 +368,12 @@ async function yearFeltPage(context: Context): Promise<Page> {
   const { heading, lines } = headed(script(context, "felt"));
   const now = feltOf(await feltState(context), meeting.id, null);
   const save = autosave((score: number) => client.saveDraft(feltKey(meeting.id, "overall"), feltDraftText({ score, note: null })));
-  const slider = feltSlider({ label: heading ?? t("felt.label"), value: now?.score ?? null, fixed: now?.fixed, onChange: (score) => save.change(score) });
+  const slider = feltGauge({ label: heading ?? t("felt.label"), value: now?.score ?? null, fixed: now?.fixed, onChange: (score) => save.change(score) });
   return {
     heading,
     lines,
     body: [slider.element],
-    save: save.flush,
+    save: async () => (slider.flush(), save.flush()),
     ready: async () => (slider.value() === null ? t("felt.move-slider") : null),
   };
 }
@@ -429,10 +429,10 @@ async function areaFeltPage(context: Context, goTo: (step: string) => Promise<vo
       const name = latest(area)!.name;
       const now = feltOf(await feltState(context), meeting.id, area.id);
       let score = now?.score ?? null;
-      const why = h("textarea", { class: "writing short", rows: 3, "aria-label": t("category-felt.why-label"), value: now?.note ?? "", disabled: now?.fixed });
+      const why = writingField({ "aria-label": t("category-felt.why-label"), value: now?.note ?? "", disabled: now?.fixed });
       const key = feltKey(meeting.id, "category", area.id);
       const save = autosave(() => (score === null ? Promise.resolve() : client.saveDraft(key, feltDraftText({ score, note: why.value.trim() || null }))));
-      const slider = feltSlider({ label: t("common.how-felt", { name }), value: score, fixed: now?.fixed, onChange: (s) => ((score = s), save.change(undefined)) });
+      const slider = feltGauge({ label: t("common.how-felt", { name }), value: score, fixed: now?.fixed, onChange: (s) => ((score = s), save.change(undefined)) });
       why.addEventListener("input", () => save.change(undefined));
       return {
         body: [
@@ -441,7 +441,7 @@ async function areaFeltPage(context: Context, goTo: (step: string) => Promise<vo
           slider.element,
           h("label", { class: "field stacked" }, h("span", {}, t("category-felt.why-question")), why),
         ],
-        save: save.flush,
+        save: async () => (slider.flush(), save.flush()),
         ready: async () => (slider.value() === null ? t("category-felt.move-slider") : null),
       };
     },
@@ -459,8 +459,6 @@ async function categoriesPage(context: Context): Promise<Page> {
   const listed = h("ul", { class: "chosen" });
   const count = h("p", { class: "quiet area-count" });
   const offers = h("div", { class: "suggestions" });
-  const combine = h("div", { class: "actions" });
-  const mergeSlot = h("div", { class: "form-slot" });
   const problem = note();
   const addCategory = async (name: string) => {
     await client.saveCategoryVersion({ categoryId: null, name, level: "Important", effectiveOn: context.today });
@@ -485,7 +483,6 @@ async function categoriesPage(context: Context): Promise<Page> {
       }),
     );
     count.textContent = areaCountWords(categories.length);
-    fill(combine, categories.length > 1 ? button(t("categories.combine-two"), () => void openMerge(categories), { icon: Merge, className: "button quiet" }) : null);
     const { fromWriting, common } = suggestCategories([...answers.map((a) => a.answer), ...memories.map((m) => m.text)], names, preferenceIn(context.profile).faith);
     const chip = (name: string) => button(name, () => void addCategory(name), { icon: Plus, className: "chip" });
     fill(
@@ -495,69 +492,8 @@ async function categoriesPage(context: Context): Promise<Page> {
     );
   };
 
-  /** Combining two areas into one (ADR-0018). Setup, so no reason is asked for. */
-  const openMerge = async (categories: readonly Category[]) => {
-    const felt = await feltState(context);
-    const scoreOf = (c: Category) => feltOf(felt, meeting.id, c.id)?.score ?? null;
-    const mergeProblem = note();
-    const pick = (label: string, selected: number) =>
-      h("select", { "aria-label": label }, categories.map((c, i) => h("option", { value: c.id, selected: i === selected }, latest(c)!.name)));
-    const one = pick(t("categories.pick-first-label"), 0);
-    const other = pick(t("categories.pick-second-label"), 1);
-    const byId = (id: string) => categories.find((c) => c.id === id)!;
-    const name = h("input", { type: "text", class: "wide", "aria-label": t("categories.merged-name-label"), value: mergedName(latest(categories[0]!)!.name, latest(categories[1]!)!.name) });
-    let named = false;
-    name.addEventListener("input", () => (named = true));
-    let keepFelt: string | undefined;
-    const feltSlot = h("div", { class: "field" });
-    const drawFelt = () => {
-      keepFelt = undefined;
-      const [a, b] = [byId(one.value), byId(other.value)];
-      const [fa, fb] = [scoreOf(a), scoreOf(b)];
-      fill(
-        feltSlot,
-        fa !== null && fb !== null && a !== b
-          ? [`${t("categories.keep-which-felt")} `, segmented(t("categories.felt-to-keep-label"), [{ value: a.id, text: `${latest(a)!.name}: ${fa}` }, { value: b.id, text: `${latest(b)!.name}: ${fb}` }], undefined, (id) => (keepFelt = id))]
-          : null,
-      );
-    };
-    const changed = () => {
-      if (!named) name.value = mergedName(latest(byId(one.value))!.name, latest(byId(other.value))!.name);
-      drawFelt();
-    };
-    one.addEventListener("change", changed);
-    other.addEventListener("change", changed);
-    drawFelt();
-    const form = h(
-      "form",
-      { class: "goal-form merge-form" },
-      h("p", {}, `${t("categories.combine-lead")} `, one, ` ${t("categories.combine-with")} `, other),
-      h("label", { class: "field" }, `${t("categories.call-it")} `, name),
-      feltSlot,
-      h("div", { class: "actions" }, button(t("categories.cancel"), () => mergeSlot.replaceChildren(), { className: "button quiet" }), button(t("categories.combine-button"), () => undefined, { icon: Merge, type: "submit" })),
-      mergeProblem.element,
-    );
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const [a, b] = [byId(one.value), byId(other.value)];
-      if (a === b) return mergeProblem.say(t("categories.pick-two-different"));
-      const side = (c: Category) => ({ id: c.id, name: latest(c)!.name, level: latest(c)!.level, felt: scoreOf(c) });
-      const plan = planMerge(side(a), side(b), name.value, keepFelt);
-      if (plan.needs) return mergeProblem.say(t("categories.pick-felt"));
-      try {
-        await mergeAreas(context, plan.keep, plan.retire, plan.name, plan.level);
-        mergeSlot.replaceChildren();
-        await draw();
-      } catch (error) {
-        mergeProblem.say(String(error));
-      }
-    });
-    mergeSlot.replaceChildren(form);
-    name.focus();
-  };
-
   const name = h("input", { type: "text", "aria-label": t("categories.new-area-label"), placeholder: t("categories.new-area-placeholder"), autofocus: true });
-  const form = h("form", { class: "inline-form" }, name, button(t("common.add"), () => undefined, { icon: Plus, type: "submit" }));
+  const form = h("form", { class: "inline-form" }, name, button(t("common.add"), () => undefined, { icon: Plus, iconOnly: true, type: "submit", className: "icon-button" }));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!name.value.trim()) return;
@@ -573,33 +509,9 @@ async function categoriesPage(context: Context): Promise<Page> {
   return {
     heading,
     lines,
-    body: [listed, count, form, offers, h("p", { class: "quiet" }, t("categories.split-or-combine")), combine, mergeSlot, problem.element],
+    body: [listed, count, form, offers, problem.element],
     ready: async () => (live(await client.listCategories()).length > 0 ? null : t("categories.add-one")),
   };
-}
-
-/** One area carries on under the combined name; the other is retired, and its goals, tasks and felt draft go with it. */
-async function mergeAreas(context: Context, keep: string, retire: string, name: string, level: Level): Promise<void> {
-  const { client, meeting, years } = context;
-  const [categories, goals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks()]);
-  const gone = latest(categories.find((c) => c.id === retire)!)!;
-  const reason = t("common.setup-combined", { name });
-  await client.saveCategoryVersion({ categoryId: keep, name, level, effectiveOn: context.today });
-  await client.saveCategoryVersion({ categoryId: retire, name: gone.name, level: gone.level, effectiveOn: context.today, retired: true, reason });
-  // The kept area holds the felt score to keep (`planMerge` chose it so); the other's draft is let go.
-  await client.saveDraft(feltKey(meeting.id, "category", retire), null);
-  for (const g of goals) {
-    const v = latest(g);
-    if (v && !v.retired && v.categoryId === retire) {
-      await client.saveGoalVersion({ ...v, goalId: g.id, categoryId: keep, effectiveOn: years.planStart, reason, meetingId: null });
-    }
-  }
-  for (const t of tasks) {
-    const v = t.versions.at(-1)!;
-    if (t.plannedAt === meeting.id && v.status === "open" && v.categoryId === retire) {
-      await client.saveTaskVersion({ ...v, taskId: t.id, categoryId: keep, reason, meetingId: null });
-    }
-  }
 }
 
 /** Each area as a card: its felt score as a small mark, and three larger choices for its level. */

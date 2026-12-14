@@ -15,8 +15,6 @@ const t = copyFrom("interface/shared.txt");
 export const MEMORY = {
   /** One sentence: the longest a memory can be. */
   maxLength: 240,
-  /** The quiet count of what's left shows from this length on. */
-  countFrom: 200,
   /** Every meeting has at least this many prompts, if it has that many questions. */
   least: 3,
   /** Each other spot then has this chance of a prompt too… */
@@ -78,12 +76,9 @@ export function memoryText(text: string): string {
   return text.split(/\s+/).filter(Boolean).join(" ").slice(0, MEMORY.maxLength);
 }
 
-/** The quiet count near the end of a sentence's room, or nothing before it. */
-export function memoryCount(length: number): string | null {
-  if (length < MEMORY.countFrom) return null;
-  const left = Math.max(0, MEMORY.maxLength - length);
-  if (left === 0) return t("memory.count-full");
-  return left === 1 ? t("memory.count-one", { left }) : t("memory.count-many", { left });
+/** The dim count in a memory field's corner: what is written against the limit, "42/240". */
+export function memoryCount(length: number): string {
+  return t("memory.count", { count: Math.min(length, MEMORY.maxLength), limit: MEMORY.maxLength });
 }
 
 /** A year typed for a memory, corrected quietly into a sensible one. */
@@ -102,11 +97,12 @@ function dayHash(day: string): number {
 
 /**
  * The dashboard's memory of the day: chosen by the date, so it stays the same
- * all day, with no skipping. Only memories allowed on the dashboard; none,
- * when there are none.
+ * all day, with no skipping; none, when there are none. Every memory can be
+ * shown (Noah, 2026-12-14): one kept off the dashboard before then is shown
+ * too, its old flag let go.
  */
-export function memoryOfTheDay<M extends Pick<Memory, "id" | "onDashboard">>(memories: readonly M[], day: string): M | null {
-  const shown = memories.filter((m) => m.onDashboard).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+export function memoryOfTheDay<M extends Pick<Memory, "id">>(memories: readonly M[], day: string): M | null {
+  const shown = [...memories].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (shown.length === 0) return null;
   return shown[dayHash(day) % shown.length]!;
 }

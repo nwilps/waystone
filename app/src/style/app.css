@@ -123,10 +123,14 @@ textarea {
   transition: border-color var(--duration-hover) ease-out;
 }
 
-input:focus,
-select:focus,
-textarea:focus {
+select:focus {
   border-color: var(--colour-accent);
+}
+
+/* A field being typed in shows no ring and no change of border: the cursor is enough (2026-12-14). */
+input:is([type="text"], [type="number"], [type="search"], [type="email"], [type="url"], [type="tel"], :not([type])):focus-visible,
+textarea:focus-visible {
+  outline: none;
 }
 
 textarea {
@@ -154,11 +158,17 @@ input[type="checkbox"] {
   width: var(--width-number);
 }
 
+/* Every field of several lines (ui/writing.ts): no corner to drag; three lines to start, growing to ten, then scrolling. */
+textarea {
+  resize: none;
+}
+
 textarea.writing {
   width: 100%;
-  min-height: var(--height-writing);
+  min-height: var(--height-writing-min);
+  max-height: var(--height-writing-max);
   box-sizing: border-box;
-  resize: vertical;
+  overflow-y: auto;
 }
 
 .button,
@@ -1190,9 +1200,36 @@ button.day-future {
 
 /* Meetings (ADR-0010). */
 
-.corner {
-  display: flex;
-  justify-content: flex-end;
+/* Leave for now: an icon alone in the screen's top left corner, outside the card. */
+.leave-corner {
+  position: fixed;
+  top: var(--space-panels);
+  left: var(--space-panels);
+  z-index: 1;
+}
+
+/* Back and Continue as arrows alone: Continue keeps the accent, so the way on is still plain. */
+.step-arrow {
+  width: var(--size-step-arrow);
+  height: var(--size-step-arrow);
+  border-radius: var(--radius-pill);
+}
+
+.step-arrow .icon {
+  width: var(--size-step-arrow-icon);
+  height: var(--size-step-arrow-icon);
+}
+
+.step-arrow.step-next {
+  background: var(--colour-accent);
+  border-color: var(--colour-accent);
+  color: var(--colour-on-accent);
+}
+
+.step-arrow.step-next:hover {
+  background: var(--colour-accent-hover);
+  border-color: var(--colour-accent-hover);
+  color: var(--colour-on-accent);
 }
 
 .meeting-call {
@@ -1286,9 +1323,6 @@ button.day-future {
   align-items: stretch;
 }
 
-.writing.short {
-  min-height: auto;
-}
 
 .goal-questions {
   display: flex;
@@ -1360,7 +1394,6 @@ button.day-future {
 
 
 .fields,
-.area-lines,
 .felt-field,
 .paged {
   display: flex;
@@ -1368,8 +1401,7 @@ button.day-future {
   gap: var(--space-gap);
 }
 
-.follow-up > span:first-child,
-.area-line > span:first-child {
+.follow-up > span:first-child {
   color: var(--colour-muted);
 }
 
@@ -1592,9 +1624,75 @@ button.day-future {
   color: var(--colour-faint);
 }
 
-/* Memories. */
-.memory-field {
+/* A hundred bars (a felt score): as wide as the card, each its own colour, unlit ones a faint wash of it. */
+.led-gauge.led-fine {
+  display: flex;
+  width: 100%;
+}
+
+.led-fine .led-bars {
+  flex: 1;
+  gap: var(--space-led-fine);
+}
+
+.led-fine .led {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: var(--height-led-fine);
+  --led-dim: color-mix(in oklab, var(--led-on) var(--strength-led-fine-dim), var(--colour-raised));
+}
+
+.led-fine .led-number {
+  min-width: var(--width-led-number-fine);
+}
+
+.led-fixed {
+  cursor: default;
+}
+
+/* The marks' pictures (ui/scenes.ts): plain lines at the foot of the card. */
+.scene {
+  display: block;
+  width: 100%;
+  height: var(--height-scene);
+  margin-top: auto;
+  fill: none;
+  stroke: var(--colour-faint);
+  stroke-width: var(--stroke-scene);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene path {
+  vector-effect: non-scaling-stroke;
+}
+
+.scene .scene-far {
+  opacity: var(--opacity-distant);
+}
+
+/* Memories: one sentence, in a field just big enough for it, the count dim in its corner. */
+.memory-box {
+  position: relative;
+  width: min(var(--width-memory), 100%);
+}
+
+textarea.memory-field {
   min-height: auto;
+  max-height: none;
+  height: var(--height-memory);
+  padding-bottom: var(--space-large);
+}
+
+.memory-count {
+  position: absolute;
+  right: var(--space-small);
+  bottom: var(--space-tight);
+  color: var(--colour-faint);
+  font-size: var(--size-small);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .memory-of-the-day {
@@ -1616,25 +1714,7 @@ button.day-future {
   font-size: var(--size-small);
 }
 
-/* The path: a small picture, and the stepping stones laid along it. */
-.path-diagram {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-small);
-  color: var(--colour-muted);
-}
-
-.path-diagram-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-tight);
-}
-
-.path-diagram-stone.far {
-  opacity: var(--opacity-distant);
-}
-
+/* The stepping stones laid along the path. */
 .stone-path {
   display: flex;
   flex-direction: column;

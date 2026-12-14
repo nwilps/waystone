@@ -1,10 +1,10 @@
 /**
- * The trajectory by area, and stepping stones in two stages (ADR-0025): the
- * vision and each mark have one whole-life line and an optional line per
- * area; stepping stones are set from five to ten years, then from now to
+ * The trajectory, and stepping stones in two stages (ADR-0025): the vision
+ * and each mark are one piece of writing (since 2026-12-14; before then, a
+ * whole-life line and an optional line per area, still read); stepping stones are set from five to ten years, then from now to
  * five, three a stage at most. Pure: no DOM.
  */
-import type { Level, StoneStage, TrajectoryItem, TrajectoryKind } from "../data/types.ts";
+import type { StoneStage, TrajectoryItem, TrajectoryKind } from "../data/types.ts";
 import { latest } from "./versions.ts";
 
 export type Mark = Exclude<TrajectoryKind, "stepping-stone">;
@@ -35,12 +35,26 @@ export function nearestStone(items: readonly TrajectoryItem[]): string | null {
 }
 
 /**
- * How an area's line is offered under the whole-life one: a Core area's
- * field shows, an Important one's shows with a lighter prompt, and a Light
- * one's is folded until asked for. None is required.
+ * A vision or mark as the one field shows it (Noah, 2026-12-14): the
+ * whole-life words (`whole`, a draft if one is kept), then a line for each
+ * area that had its own before then, worded by `line`, so nothing written is
+ * lost. `folded` is those areas' lines: set aside once the field's words
+ * are changed, the field then holding all of it. Only `areas` are read, in
+ * their order; a retired area's line stays as it was.
  */
-export function areaLineShown(level: Level): "open" | "lighter" | "folded" {
-  return level === "Core" ? "open" : level === "Important" ? "lighter" : "folded";
+export function wholeMark(
+  items: readonly TrajectoryItem[],
+  kind: Mark,
+  areas: readonly { readonly id: string; readonly name: string }[],
+  line: (area: string, text: string) => string,
+  whole: string = markText(items, kind),
+): { text: string; folded: TrajectoryItem[] } {
+  const own = areas.flatMap((area) => {
+    const item = items.find((i) => i.kind === kind && areaOf(i) === area.id);
+    const text = markText(items, kind, area.id);
+    return item && text ? [{ item, words: line(area.name, text) }] : [];
+  });
+  return { text: [whole.trim(), ...own.map((o) => o.words)].filter(Boolean).join("\n"), folded: own.map((o) => o.item) };
 }
 
 /** The mark each step works back from (ADR-0012). */

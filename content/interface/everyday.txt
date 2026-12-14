@@ -436,9 +436,6 @@ Add a memory
 [memories.gather]
 Your memories gather here, one a day.
 
-[memories.off-dashboard]
-Not on the dashboard
-
 [memories.field-label]
 One memory, in a sentence
 
@@ -472,14 +469,8 @@ From {meeting}
 [memories.none]
 No memories yet. Each meeting asks for a few, and you can add one from the dashboard any time.
 
-[memories.not-on-dashboard]
-not on the dashboard
-
 [memories.change]
 Change "{memory}"
-
-[memories.back-on-dashboard]
-Back on the dashboard
 
 # ---- dialogs
 

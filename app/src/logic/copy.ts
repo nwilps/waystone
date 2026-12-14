@@ -13,6 +13,21 @@
 import { contentText } from "./content-files.ts";
 import { fillPlaceholders, parseSections } from "./content.ts";
 
+/**
+ * Words that may be left empty (Noah, 2026-12-14): the small line above a
+ * step's heading, which says where in the meeting it is. Emptied in the
+ * wording editor, it isn't shown at all. Every other key needs words. As
+ * `path|key`.
+ */
+export const MAY_BE_EMPTY: ReadonlySet<string> = new Set([
+  "interface/onboarding.txt|common.half-before",
+  "interface/onboarding.txt|common.half-first",
+  "interface/onboarding.txt|common.half-second",
+  "interface/meetings.txt|common.meeting-label",
+  "interface/meetings.txt|common.first-half-label",
+  "interface/meetings.txt|common.second-half-label",
+]);
+
 const parsed = new Map<string, { text: string; words: Map<string, string> }>();
 
 /** A copy file's words by key, read again only when its text has changed. */

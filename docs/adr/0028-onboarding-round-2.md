@@ -6,7 +6,8 @@ order, the goal kinds), ADR-0025 (which stage comes first), ADR-0018 (priority a
 step) and ADR-0009 (a 1–10 goal keeps its starting rating). The Areas screen's look, the slider and
 the wording are deferred (the end of this ADR).*
 
-*Noted 2026-12-14: the goals screen reworked from Noah's notes. See the note at the end.*
+*Noted 2026-12-14: the goals screen reworked from Noah's notes, and a visual round on the rest of
+the meeting. See the notes at the end.*
 
 **Six goal cards, always in this order.** Each has a plain name, one example and a Lucide icon, and
 sets one tracking style; no style's own name is shown. Do it often (frequency), "Gym 3 times a
@@ -132,3 +133,30 @@ editor still types its target directly: the starting-rating question is the onbo
   `styles/rating.ts`, `src-tauri/src/styles.rs`; the monthly rating in the check-in, the calendar
   and the week's counts. The goal form in Settings still sets a number goal as sessions a week.
 
+## Note, 2026-12-14: a visual round on the meeting
+
+From Noah's notes, slide by slide. The faith question, the cairn, the area levels, the goals and the
+quarter's focus are left as they were, for later.
+
+- **Across the meeting** (and every meeting, since they share `stepper.ts`): Leave for now is an
+  icon alone (Lucide square-arrow-left-exit) in the screen's top left corner, outside the card.
+  Back and Continue are arrows only, with their words kept for a screen reader; a Continue with its
+  own words (Begin, This feels right, Lay the first stone, Back to the review) keeps them. Enter in
+  a one-line field goes on to the next empty text field, or Continues in the last one or when none
+  is left empty (`enterMove` in `logic/keys.ts`). Before this nothing handled Enter at all: the
+  stepper only listened for the arrows, and in a field outside a form Enter does nothing. An input
+  method's own Enter (`isComposing`, key code 229), a held key, a key already handled and any
+  modifier are left alone. In a form's field with words in it (adding an area, keeping a goal),
+  Enter is still the form's.
+- **Memories:** no title, no nudge, no Skip this one: going on with nothing written is passing it
+  by, and nothing empty is ever kept. The only words are the script's one line. The field is just
+  big enough for a sentence, with a dim count, "42/240", in its corner. No "Not on the dashboard":
+  every memory can be the memory of the day, older ones kept off it included (ADR-0024's note).
+- **How the year felt, and each area:** on the LED gauge with a hundred bars, 1 to 100, coloured by
+  value (ADR-0023's note).
+- **Your areas:** no splitting or combining, and no line about it; areas are typed, added and
+  removed. Add is a plus alone. Areas combined before keep their record: the retired one stays
+  retired. `logic/merge.ts` is gone.
+- **Direction and Stepping stones:** no picture. **The two stages of stones:** no stone icons.
+- **The vision and the 10-year and 5-year marks:** one field each, with a picture at the foot
+  (ADR-0025's note).

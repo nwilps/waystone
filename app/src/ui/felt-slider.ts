@@ -10,7 +10,9 @@
  */
 import { copyFrom } from "../logic/copy.ts";
 import { FELT, feltWord, keyStep, settle } from "../logic/felt.ts";
+import { feltColourCss } from "../logic/felt-colour.ts";
 import { h } from "./dom.ts";
+import { ledGauge, type LedGauge } from "./led-gauge.ts";
 
 const t = copyFrom("interface/shared.txt");
 
@@ -112,6 +114,24 @@ export function feltSlider(options: {
   }
   show(value, true);
   return { element, value: () => value };
+}
+
+/**
+ * A felt score on the LED gauge (Noah, 2026-12-14): a hundred bars, 1 to
+ * 100, each its own colour from a dark red through orange and yellow to a
+ * deep green (logic/felt-colour.ts). The onboarding's felt scores are set
+ * on it. A score from before, set on the slider's 0 to 100, shows a 0 at 1.
+ */
+export function feltGauge(options: { label: string; value: number | null; fixed?: boolean; onChange?: (score: number) => void }): LedGauge {
+  return ledGauge({
+    label: options.label,
+    value: options.value === null ? null : Math.min(100, Math.max(1, Math.round(options.value))),
+    bars: 100,
+    colour: feltColourCss,
+    unset: t("felt-slider.not-set"),
+    fixed: options.fixed,
+    onChange: options.onChange,
+  });
 }
 
 /** A small, still mark of a felt score: where the slider sat, for a review or a card. */

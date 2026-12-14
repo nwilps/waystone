@@ -81,7 +81,7 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
     states, countdown, ages, suggestions; for the onboarding: guided goals and what 100 means,
     the goal cards in `guided-goals.ts`, ordering and elevating in `order.ts`, a 1–10 goal's target and
-    growth in `rating-goals.ts`, the load check with its tunable thresholds in `load.ts`, merging areas, the typed birth date,
+    growth in `rating-goals.ts`, the load check with its tunable thresholds in `load.ts`, the typed birth date,
     which Waystone words are taught where (`glossary.ts`); who is asked which tagged question, in
     `faith.ts`; light and dark (`theme.ts`); the meeting's arrow keys (`keys.ts`); felt drafts and the slider's words (`felt.ts`), memory prompts and the memory of
     the day (`memories.ts`), active time (`time.ts`), the trajectory by area (`trajectory.ts`); for
@@ -93,7 +93,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     the onboarding included, runs in `stepper.ts`; steps both use are in `shared-steps.ts`. A step
     can page within itself (`advance`/`retreat`, one area a page, in `paged.ts`) and jump to another
     (`goTo`, the review's Edit buttons). The felt-score slider is `ui/felt-slider.ts`, used
-    everywhere a felt score is set; an underlined Waystone word is `ui/term.ts`. Every dashboard card is made by `ui/panel.ts`, its plus too. The LED gauge (Signals) is `ui/led-gauge.ts`. Every date shown is written by `logic/dates-format.ts`. `questions.ts` holds every shipped question, filtered by the faith
+    everywhere a felt score is set, but the onboarding's, on its hundred-bar `feltGauge` (colours in
+    `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`. Every dashboard card is made by `ui/panel.ts`, its plus too. The LED gauge (Signals) is `ui/led-gauge.ts`. The marks' pictures are `ui/scenes.ts`. Enter in a field is `enterMove` in `logic/keys.ts`. Every date shown is written by `logic/dates-format.ts`. `questions.ts` holds every shipped question, filtered by the faith
     preference; `faith-picker.ts` asks it, on the first screen and in Settings.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
     enforced by `test/app/no-styling-literals.test.ts`. That includes the layout at each window size

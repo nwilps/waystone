@@ -28,6 +28,16 @@ describe("the LED gauge's arithmetic", () => {
     expect(gaugeKey(5, "Tab", 10)).toBeNull();
   });
 
+  it("moves by a tenth of the bars on Page Up and Down: ten on a hundred, one on ten", () => {
+    expect(gaugeKey(50, "PageUp", 100)).toBe(60);
+    expect(gaugeKey(50, "PageDown", 100)).toBe(40);
+    expect(gaugeKey(95, "PageUp", 100)).toBe(100);
+    expect(gaugeKey(5, "PageDown", 100)).toBe(1);
+    expect(gaugeKey(5, "PageUp", 10)).toBe(6);
+    expect(gaugeKey(null, "PageUp", 100)).toBe(10);
+    expect(gaugeKey(null, "PageDown", 100)).toBe(1);
+  });
+
   it("starts at 1 from unset", () => {
     expect(gaugeKey(null, "ArrowRight", 10)).toBe(1);
     expect(gaugeKey(null, "ArrowLeft", 10)).toBe(1);

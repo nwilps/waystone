@@ -188,6 +188,16 @@
   --colour-led-yellow-dim: #5c4b1f;
   --colour-led-green: #6fd85a;
   --colour-led-green-dim: #2b5124;
+  /*
+   * The felt gauge (logic/felt-colour.ts): dried blood at 1, red, orange,
+   * yellow, green, and a deep emerald at 100. The values between are blended.
+   */
+  --colour-felt-blood: #561512;
+  --colour-felt-red: #d9442e;
+  --colour-felt-orange: #ea8a2c;
+  --colour-felt-yellow: #e6bb2a;
+  --colour-felt-green: #5db547;
+  --colour-felt-emerald: #0d6b47;
   /* The topographic map behind the cards (bg/topo.svg): watermark-level. */
   --colour-contour: #7a6a4f;
   --opacity-contour: 0.13;
@@ -258,7 +268,20 @@
   --width-label: calc(140 * var(--unit));
   --size-icon: calc(18 * var(--unit));
   --size-icon-button: calc(30 * var(--unit));
+  /* The dev tools' Edit words box keeps clear of a tall field (dev.css). */
   --height-writing: calc(280 * var(--unit));
+  /* A field of several lines: three lines tall to start, ten at most, then it scrolls (ui/writing.ts). */
+  --height-writing-min: calc(3lh + 2 * var(--space-small) + 2 * var(--border-width));
+  --height-writing-max: calc(10lh + 2 * var(--space-small) + 2 * var(--border-width));
+  /* A memory's field: just big enough for one sentence of 240 characters, and its count. */
+  --width-memory: calc(560 * var(--unit));
+  --height-memory: calc(4lh + var(--space-small) + var(--space-large) + 2 * var(--border-width));
+  /* Back and Continue as arrows alone. */
+  --size-step-arrow: calc(48 * var(--unit));
+  --size-step-arrow-icon: calc(24 * var(--unit));
+  /* The marks' pictures at the foot of their cards. */
+  --height-scene: calc(120 * var(--unit));
+  --stroke-scene: 1.5;
 
   /*
    * The dashboard's three narrow columns (the left one, Tasks and the
@@ -351,6 +374,11 @@
   --size-led-glow: calc(2 * var(--unit));
   --strength-led-glow: 35%;
   --width-led-number: 2ch;
+  /* A hundred bars, for a felt score: hairline bars filling the card, unlit ones a faint wash of their colour. */
+  --height-led-fine: calc(28 * var(--unit));
+  --space-led-fine: calc(2 * var(--unit));
+  --strength-led-fine-dim: 22%;
+  --width-led-number-fine: 3ch;
   --size-felt-mark-dot: calc(8 * var(--unit));
 
   /* Typed birth date boxes, the glossary reminder, the load card's dots. */
@@ -394,6 +422,12 @@
   --colour-led-yellow-dim: #4a3d19;
   --colour-led-green: #78e563;
   --colour-led-green-dim: #22421d;
+  --colour-felt-blood: #6e1d18;
+  --colour-felt-red: #ff5f45;
+  --colour-felt-orange: #ff9a3d;
+  --colour-felt-yellow: #ffd04a;
+  --colour-felt-green: #78e563;
+  --colour-felt-emerald: #1f9a68;
   --colour-contour: #d8c7a6;
   --opacity-contour: 0.07;
   --shadow-card: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #00000040, 0 calc(8 * var(--unit)) calc(24 * var(--unit)) #00000052;

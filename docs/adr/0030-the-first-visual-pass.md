@@ -38,3 +38,12 @@ clean modern app with the calm of a paper journal.
 
 **Not yet:** the Areas screen, the path image, the report's look, and meeting details outside the
 card.
+
+## Note, 2026-12-14: fields, arrows and Enter
+
+From Noah's notes on the onboarding (ADR-0028's note of the same day). A field being typed in has no
+focus ring and no change of border: the cursor is enough. Buttons, sliders and choices keep theirs.
+No field of several lines has a corner to drag; each starts about three lines tall, grows with its
+words up to ten, then scrolls inside (`ui/writing.ts`, every one made there). Back and Continue are
+arrows alone, Continue in the accent; Leave for now is an icon in the screen's top left corner.
+Enter in a one-line field goes on to the next empty field, or Continues.

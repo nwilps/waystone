@@ -56,11 +56,10 @@ describe("a memory's words", () => {
     expect(memoryText("x".repeat(300))).toHaveLength(MEMORY.maxLength);
   });
 
-  it("show what's left only near the end", () => {
-    expect(memoryCount(10)).toBeNull();
-    expect(memoryCount(230)).toBe(t("memory.count-many", { left: 10 }));
-    expect(memoryCount(239)).toBe(t("memory.count-one", { left: 1 }));
-    expect(memoryCount(240)).toBe(t("memory.count-full"));
+  it("are counted against the real limit, always shown, never past it", () => {
+    expect(memoryCount(0)).toBe(t("memory.count", { count: 0, limit: MEMORY.maxLength }));
+    expect(memoryCount(42)).toBe(t("memory.count", { count: 42, limit: MEMORY.maxLength }));
+    expect(memoryCount(MEMORY.maxLength + 5)).toBe(t("memory.count", { count: MEMORY.maxLength, limit: MEMORY.maxLength }));
   });
 
   it("take a typed year, or quietly the year it would be", () => {
@@ -81,9 +80,10 @@ describe("the dashboard's memory of the day (ADR-0024)", () => {
     expect(days.size).toBeGreaterThan(1);
   });
 
-  it("never shows one kept off the dashboard, and shows nothing with none", () => {
-    for (let d = 1; d <= 28; d++) expect(memoryOfTheDay(memories, `2027-02-${String(d).padStart(2, "0")}`)!.id).not.toBe("c");
-    expect(memoryOfTheDay([{ id: "c", onDashboard: false }], "2027-02-03")).toBeNull();
+  it("shows any memory, one kept off the dashboard before 2026-12-14 too, and nothing with none", () => {
+    const shown = new Set(Array.from({ length: 60 }, (_, d) => memoryOfTheDay(memories, `2027-${String(1 + Math.floor(d / 28)).padStart(2, "0")}-${String(1 + (d % 28)).padStart(2, "0")}`)!.id));
+    expect(shown.has("c")).toBe(true);
+    expect(memoryOfTheDay([{ id: "c", onDashboard: false }], "2027-02-03")!.id).toBe("c");
     expect(memoryOfTheDay([], "2027-02-03")).toBeNull();
   });
 });

@@ -8,6 +8,8 @@ with the others).*
 fallback: plain-English places, a search, the preview's outline, and an Advanced section. Saving
 no longer makes the dev server load the paper again.*
 
+*Noted 2026-12-14: the line above a step's heading may be emptied. See the note at the end.*
+
 **Why.** Waystone asks people to reflect on being human, so its words have to sound human. Words
 an AI drafts are often nearly right, and slightly off in ways only a person notices. Noah is the
 final human editor: AI may draft, but he approves, changes or vetoes every word. The wording editor
@@ -186,3 +188,12 @@ Then remove the lines marked `DEV-TOOLS (ADR-0027)` (`git grep -n "ADR-0027"` li
 - `test/app/client.test.ts`: `dev_wording` in the pattern can stay; it matches nothing.
 
 The interface's words in `content/interface/` stay. They are part of the app now.
+
+## Note, 2026-12-14: the line above a step's heading may be emptied
+
+Asked for by Noah. The small line above a step's heading ("First half: looking back", and a
+meeting's) may be emptied in the wording editor, or with Edit words; it then isn't shown, leaving
+no gap. Before, every empty line was refused ("is empty. Put some words back."), and a key left with
+no words would also have read as a change to the file's shape. Only these keys may be empty
+(`MAY_BE_EMPTY` in `app/src/logic/copy.ts`); every other line still needs words. An emptied key
+keeps its blank line under it, which the editor still lists, so it can be filled again.

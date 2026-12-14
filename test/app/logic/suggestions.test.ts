@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { copyFrom } from "../../../app/src/logic/copy.ts";
-import { AREAS, AREA_RANGE, SPLIT_OR_COMBINE, areaCountWords, commonAreas, suggestCategories, themeCounts } from "../../../app/src/logic/suggestions.ts";
+import { AREAS, AREA_RANGE, areaCountWords, commonAreas, suggestCategories, themeCounts } from "../../../app/src/logic/suggestions.ts";
 
 const t = copyFrom("interface/onboarding.txt");
 
@@ -50,6 +50,5 @@ describe("area suggestions from the reflections (ADR-0012, ADR-0026)", () => {
     expect(areaCountWords(1)).toBe(`${t("categories.so-far-one")} ${range}`);
     expect(areaCountWords(5)).toBe(`${t("categories.so-far-many", { count: capital(words[5]!) })} ${range}`);
     expect(areaCountWords(8)).toBe(`${t("categories.so-far-many", { count: capital(words[8]!) })} ${range} ${t("categories.combine-overlap")}`);
-    expect(SPLIT_OR_COMBINE).toBe(t("categories.split-or-combine"));
   });
 });

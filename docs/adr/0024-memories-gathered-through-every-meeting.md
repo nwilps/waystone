@@ -45,3 +45,12 @@ record into something lived with.
 - `app/src/logic/memories.ts`: the draw, the memory of the day, the sentence's limit.
   `app/src/screens/shared-steps.ts`: `memoryStep`. `app/src/screens/memories.ts`: the dashboard card,
   Add a memory, the pool.
+
+## Note, 2026-12-14: every memory on the dashboard, and no skip
+
+Decided by Noah. "Not on the dashboard" is gone, from the memory prompts, Add a memory and the
+pool: every memory can be the memory of the day. A memory kept off it before then is shown too; its
+`on_dashboard` stays in the database and is no longer read. A memory prompt has no Skip this one:
+going on with nothing written passes it by, and nothing empty is kept. Its count is always shown,
+dim in the field's corner, as what is written against the limit. At the onboarding the prompt is the
+script's one line, with no title and no nudge; a meeting's keeps both.

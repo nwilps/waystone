@@ -3,7 +3,8 @@
 *Decided 2026-12-10 by Noah, from the onboarding's dry run. Changes ADR-0012's trajectory (one
 vision, one 10-year and one 5-year mark, stepping stones to the 5-year mark).*
 
-*Changed by ADR-0028: the stages run in time, now to five years first, then five to ten.*
+*Changed by ADR-0028: the stages run in time, now to five years first, then five to ten. Noted
+2026-12-14: the vision and each mark are one field again; see the note at the end.*
 
 **A line per area.** The 30-year vision and the 10-year and 5-year marks each keep one whole-life
 line, and under it an optional line for each area. Core areas' fields show, Important ones' show
@@ -31,4 +32,18 @@ couldn't be rebuilt later ("decide early, build late, but only for what accrues"
 - `save_trajectory_version` takes `categoryId` and `stage`; a vision or mark is found by kind and
   area.
 - `app/src/logic/trajectory.ts`: the lines by area, the stones by stage, `STONES_PER_STAGE`.
-  `app/src/screens/shared-steps.ts`: `trajectoryStep`, `stonesStep`, `pathDiagram`.
+  `app/src/screens/shared-steps.ts`: `trajectoryStep`, `stonesStep`.
+
+## Note, 2026-12-14: one field for each mark
+
+Decided by Noah. The vision and the 10-year and 5-year marks are each one field again, at the
+onboarding and at a meeting, growing as it is written; no lines by area are asked for. At the foot of
+each is a small line drawing, a set: the far horizon, a mountain range, a ridge just ahead
+(`ui/scenes.ts`, a first try). The stepping-stones step and the direction lose the path picture.
+
+Nothing is migrated. A line kept for an area before then shows in the one field, under the
+whole-life words, as "{area}: {words}" (`trajectory.area-line`), so nothing written is lost. Left
+as it is, the data stays as it is, and the review and the report still list the area lines. Once
+the field's words are changed, they are saved as the whole-life line and the areas' own lines are
+set aside, with the meeting's reason, or as setup at the onboarding (`wholeMark` in
+`logic/trajectory.ts`). The schema still allows a line per area; nothing new writes one.
