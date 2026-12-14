@@ -168,6 +168,15 @@
   --colour-accent-hover: #4b6639;
   --colour-title: var(--colour-accent);
   --colour-on-accent: #fbf8f2;
+  /* A chosen choice: a faint wash of the accent, the text left as it is. */
+  --colour-choice-picked: color-mix(in srgb, var(--colour-accent) var(--strength-choice-wash), transparent);
+  /* The Cairn's stones (ui/cairn.ts): earthy greys, tan, ochre and rust. */
+  --colour-stone-grey: #c4bdb1;
+  --colour-stone-slate: #9d968b;
+  --colour-stone-tan: #dcc7a2;
+  --colour-stone-ochre: #d0a862;
+  --colour-stone-rust: #b47656;
+  --colour-stone-line: #5b5348;
   /* A quiet problem worth saying, never a toast. */
   --colour-problem: #a3472f;
   /* The calendar's days (ADR-0015): completeness, never a score. */
@@ -393,6 +402,12 @@
   --size-stone-medium: calc(52 * var(--unit));
   --size-stone-large: calc(72 * var(--unit));
   --stroke-stone: 1.5;
+  /* The Cairn's picture: tall and narrow, small enough that its screen never scrolls. */
+  --height-cairn-scene: calc(200 * var(--unit));
+  /* The choices (ui/inputs.ts): compact rows, no wider than they need. */
+  --width-choices: calc(380 * var(--unit));
+  --space-choice-block: calc(2 * var(--unit));
+  --strength-choice-wash: 13%;
 }
 
 /* Cozy fireside: warm charcoal, never a cold blue-black. Cards sit a shade
@@ -410,6 +425,13 @@
   --colour-accent-soft: #34392a;
   --colour-accent-hover: #a8c08b;
   --colour-on-accent: #1d1a16;
+  --colour-choice-picked: color-mix(in srgb, var(--colour-accent) var(--strength-choice-wash), transparent);
+  --colour-stone-grey: #6f685f;
+  --colour-stone-slate: #575049;
+  --colour-stone-tan: #85735a;
+  --colour-stone-ochre: #8e7142;
+  --colour-stone-rust: #7f4f39;
+  --colour-stone-line: #c0b5a3;
   --colour-problem: #e3927a;
   --colour-day-full: #7e9a63;
   --colour-day-partial: #a98a4f;

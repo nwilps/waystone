@@ -51,7 +51,7 @@ import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
 import { feltGauge, feltMark } from "../ui/felt-slider.ts";
 import { ledGauge } from "../ui/led-gauge.ts";
 import { choices } from "../ui/inputs.ts";
-import { cairn } from "../ui/cairn.ts";
+import { cairn, cairnScene } from "../ui/cairn.ts";
 import { writingField } from "../ui/writing.ts";
 import { ALL_WORDS } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
@@ -221,7 +221,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
     case "faith":
       return faithPage(context);
     case "cairn":
-      return explain(context, "cairn", cairn(0));
+      return explain(context, "cairn", cairnScene());
     case "opening":
       return { ...explain(context, "opening"), nextText: t("opening.begin") };
     case "felt":

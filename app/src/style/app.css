@@ -374,6 +374,46 @@ textarea.writing {
   color: var(--colour-border);
 }
 
+/* The Cairn's picture (ui/cairn.ts): stones outlined in the scenes' line. */
+.cairn-scene {
+  display: block;
+  align-self: center;
+  height: var(--height-cairn-scene);
+  stroke: var(--colour-stone-line);
+  stroke-width: var(--stroke-scene);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cairn-scene path {
+  vector-effect: non-scaling-stroke;
+}
+
+.cairn-grain {
+  fill: none;
+  opacity: var(--opacity-distant);
+}
+
+.tone-grey {
+  fill: var(--colour-stone-grey);
+}
+
+.tone-slate {
+  fill: var(--colour-stone-slate);
+}
+
+.tone-tan {
+  fill: var(--colour-stone-tan);
+}
+
+.tone-ochre {
+  fill: var(--colour-stone-ochre);
+}
+
+.tone-rust {
+  fill: var(--colour-stone-rust);
+}
+
 /* The title: a placeholder for Noah's ASCII art (ui/title.ts). */
 
 /*
@@ -1368,14 +1408,20 @@ button.day-future {
   gap: var(--space-small);
 }
 
+/* Every set of choices (the faith question, the levels, the focus): compact
+   rows as wide as the widest, the chosen one a soft wash of the accent. */
 .choices {
   flex-direction: column;
   align-items: stretch;
+  width: fit-content;
+  max-width: min(var(--width-choices), 100%);
 }
 
 .choice {
   flex-direction: column;
   align-items: flex-start;
+  gap: 0;
+  padding: var(--space-choice-block) var(--space-small);
   text-align: start;
 }
 
@@ -1384,8 +1430,14 @@ button.day-future {
   color: var(--colour-faint);
 }
 
+.choice[aria-pressed="true"] {
+  background: var(--colour-choice-picked);
+  border-color: var(--colour-accent);
+  color: var(--colour-text);
+}
+
 .choice[aria-pressed="true"] .choice-detail {
-  color: var(--colour-on-accent);
+  color: var(--colour-muted);
 }
 
 /* The onboarding redesign (ADR-0026): the felt-score slider, the Waystone

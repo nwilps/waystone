@@ -47,3 +47,12 @@ No field of several lines has a corner to drag; each starts about three lines ta
 words up to ten, then scrolls inside (`ui/writing.ts`, every one made there). Back and Continue are
 arrows alone, Continue in the accent; Leave for now is an icon in the screen's top left corner.
 Enter in a one-line field goes on to the next empty field, or Continues.
+
+Later the same day, from Noah again. A chosen choice (the faith question, each area's level, the
+quarter's focus: every `choices` in `ui/inputs.ts`) is no longer a solid accent fill but a faint wash
+of the accent with an accent border, the text in its usual colour; the rows are compact and only as
+wide as the widest, not the full width. The Cairn's screen has its own picture, drawn from a
+photograph Noah sent: ten irregular stones hand-balanced on a boulder, wide and narrow by turns, a
+pointed pebble on top, a few slabs with their grain, outlined in the marks' pictures' line and filled
+in earthy tokens for light and dark (`cairnScene` in `ui/cairn.ts`). The cairn of laid stones in the
+meetings is unchanged.
