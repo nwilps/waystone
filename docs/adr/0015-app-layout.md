@@ -122,6 +122,15 @@ at 1.6) is the design, and every window shows that same dashboard, larger or sma
   wide, two columns; under 532px (760 units at 0.7), one. Today is roomy (the old 1400px rule)
   only where the dashboard is over 1400 units wide; the reference is 1650, so that is every
   four-column window.
+- **The text's size (Noah, 2026-12-13).** The first scaling left every word about 0.727 the size it
+  had on Noah's laptop, the cards the right size. WebKitGTK zooms a `font-size` holding viewport or
+  container units (`vw`, `cqw`) by its page zoom a second time, and each use of the unit worked out
+  `100vw` again inside the font-size. The unit is now a registered length (`@property`, in
+  `tokens.css`), resolved once on `:root`, so a font-size gets plain pixels and the words at
+  1650x928 are what they were before scaling. The title's narrow-lane size and the calendar's words,
+  sized from their containers, had the same fault (on main too, hidden by WebKit's smallest font
+  size at the reference): they are registered lengths as well, declared inside their containers. A
+  font-size never holds those units itself (`test/app/layout-scale.test.ts`).
 
 **Branding.** Noah will make an ASCII "WAYSTONE" title, as in Write-ist, and it should sit well in
 the layout.

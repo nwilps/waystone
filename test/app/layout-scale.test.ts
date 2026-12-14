@@ -59,6 +59,24 @@ describe("the layout's scale", () => {
     expect(prop(root, "--size-calendar-text-min")).toBe("max(10px, calc(10 * var(--unit)))");
   });
 
+  it("reaches every font-size as pixels: the unit, the title's and the calendar's sizes are registered lengths", () => {
+    // WebKitGTK zooms a font-size holding vw, vh or cq units by its page zoom a second time:
+    // under Noah's 0.727 every word was 0.727 the size. A registered length is resolved where it is declared.
+    const registered = (name: string) =>
+      tokens.match(new RegExp(`@property ${name} \\{([^}]*)\\}`))?.[1]?.match(/syntax:\s*"([^"]+)"/)?.[1];
+    for (const name of ["--unit", "--title-art-size", "--calendar-text"]) expect(registered(name), name).toBe("<length>");
+    for (const dir of ["app/src/style", "app/src/dev"]) {
+      for (const name of readdirSync(dir).filter((n) => n.endsWith(".css"))) {
+        const css = readFileSync(`${dir}/${name}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+        expect(css, name).not.toMatch(/font-size:[^;]*(\d(vw|vh|vmin|vmax|cqw|cqh|cqi|cqb)\b)/);
+      }
+    }
+    // The title's and the calendar's sizes are declared inside their containers, not on them.
+    const app = readFileSync("app/src/style/app.css", "utf8");
+    expect(app).toMatch(/\.title-art-text \{[^}]*--title-art-size:[^}]*font-size: var\(--title-art-size\)/);
+    expect(app).toMatch(/\.calendar-body > \* \{\s*--calendar-text:/);
+  });
+
   it("writes every length in units: the unit's own pixel, the round pill and the calendar's floor aside", () => {
     const declarations = [...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!] as const);
     const raw = declarations.filter(([, value]) => /(?<![\w.])\d+(\.\d+)?px\b/.test(value)).map(([name]) => name);
