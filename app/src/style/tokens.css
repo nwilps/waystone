@@ -85,27 +85,32 @@
 :root {
   /*
    * The scale (ADR-0015, Noah 2026-12-13, layout scaling). Every length below
-   * is a number of `--unit`s, and a unit is one pixel in Noah's window, the
-   * reference: 1200x675. A larger window draws the same dashboard larger,
-   * by its width or its height, whichever is the tighter fit: what is left
-   * over goes to Today (wider) or the cards that grow (taller). Never under
-   * --scale-min, where the body's words are 12px: below that the window
-   * scrolls or the cards stack (the breakpoints at the end). Never over
-   * --scale-max, a window over 4800x2700.
+   * is a number of `--unit`s, and a unit is one pixel at the reference:
+   * 1650x928 CSS pixels, what Noah's 1200x675 window holds once WebKitGTK
+   * zooms the page by GTK's text scaling (0.7273). A larger window draws the
+   * same dashboard larger, by its width or its height, whichever is the
+   * tighter fit: what is left over goes to Today (wider) or the cards that
+   * grow (taller). Never under --scale-min, where the body's words are
+   * 10.5px (a 1200x675 page, about 0.727, sits just above it): below that
+   * the window scrolls or the cards stack (the breakpoints at the end). Never
+   * over --scale-max, a window over 6600x3712.
    *
    * RE-ANCHORING: change the two numbers just below, then the breakpoints at
    * the end of this file, which a media query can't read from a token and so
    * are written out. Each comes from the reference and --scale-min:
-   *   960 - 1 = 959px     --reference-width  x --scale-min - 1 (medium: two columns)
-   *   540 - 1 = 539px     --reference-height x --scale-min - 1 (short: the dashboard scrolls)
-   *   608 - 1 = 607px     760 x --scale-min - 1 (narrow: one column; 760 is in units, not the reference)
-   *   1399/675            1400 - 1 over --reference-height (Today roomy over 1400 units wide)
+   *   1155 - 1 = 1154px   --reference-width  x --scale-min - 1 (medium: two columns)
+   *   650 - 1 = 649px     --reference-height x --scale-min - 1 (short: the dashboard scrolls)
+   *   532 - 1 = 531px     760 x --scale-min - 1 (narrow: one column; 760 is in units, not the reference)
+   * Today is roomy over 1400 units wide. The reference is wider than that,
+   * so every four-column window is, and Today narrows only with the medium
+   * breakpoint; a reference under 1400 wide would need a max-aspect-ratio
+   * of 1399 over --reference-height as well.
    * test/app/layout-scale.test.ts recomputes them all from these tokens and
    * fails if one is left behind.
    */
-  --reference-width: 1200;
-  --reference-height: 675;
-  --scale-min: 0.8;
+  --reference-width: 1650;
+  --reference-height: 928;
+  --scale-min: 0.7;
   --scale-max: 4;
   --unit: clamp(
     var(--scale-min) * 1px,
@@ -232,7 +237,6 @@
    * much card on either side as the card has above it: its days grow to fit.
    */
   --width-dashboard-side: calc(286 * var(--unit));
-  --width-dashboard-max: calc(1680 * var(--unit));
   /*
    * The calendar's days: as large as the card's width allows, and no larger
    * than lets the whole quarter fit its height (Noah, 2026-12-13). Its gaps,
@@ -373,22 +377,15 @@
  * formulas are beside --reference-width, at the top of :root.
  *
  * Today narrows (less room inside it, a smaller date) unless the dashboard
- * is wider, in units, than 1400: a window wider than 1400:675, as only the
- * width beyond the reference's shape goes to Today; or a medium window.
- * Short, under 540px tall (675 x 0.8): the cards keep their places at the
- * smallest scale, and the dashboard scrolls. Medium, under 960px wide
- * (1200 x 0.8): two columns, the calendar under the tasks. Narrow, under
- * 608px (760 x 0.8, the narrow layout's own width in units): one column.
+ * is wider, in units, than 1400: the reference is 1650 wide, so that is only
+ * a medium window. Short, under 650px tall (928 x 0.7): the cards keep
+ * their places at the smallest scale, and the dashboard scrolls. Medium,
+ * under 1155px wide (1650 x 0.7): two columns, the calendar under the tasks.
+ * Narrow, under 532px (760 x 0.7, the narrow layout's own width in units):
+ * one column.
  * Wherever the dashboard scrolls, the pills stay in reach at the bottom right.
  */
-@media (max-aspect-ratio: 1399/675), (max-width: 959px) {
-  :root {
-    --space-today-panel: var(--space-card);
-    --size-today-heading: var(--size-heading);
-  }
-}
-
-@media (max-width: 959px), (max-height: 539px) {
+@media (max-width: 1154px), (max-height: 649px) {
   :root {
     --dashboard-height: auto;
     --dashboard-panel-overflow: visible;
@@ -398,15 +395,17 @@
   }
 }
 
-@media (max-width: 959px) {
+@media (max-width: 1154px) {
   :root {
+    --space-today-panel: var(--space-card);
+    --size-today-heading: var(--size-heading);
     --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr);
     --dashboard-rows: auto auto auto auto auto 1fr auto;
     --dashboard-areas: "brand brand" "meeting today" "memory today" "signals today" "tasks today" "calendar today" "pills pills";
   }
 }
 
-@media (max-width: 607px) {
+@media (max-width: 531px) {
   :root {
     --dashboard-columns: minmax(0, 1fr);
     --dashboard-rows: auto;

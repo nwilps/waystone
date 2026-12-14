@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 /*
  * The layout's scale (ADR-0015, Noah 2026-12-13, layout scaling): one unit,
- * a pixel at Noah's 1200x675 window, larger in a larger window by its width
+ * a pixel at the reference, 1650x928 CSS pixels (Noah's 1200x675 window
+ * under WebKitGTK's 0.727 text-scaling zoom), larger in a larger window by its width
  * or its height, whichever fits tighter, between two clamps. Every length
  * token is written in it, and the breakpoints sit where the dashboard at the
  * smallest scale stops fitting.
@@ -28,20 +29,23 @@ describe("the layout's scale", () => {
     expect(prop(root, "--unit")).toBe(
       "clamp( var(--scale-min) * 1px, min(100vw / var(--reference-width), 100vh / var(--reference-height)), var(--scale-max) * 1px )",
     );
-    expect([width, height]).toEqual([1200, 675]);
+    expect([width, height]).toEqual([1650, 928]);
     expect(min).toBeLessThan(1);
     expect(max).toBeGreaterThan(1);
   });
 
-  it("is exactly one pixel at Noah's window, 1200x675, at any display scaling", () => {
-    expect(scale(1200, 675)).toBe(1);
+  it("is exactly one pixel at the reference, 1650x928, what Noah's 1200x675 window holds in CSS pixels", () => {
+    expect(scale(1650, 928)).toBe(1);
     // A window the reference's shape is the reference, larger or smaller.
-    expect(scale(1920, 1080)).toBe(1.6);
+    expect(scale(2640, 1485)).toBe(1.6);
+    // The same window with no text-scaling zoom, 1200x675 CSS pixels: a smaller copy, above the floor.
+    expect(scale(1200, 675)).toBeCloseTo(1200 / 1650, 6);
+    expect(scale(1200, 675)).toBeGreaterThan(min);
     expect(scale(960, 540)).toBe(min);
   });
 
   it("follows the tighter of width and height, leaving the rest to the cards that grow", () => {
-    // Wider than 16:9: the height sets the scale, and Today takes the extra width.
+    // Wider than the reference: the height sets the scale, and Today takes the extra width.
     expect(scale(2560, 1080)).toBe(1080 / height);
     // Taller: the width sets it, and the cards take the extra height.
     expect(scale(1920, 1200)).toBe(1920 / width);
@@ -49,8 +53,9 @@ describe("the layout's scale", () => {
     expect(scale(100, 100)).toBe(min);
   });
 
-  it("keeps the body's words at 12px or more at the smallest scale, and the calendar's never under 10px", () => {
-    expect(units("--size-body") * min).toBeGreaterThanOrEqual(12);
+  it("keeps the body's words at 10.5px or more at the smallest scale, and the calendar's never under 10px", () => {
+    // Noah's 1200x675 window with no text-scaling zoom shows 15px body words at 0.727: about 10.9px.
+    expect(units("--size-body") * min).toBeGreaterThanOrEqual(10.5);
     expect(prop(root, "--size-calendar-text-min")).toBe("max(10px, calc(10 * var(--unit)))");
   });
 
@@ -69,8 +74,10 @@ describe("the layout's scale", () => {
     expect(queries).toContain(`(max-width: ${medium}px)`);
     expect(queries).toContain(`(max-width: ${narrow}px)`);
     expect(narrow).toBeLessThan(medium);
-    // Today narrows unless the dashboard is over 1400 units wide: a window wider than 1400 to the reference's height.
-    expect(queries).toContain(`(max-aspect-ratio: 1399/${height}), (max-width: ${medium}px)`);
+    // Today narrows unless the dashboard is over 1400 units wide. The reference is, so every four-column
+    // window is too, and Today narrows with the medium breakpoint alone. A reference under 1400 wide
+    // would need a max-aspect-ratio of 1399 over its height as well.
+    expect(width).toBeGreaterThan(1400);
   });
 
   it("writes no breakpoint that isn't the reference times the scale floor, so a re-anchor can't leave one behind", () => {
@@ -80,7 +87,7 @@ describe("the layout's scale", () => {
     const sizes = queries.flatMap((q) => [...q.matchAll(/\((?:max|min)-(width|height):\s*([\d.]+)px\)/g)].map((m) => `${m[1]} ${m[2]}`));
     expect(new Set(sizes)).toEqual(new Set([`width ${medium}`, `height ${short}`, `width ${narrow}`]));
     const ratios = queries.flatMap((q) => [...q.matchAll(/aspect-ratio:\s*([\d.]+)\s*\/\s*([\d.]+)/g)].map((m) => `${m[1]}/${m[2]}`));
-    expect(ratios).toEqual([`1399/${height}`]);
+    expect(ratios).toEqual(width > 1400 ? [] : [`1399/${height}`]);
     // Every query is one of these, or about motion; none hides elsewhere in another stylesheet.
     for (const q of queries) expect(q, q).toMatch(/^\((max-(width|height|aspect-ratio)|prefers-reduced-motion)/);
     for (const dir of ["app/src/style", "app/src/dev"]) {

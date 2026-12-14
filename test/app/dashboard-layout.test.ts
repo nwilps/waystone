@@ -46,7 +46,7 @@ describe("the dashboard's grid", () => {
     expect(units("--size-calendar-text-min")).toBeGreaterThanOrEqual(10);
     // Where the dashboard fills the window the height is a limit; where it scrolls, none.
     expect([prop(root, "--calendar-container"), prop(root, "--calendar-fit-height")]).toEqual(["size", "1"]);
-    const scrolling = tokens.slice(tokens.indexOf("@media (max-width: 959px), (max-height: 539px)"));
+    const scrolling = tokens.slice(tokens.search(/@media \(max-width: \d+px\), \(max-height: \d+px\)/));
     expect([prop(scrolling, "--calendar-container"), prop(scrolling, "--calendar-fit-height")]).toEqual(["inline-size", "0"]);
   });
 

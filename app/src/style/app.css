@@ -401,7 +401,6 @@ textarea.writing {
 .dashboard {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--width-dashboard-max);
   height: var(--dashboard-height);
   min-height: var(--height-window);
   padding: var(--space-panels);
