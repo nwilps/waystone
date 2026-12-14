@@ -11,7 +11,8 @@ as the quarter's three months.*
 
 *Revised in place by Noah, 2026-12-13: the dashboard's columns, the panels' plus buttons, the Signals
 gauge and the way dates are written (below). Followed up the same day (round 3 follow-up): the title,
-the pills, tasks done by pressing their words, and the cards reaching the bottom.*
+the pills, tasks done by pressing their words, and the cards reaching the bottom. Follow-ups 2 and 3
+the same day: the title's room, and a calendar that fits its card.*
 
 **The dashboard is the home screen:** today's check-in, goals by category with this week's plain
 counts only (ADR-0010), Signals to rate, and a countdown to the next meeting. Fast and plain on
@@ -75,13 +76,26 @@ countdown, due dates). One helper writes them: `app/src/logic/dates-format.ts`.
 - **Past and Settings** (and Dev, in dev mode) are back at the bottom right, icons only, on a row
   of their own under the cards, at every width; the cards end above it.
 - **The title** keeps its 12px, with room to breathe: 40px of space seen above its ink, as round 3
-  had, and the same below it (`--space-title-art`, the page margin included).
+  had, and the same below it (`--space-title-art`, the page margin included). (32px in follow-up 3.)
 - **The narrow columns** are a tenth wider, 286px (`--width-dashboard-side`); Today gives up the
   room. The calendar's week fills the card's width, its days growing to fit, with as much card on
   either side as above.
 - **The calendar never ends in an empty band.** Its days were a fixed size, so a column taller than
   the quarter left the rest blank under it. Height to spare is now shared out evenly between every
   two weeks and above every month's name; where there is none, the card scrolls.
+
+**Round 3 follow-up 3 (Noah, 2026-12-13).** Noah's laptop shows 1200x675 (1920x1080 at 1.6), about
+1180x650 for the window once its gaps are taken off: a size to design for.
+
+- **The title** has 32px seen above its ink and below it (`--space-title-art`), the page's margin.
+- **The calendar doesn't scroll.** Its days are as large as the card's width allows, or as its
+  height allows for the whole quarter (the weekdays, every month's name and week, and the gaps),
+  whichever is smaller. The gaps, the month names and the words shrink with the days; the words
+  never under 10px. Where the height is the limit, the week is centred in the card, with as much
+  card on its left as on its right. Height to spare is still shared out evenly. Only under a 20px
+  day (`--size-calendar-day-min`) does the card scroll; at 1180 wide that is under about 720px
+  tall for a quarter of sixteen weeks, so it still scrolls at 1180x650. Where the whole dashboard
+  scrolls, the height sets no limit.
 
 **Branding.** Noah will make an ASCII "WAYSTONE" title, as in Write-ist, and it should sit well in
 the layout.

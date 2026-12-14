@@ -156,8 +156,8 @@
   --title-art-ink-top: 1em;
   --title-art-ink-bottom: -0.08em;
   /* The space you see above the art's ink, and the same below it, page margin
-     included (Noah, 2026-12-13: as much as round 3 had above it, about 40px). */
-  --space-title-art: 40px;
+     included (Noah, 2026-12-13: 40px at first, then the page's 32px). */
+  --space-title-art: 32px;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 650;
@@ -203,6 +203,25 @@
    */
   --width-dashboard-side: 286px;
   --width-dashboard-max: 1680px;
+  /*
+   * The calendar's days: as large as the card's width allows, and no larger
+   * than lets the whole quarter fit its height (Noah, 2026-12-13). Its gaps,
+   * month names and words are drawn for a 32px day and shrink with the day:
+   * each is a share of a day's size, never more than its full size. Under
+   * the smallest day, the card scrolls. Where the dashboard scrolls as a
+   * whole, the height sets no limit.
+   */
+  --size-calendar-day-min: 20px;
+  --size-calendar-text-min: 10px;
+  /* 4px between days, 8px between months and under the weekdays. */
+  --calendar-gap-per-day: 0.125;
+  --calendar-space-per-day: 0.25;
+  /* The words, 13px; the weekdays' line (13px at 1.5) and the month names' (13px at 1.2). */
+  --calendar-text-per-day: 0.40625;
+  --calendar-weekday-per-day: 0.609375;
+  --calendar-month-name-per-day: 0.4875;
+  --calendar-container: size;
+  --calendar-fit-height: 1;
   /* The memory of the day: a small card, scrolling inside itself past this. */
   --height-memory-panel-max: 160px;
   /* The small plus in a panel's title corner. */
@@ -334,6 +353,8 @@
     --dashboard-height: auto;
     --dashboard-panel-overflow: visible;
     --pills-position: sticky;
+    --calendar-container: inline-size;
+    --calendar-fit-height: 0;
   }
 }
 

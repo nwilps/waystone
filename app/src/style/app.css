@@ -716,7 +716,9 @@ textarea.writing {
 /* The check-in calendar: completeness only (ADR-0015). One tall card, the
    quarter's months flowing one into the next under one row of weekdays,
    each month's name a light divider. A week fills the card's width, with
-   as much card on either side as above it. */
+   as much card on either side as above it, unless the quarter would then
+   be too tall for the card: then its days are smaller, and the week is
+   centred with as much card left of it as right. */
 
 .calendar {
   grid-area: calendar;
@@ -737,6 +739,40 @@ textarea.writing {
 }
 
 /*
+ * The weekdays and the quarter: the room the days are sized to. A day is
+ * the lesser of a seventh of its width (with the gaps between) and its
+ * height over everything the quarter stacks, counted in days: the weekdays'
+ * line and the space under it, each month's name and the gap under it, the
+ * space between months, every week, and the gaps between weeks. Never
+ * smaller than the smallest day, nor (where the height sets no limit) than
+ * the width allows.
+ */
+.calendar-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  /* At the smallest day, the quarter's full height: past it the card scrolls, keeping its padding. */
+  min-height: calc(var(--size-calendar-day-min) * var(--calendar-rows));
+  container-type: var(--calendar-container);
+  --calendar-rows: calc(
+    var(--calendar-weekday-per-day) + var(--calendar-space-per-day) +
+      var(--calendar-months) * (var(--calendar-month-name-per-day) + var(--calendar-gap-per-day)) +
+      (var(--calendar-months) - 1) * var(--calendar-space-per-day) + var(--calendar-quarter-weeks) +
+      (var(--calendar-quarter-weeks) - var(--calendar-months)) * var(--calendar-gap-per-day)
+  );
+  /* Gaps a share of the day up to their full size, then fixed: whichever fills the width. */
+  --calendar-day-by-width: max(100cqw / (7 + 6 * var(--calendar-gap-per-day)), (100cqw - 6 * var(--space-tight)) / 7);
+  --calendar-day-by-height: calc(100cqh / var(--calendar-rows));
+  --calendar-day: min(
+    var(--calendar-day-by-width),
+    max(var(--size-calendar-day-min), var(--calendar-day-by-height) + (1 - var(--calendar-fit-height)) * var(--calendar-day-by-width))
+  );
+  --calendar-gap: min(var(--space-tight), var(--calendar-day) * var(--calendar-gap-per-day));
+  --calendar-space: min(var(--space-small), var(--calendar-day) * var(--calendar-space-per-day));
+  --calendar-text: clamp(var(--size-calendar-text-min), var(--calendar-day) * var(--calendar-text-per-day), var(--size-small));
+}
+
+/*
  * The quarter fills the card to its bottom padding, never leaving an empty
  * band under the last week: height to spare is shared out evenly, the same
  * between every two weeks and above every month's name. Each month takes a
@@ -748,7 +784,7 @@ textarea.writing {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-small);
+  gap: var(--calendar-space);
 }
 
 .calendar-month {
@@ -768,11 +804,12 @@ textarea.writing {
 }
 
 .calendar-month-name {
-  margin-bottom: var(--space-tight);
+  height: min(var(--size-small) * var(--leading-title), var(--calendar-day) * var(--calendar-month-name-per-day));
+  margin-bottom: var(--calendar-gap);
   display: flex;
   align-items: center;
   gap: var(--space-small);
-  font-size: var(--size-small);
+  font-size: var(--calendar-text);
   font-weight: var(--weight-medium);
   color: var(--colour-muted);
 }
@@ -785,14 +822,21 @@ textarea.writing {
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--space-tight);
+  grid-template-columns: repeat(7, var(--calendar-day));
+  justify-content: center;
+  gap: var(--calendar-gap);
+}
+
+.calendar-weekdays {
+  margin-bottom: var(--calendar-space);
 }
 
 .weekday {
-  font-size: var(--size-small);
+  font-size: var(--calendar-text);
+  line-height: min(var(--size-small) * var(--leading-body), var(--calendar-day) * var(--calendar-weekday-per-day));
   color: var(--colour-faint);
   text-align: center;
+  white-space: nowrap;
 }
 
 .day {
@@ -800,7 +844,7 @@ textarea.writing {
   aspect-ratio: 1;
   border-radius: var(--radius);
   border: var(--border-width) solid transparent;
-  font-size: var(--size-small);
+  font-size: var(--calendar-text);
 }
 
 button.day {

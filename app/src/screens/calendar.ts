@@ -6,7 +6,9 @@
  *
  * On the dashboard it is one tall card: the three months of the current
  * quarter flowing one into the next, each month's name a light divider. The
- * arrows move a quarter at a time.
+ * arrows move a quarter at a time. Its days are as large as the card's width
+ * allows and as its height allows for the whole quarter, whichever is less
+ * (app.css), so the quarter fits without scrolling.
  */
 import { ChevronLeft, ChevronRight } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
@@ -45,7 +47,8 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
     button(t("calendar.later"), () => move(1), { icon: ChevronRight, iconOnly: true, className: "icon-button" }),
   );
   const weekdays = h("div", { class: "calendar-grid calendar-weekdays" });
-  const element = panel(header, [weekdays, months], { scroll: true, className: "calendar", label: t("calendar.label") });
+  const body = h("div", { class: "calendar-body" }, weekdays, months);
+  const element = panel(header, body, { scroll: true, className: "calendar", label: t("calendar.label") });
 
   const refresh = async () => {
     const shown = quarterMonths(today, shift);
@@ -76,10 +79,14 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
     quarter.textContent = quarterLabel(quarterKey(first![0], first![1]));
     // One row of weekday names over the whole quarter, as on a paper calendar.
     fill(weekdays, [t("calendar.mon"), t("calendar.tue"), t("calendar.wed"), t("calendar.thu"), t("calendar.fri"), t("calendar.sat"), t("calendar.sun")].map((d) => h("span", { class: "weekday" }, d)));
+    const grids = shown.map(([year, month]) => monthGrid(year, month));
+    // What the quarter needs in height, for its days' size (app.css).
+    body.style.setProperty("--calendar-months", String(shown.length));
+    body.style.setProperty("--calendar-quarter-weeks", String(grids.reduce((sum, weeks) => sum + weeks.length, 0)));
     fill(
       months,
-      shown.map(([year, month]) => {
-        const weeks = monthGrid(year, month);
+      shown.map(([year, month], i) => {
+        const weeks = grids[i]!;
         const section = h(
           "section",
           { class: "calendar-month" },

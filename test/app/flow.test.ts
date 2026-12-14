@@ -245,6 +245,8 @@ describe("the interface, end to end", () => {
     expect($(".dashboard > .calendar").nextElementSibling!.classList.contains("pills")).toBe(true);
     // Each month takes a share of the calendar's spare height for each of its weeks.
     expect($$(".calendar .calendar-month").map((m) => (m as HTMLElement).style.getPropertyValue("--calendar-weeks"))).toEqual(["5", "6", "5"]);
+    // Its days are sized for the whole quarter: three months, sixteen weeks.
+    expect([$(".calendar-body").style.getPropertyValue("--calendar-months"), $(".calendar-body").style.getPropertyValue("--calendar-quarter-weeks")]).toEqual(["3", "16"]);
     expect($(".dashboard").classList.contains("opening")).toBe(true);
     await clickText(everyday("calendar.later"));
     expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["January 2027", "February 2027", "March 2027"]);

@@ -22,7 +22,8 @@ describe("the dashboard's grid", () => {
   it("fills the calendar's width with its week, and its height with the quarter", () => {
     const css = readFileSync("app/src/style/app.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf("}", css.indexOf(`${selector} {`)));
-    expect(rule("\n.calendar-grid")).toContain("grid-template-columns: repeat(7, minmax(0, 1fr))");
+    expect(rule("\n.calendar-grid")).toContain("grid-template-columns: repeat(7, var(--calendar-day))");
+    expect(rule("\n.calendar-grid")).toContain("justify-content: center");
     expect(rule("\n.day")).toContain("aspect-ratio: 1");
     expect(rule(".calendar")).not.toContain("align-items");
     expect(rule(".calendar-months")).toContain("flex: 1 0 auto");
@@ -30,6 +31,35 @@ describe("the dashboard's grid", () => {
     expect(rule(".calendar-month::before")).toContain("flex-grow: 1");
     expect(rule(".calendar-month > .calendar-grid")).toContain("flex-grow: calc(var(--calendar-weeks) - 1)");
     expect(rule(".calendar-month > .calendar-grid")).toContain("align-content: space-between");
+  });
+
+  it("sizes the calendar's days to fit the whole quarter in its height too, down to the smallest day", () => {
+    const css = readFileSync("app/src/style/app.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const body = css.slice(css.indexOf(".calendar-body {"), css.indexOf("}", css.indexOf(".calendar-body {")));
+    expect(body).toContain("container-type: var(--calendar-container)");
+    expect(body).toMatch(/--calendar-day-by-height: calc\(100cqh \/ var\(--calendar-rows\)\)/);
+    expect(body).toMatch(/--calendar-day: min\(\s*var\(--calendar-day-by-width\),\s*max\(var\(--size-calendar-day-min\), var\(--calendar-day-by-height\)/);
+    // Below the smallest day, the card scrolls with its padding kept.
+    expect(body).toContain("min-height: calc(var(--size-calendar-day-min) * var(--calendar-rows))");
+    expect(px("--size-calendar-day-min")).toBeGreaterThanOrEqual(18);
+    expect(px("--size-calendar-text-min")).toBeGreaterThanOrEqual(10);
+    // Where the dashboard fills the window the height is a limit; where it scrolls, none.
+    expect([prop(root, "--calendar-container"), prop(root, "--calendar-fit-height")]).toEqual(["size", "1"]);
+    const scrolling = tokens.slice(tokens.indexOf("@media (max-width: 1099px), (max-height: 619px)"));
+    expect([prop(scrolling, "--calendar-container"), prop(scrolling, "--calendar-fit-height")]).toEqual(["inline-size", "0"]);
+  });
+
+  it("draws the calendar's gaps, month names and words for a 32px day, each shrinking with it", () => {
+    const per = (name: string) => Number(prop(root, name));
+    const at32 = (name: string) => 32 * per(name);
+    expect(at32("--calendar-gap-per-day")).toBe(px("--space-tight"));
+    expect(at32("--calendar-space-per-day")).toBe(px("--space-small"));
+    expect(at32("--calendar-text-per-day")).toBe(px("--size-small"));
+    expect(at32("--calendar-weekday-per-day")).toBeCloseTo(px("--size-small") * per("--leading-body"));
+    expect(at32("--calendar-month-name-per-day")).toBeCloseTo(px("--size-small") * per("--leading-title"));
+    // A week of full-sized days in the narrow column is no wider than 32px days: the shares never pass their full size there.
+    const inside = px("--width-dashboard-side") - 2 * px("--space-card");
+    expect(inside / (7 + 6 * per("--calendar-gap-per-day"))).toBeLessThanOrEqual(32);
   });
 
   it("puts Next meeting, the memory and Signals down the left; then Today, Tasks and the quarter", () => {
