@@ -7,7 +7,7 @@ import { EDIT_WORDS_ID, SHORTCUT } from "../../../app/src/dev/edit-words.ts";
 
 /*
  * DEV-TOOLS (ADR-0029): a build for real use has no way to Edit words or the
- * wording editor, nor to Preview a date (ADR-0031). The webview is built exactly as `tauri build` builds it
+ * wording editor, nor to Preview a date (ADR-0031) or see the window's size (ADR-0015). The webview is built exactly as `tauri build` builds it
  * (`npm run build`, tauri.conf.json's beforeBuildCommand), and its files are
  * searched for the tools' own code. The same build in development mode is
  * searched too, so the search is shown to find them when they are there.
@@ -25,6 +25,9 @@ const TOOLS = [EDIT_WORDS_ID, "Edit words is on.", SHORTCUT, "KeyE", "listenForS
  * only as `[key]` lines.
  */
 const PREVIEW = [/["']preview-section["']/, /preview-note["']/, /["']dev\.preview-(show|label|note|back|not-kept)["']/];
+
+/** The window's size (ADR-0015), by the class names and keys only its code writes. */
+const WINDOW = [/["']window-section["']/, /["']dev-unit-probe["']/, /["']dev\.window(-size|-ratio|-unit)?["']/];
 
 const scratch = mkdtempSync(join(tmpdir(), "waystone-build-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -53,6 +56,7 @@ describe("a build for real use", () => {
     expect(real).not.toMatch(/\/\/ (edit-words|wording-screen)-/);
     for (const tool of TOOLS) expect(real, tool).not.toContain(tool);
     for (const code of PREVIEW) expect(real).not.toMatch(code);
+    for (const code of WINDOW) expect(real).not.toMatch(code);
     // The hooks the tools would set are left in place but can never be switched on: their check is compiled to false.
     expect(real).not.toMatch(/import\.meta\.env\.DEV/);
     expect(real).not.toMatch(/import\.meta\.hot/);
@@ -63,5 +67,6 @@ describe("a build for real use", () => {
     expect(dev).toMatch(/\/\/ edit-words-/);
     for (const tool of TOOLS) expect(dev, tool).toContain(tool);
     for (const code of PREVIEW) expect(dev).toMatch(code);
+    for (const code of WINDOW) expect(dev).toMatch(code);
   }, 120_000);
 });

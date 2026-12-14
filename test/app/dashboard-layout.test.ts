@@ -9,14 +9,15 @@ import { describe, expect, it } from "vitest";
 const tokens = readFileSync("app/src/style/tokens.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const root = tokens.slice(tokens.indexOf(":root {"), tokens.indexOf("}", tokens.indexOf(":root {")));
 const prop = (block: string, name: string) => block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.trim();
-const px = (name: string) => Number(prop(root, name)!.replace("px", ""));
+/** A length token in units: a unit is one pixel at the reference size, 1200x675 (tokens.css). */
+const units = (name: string) => Number(prop(root, name)!.match(/calc\((-?[\d.]+) \* var\(--unit\)\)/)?.[1]);
 const rows = (areas: string) => [...areas.matchAll(/"([^"]+)"/g)].map((m) => m[1]!.split(/\s+/));
 const allAreas = [...tokens.matchAll(/--dashboard-areas:\s*([^;]+);/g)].map((m) => rows(m[1]!));
 
 describe("the dashboard's grid", () => {
   it("makes its narrow columns one width, a tenth wider than a week of 28px days with the card's padding", () => {
-    expect(px("--width-dashboard-side")).toBe(286);
-    expect(Math.round(1.1 * (7 * 28 + 6 * px("--space-tight") + 2 * px("--space-card")))).toBe(286);
+    expect(units("--width-dashboard-side")).toBe(286);
+    expect(Math.round(1.1 * (7 * 28 + 6 * units("--space-tight") + 2 * units("--space-card")))).toBe(286);
   });
 
   it("fills the calendar's width with its week, and its height with the quarter", () => {
@@ -41,24 +42,24 @@ describe("the dashboard's grid", () => {
     expect(body).toMatch(/--calendar-day: min\(\s*var\(--calendar-day-by-width\),\s*max\(var\(--size-calendar-day-min\), var\(--calendar-day-by-height\)/);
     // Below the smallest day, the card scrolls with its padding kept.
     expect(body).toContain("min-height: calc(var(--size-calendar-day-min) * var(--calendar-rows))");
-    expect(px("--size-calendar-day-min")).toBeGreaterThanOrEqual(18);
-    expect(px("--size-calendar-text-min")).toBeGreaterThanOrEqual(10);
+    expect(units("--size-calendar-day-min")).toBeGreaterThanOrEqual(18);
+    expect(units("--size-calendar-text-min")).toBeGreaterThanOrEqual(10);
     // Where the dashboard fills the window the height is a limit; where it scrolls, none.
     expect([prop(root, "--calendar-container"), prop(root, "--calendar-fit-height")]).toEqual(["size", "1"]);
-    const scrolling = tokens.slice(tokens.indexOf("@media (max-width: 1099px), (max-height: 619px)"));
+    const scrolling = tokens.slice(tokens.search(/@media \(max-width: \d+px\), \(max-height: \d+px\)/));
     expect([prop(scrolling, "--calendar-container"), prop(scrolling, "--calendar-fit-height")]).toEqual(["inline-size", "0"]);
   });
 
   it("draws the calendar's gaps, month names and words for a 32px day, each shrinking with it", () => {
     const per = (name: string) => Number(prop(root, name));
     const at32 = (name: string) => 32 * per(name);
-    expect(at32("--calendar-gap-per-day")).toBe(px("--space-tight"));
-    expect(at32("--calendar-space-per-day")).toBe(px("--space-small"));
-    expect(at32("--calendar-text-per-day")).toBe(px("--size-small"));
-    expect(at32("--calendar-weekday-per-day")).toBeCloseTo(px("--size-small") * per("--leading-body"));
-    expect(at32("--calendar-month-name-per-day")).toBeCloseTo(px("--size-small") * per("--leading-title"));
+    expect(at32("--calendar-gap-per-day")).toBe(units("--space-tight"));
+    expect(at32("--calendar-space-per-day")).toBe(units("--space-small"));
+    expect(at32("--calendar-text-per-day")).toBe(units("--size-small"));
+    expect(at32("--calendar-weekday-per-day")).toBeCloseTo(units("--size-small") * per("--leading-body"));
+    expect(at32("--calendar-month-name-per-day")).toBeCloseTo(units("--size-small") * per("--leading-title"));
     // A week of full-sized days in the narrow column is no wider than 32px days: the shares never pass their full size there.
-    const inside = px("--width-dashboard-side") - 2 * px("--space-card");
+    const inside = units("--width-dashboard-side") - 2 * units("--space-card");
     expect(inside / (7 + 6 * per("--calendar-gap-per-day"))).toBeLessThanOrEqual(32);
   });
 
@@ -87,7 +88,7 @@ describe("the dashboard's grid", () => {
     const css = readFileSync("app/src/style/app.css", "utf8");
     const brand = css.slice(css.indexOf(".brand {"), css.indexOf("}", css.indexOf(".brand {")));
     expect(brand).toContain("padding: calc(var(--space-title-art) - var(--space-panels)) var(--space-small);");
-    expect(px("--space-title-art")).toBeGreaterThan(px("--space-panels"));
+    expect(units("--space-title-art")).toBeGreaterThan(units("--space-panels"));
   });
 
   it("gives the narrow cards no scrollbar of their own, so none looks narrower than the calendar", () => {

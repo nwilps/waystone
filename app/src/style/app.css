@@ -380,7 +380,9 @@ textarea.writing {
 .title-art-text {
   margin: 0;
   font-family: monospace;
-  font-size: min(var(--size-title-art), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
+  /* A registered length (tokens.css), so its cqi is worked out here and the font-size gets pixels. */
+  --title-art-size: min(var(--size-title-art), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
+  font-size: var(--title-art-size);
   font-weight: var(--weight-regular);
   letter-spacing: normal;
   line-height: var(--leading-title-art);
@@ -401,7 +403,6 @@ textarea.writing {
 .dashboard {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--width-dashboard-max);
   height: var(--dashboard-height);
   min-height: var(--height-window);
   padding: var(--space-panels);
@@ -769,6 +770,10 @@ textarea.writing {
   );
   --calendar-gap: min(var(--space-tight), var(--calendar-day) * var(--calendar-gap-per-day));
   --calendar-space: min(var(--space-small), var(--calendar-day) * var(--calendar-space-per-day));
+}
+
+/* A registered length (tokens.css): worked out inside the body, whose cqw it uses, so its words get pixels. */
+.calendar-body > * {
   --calendar-text: clamp(var(--size-calendar-text-min), var(--calendar-day) * var(--calendar-text-per-day), var(--size-small));
 }
 

@@ -96,7 +96,9 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
     enforced by `test/app/no-styling-literals.test.ts`. That includes the layout at each window size
     and the two faces, `--face-reading` and `--face-interface`, bundled in `fonts/` with their OFL
-    licences (`test/app/tokens.test.ts`). `topo.svg` is the background map, drawn as a mask.
+    licences (`test/app/tokens.test.ts`). Every length is written in `--unit`, a pixel at the
+    1650x928 CSS-pixel reference that scales with the window (ADR-0015, `test/app/layout-scale.test.ts`).
+    `topo.svg` is the background map, drawn as a mask.
 - `content/` — text that ships with the app (ADR-0004): prompts and meeting scripts, one entry per
   line under `[section]` lines, a question optionally ending in quiet `@tags` (ADR-0021), a `+ `
   line under a question being a follow-up field on its screen, and a `[bucket] draw N` drawing N

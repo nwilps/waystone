@@ -12,7 +12,8 @@ as the quarter's three months.*
 *Revised in place by Noah, 2026-12-13: the dashboard's columns, the panels' plus buttons, the Signals
 gauge and the way dates are written (below). Followed up the same day (round 3 follow-up): the title,
 the pills, tasks done by pressing their words, and the cards reaching the bottom. Follow-ups 2 and 3
-the same day: the title's room, and a calendar that fits its card.*
+the same day: the title's room, and a calendar that fits its card. Then layout scaling: the same
+dashboard at every window size.*
 
 **The dashboard is the home screen:** today's check-in, goals by category with this week's plain
 counts only (ADR-0010), Signals to rate, and a countdown to the next meeting. Fast and plain on
@@ -96,6 +97,40 @@ countdown, due dates). One helper writes them: `app/src/logic/dates-format.ts`.
   day (`--size-calendar-day-min`) does the card scroll; at 1180 wide that is under about 720px
   tall for a quarter of sixteen weeks, so it still scrolls at 1180x650. Where the whole dashboard
   scrolls, the height sets no limit.
+
+**Layout scaling (Noah, 2026-12-13).** The dashboard as it looks in Noah's 1200x675 window (1920x1080
+at 1.6) is the design, and every window shows that same dashboard, larger or smaller.
+
+- **The reference is 1650x928 CSS pixels.** Noah's window is 1200x675 logical pixels, but the page
+  inside it is larger: Omarchy sets GTK's `text-scaling-factor` to 0.7273 (with `GDK_SCALE=2`),
+  and WebKitGTK applies that as a page zoom of about 0.727, so the webview's CSS viewport is about
+  1200/0.7273 x 675/0.7273 = 1650x928. That is the layout Noah likes (the narrow columns 286 CSS
+  px, Today about 520); the sizes in follow-up 3 above are his window's logical pixels. At display
+  scale 1 the same quirk makes his page about 2640x1485.
+- **One unit.** Every length token is a number of `--unit`s (`tokens.css`), and a unit is one pixel
+  at the reference size: `min(100vw / 1650, 100vh / 928)`, so the window's tighter side sets the
+  scale. At 1650x928 it is exactly 1px, and nothing there changed. A window wider than the
+  reference's shape gives its extra width to Today; a taller one gives its extra height to the
+  cards that grow, and the calendar shares it out as before. The calendar's 20px smallest day is 20
+  units, so it scrolls at the reference's shape as it did at the reference (see follow-up 3). The
+  dashboard has no maximum width: a large window fills, it is never centred with empty sides.
+- **Clamps.** Never under 0.7 (`--scale-min`), where the body's words are 10.5px, so a 1200x675 page
+  with no zoom is the same dashboard at about 0.727; never over 4 (`--scale-max`, a window over
+  6600x3712). The calendar's words are never under 10px.
+- **Breakpoints,** each where the scaled dashboard stops fitting: the reference size times 0.7.
+  Under 650px tall, the four columns keep their places and the dashboard scrolls. Under 1155px
+  wide, two columns; under 532px (760 units at 0.7), one. Today is roomy (the old 1400px rule)
+  only where the dashboard is over 1400 units wide; the reference is 1650, so that is every
+  four-column window.
+- **The text's size (Noah, 2026-12-13).** The first scaling left every word about 0.727 the size it
+  had on Noah's laptop, the cards the right size. WebKitGTK zooms a `font-size` holding viewport or
+  container units (`vw`, `cqw`) by its page zoom a second time, and each use of the unit worked out
+  `100vw` again inside the font-size. The unit is now a registered length (`@property`, in
+  `tokens.css`), resolved once on `:root`, so a font-size gets plain pixels and the words at
+  1650x928 are what they were before scaling. The title's narrow-lane size and the calendar's words,
+  sized from their containers, had the same fault (on main too, hidden by WebKit's smallest font
+  size at the reference): they are registered lengths as well, declared inside their containers. A
+  font-size never holds those units itself (`test/app/layout-scale.test.ts`).
 
 **Branding.** Noah will make an ASCII "WAYSTONE" title, as in Write-ist, and it should sit well in
 the layout.

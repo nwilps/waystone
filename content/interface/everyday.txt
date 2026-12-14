@@ -367,6 +367,20 @@ Back to today
 [dev.preview-not-kept]
 Not kept: Waystone is previewing another day. Go back to today to make changes.
 
+# ---- the window's size (ADR-0015, ADR-0022): dev mode only, temporary, to check the reference size
+
+[dev.window]
+The window
+
+[dev.window-size]
+{width} x {height} CSS pixels
+
+[dev.window-ratio]
+Device pixel ratio {ratio}
+
+[dev.window-unit]
+One unit is {unit}px (exactly 1 at the reference size)
+
 # ---- past
 
 [past.first-meeting]
