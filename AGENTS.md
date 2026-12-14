@@ -123,8 +123,9 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   the zip, `src/reports.rs` writes reports out safely (temp file and rename, never over a file).
 - `src-tauri/migrations/` — the schema, as numbered SQL files. Applied by Rust; the same files are
   tested from Node's built-in SQLite in `test/db/`.
-- `scripts/` — the Linux build (`build-linux.sh`) and the AppImage's changes to Tauri's bundler
-  tools (`appimage-wayland.sh`), kept byte for byte in step with Write-ist's (`docs/BUILDING.md`).
+- `scripts/` — the Linux build (`build-linux.sh`) and the AppImage's change to the Tauri 2.13
+  bundler's tools in Waystone's own tools folder, and its check (`appimage-wayland.sh`,
+  `docs/BUILDING.md`).
 - `test/` — mirrors `src/` and `app/`.
 
 ## Rules

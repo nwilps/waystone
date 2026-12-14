@@ -1,61 +1,63 @@
 /**
- * `scripts/appimage-wayland.sh`: the changes to the bundler's tools that the
- * Linux AppImage is built with, and the check of the AppImage built.
+ * `scripts/appimage-wayland.sh`, for the Tauri CLI 2.13: the wrapper it puts
+ * on the bundler's appimage plugin, and the check of the AppImage built.
  *
- * - The GTK plugin's AppRun hook, which forced `GDK_BACKEND=x11` on every
- *   AppImage, chooses native Wayland when there is a Wayland display and X11
- *   otherwise, and keeps a GDK_BACKEND set before launch.
- * - The hook's GIO_EXTRA_MODULES, the AppImage's own modules only, has the
- *   system's after them (their dconf backend is how GTK reads the desktop's
- *   text size), then any the user set.
+ * - The 2.13 GTK hook no longer forces `GDK_BACKEND=x11`: the check makes sure
+ *   that on a Wayland display GTK is left to take Wayland, and that a
+ *   GDK_BACKEND set before launch is kept.
+ * - The 2.13 hook points GIO_MODULE_DIR at the AppImage's own GIO modules,
+ *   dconf's settings backend among them (how GTK reads the desktop's text
+ *   size): the check makes sure it is there, and where the hook points.
  * - The appimage plugin, which packs the AppDir, is wrapped so that the AppDir's
  *   libwayland-* are gone before it is packed (and so before it is signed).
  *
- * Run here against a plugin shaped as the real one is, and run as it is: the
- * hook is written from a quoted heredoc and then from unquoted ones, so the
- * hook tested is the one the plugin writes.
- *
- * The tools folder is shared with Write-ist, which changes it with its own copy
- * of the script. `fixtures/write-ist-appimage-wayland.sh` is that copy, verbatim
- * from nwilps/write-ist (main, b55c8b2), so that each can be run after the
- * other.
+ * Nothing here needs the network: the real plugin is a stand-in, and so is the
+ * AppImage. The tools folder is Waystone's own (`useLocalToolsDir`), never the
+ * `~/.cache/tauri` Write-ist's tools are in.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const SCRIPT = join(import.meta.dirname, "../../scripts/appimage-wayland.sh");
-const WRITE_IST = join(import.meta.dirname, "fixtures/write-ist-appimage-wayland.sh");
-const SYSTEM_GIO = "/usr/lib/gio/modules:/usr/lib/x86_64-linux-gnu/gio/modules:/usr/lib64/gio/modules";
+const BUILD = join(import.meta.dirname, "../../scripts/build-linux.sh");
+const linux = process.platform === "linux";
+const ARCH = linux ? execFileSync("uname", ["-m"]).toString().trim() : "";
+const hasCargo = linux && spawnSync("cargo", ["--version"]).status === 0;
 
-const GIO_LINE = 'export GIO_EXTRA_MODULES="\\$APPDIR/${gio_extras_dir#"$APPDIR"/}"';
+/** The AppRun hook the 2.13 GTK plugin writes, for a GTK 3 app built on Ubuntu. */
+const HOOK = `#! /usr/bin/env bash
 
-const PLUGIN = `#! /usr/bin/env bash
-HOOKSDIR="$APPDIR/apprun-hooks"
-HOOKFILE="$HOOKSDIR/linuxdeploy-plugin-gtk.sh"
-mkdir -p "$HOOKSDIR"
-cat > "$HOOKFILE" <<\\EOF
-#! /usr/bin/env bash
+COLOR_SCHEME="$(dbus-send --session --dest=org.freedesktop.portal.Desktop --type=method_call --print-reply --reply-timeout=1000 /org/freedesktop/portal/desktop org.freedesktop.portal.Settings.Read 'string:org.freedesktop.appearance' 'string:color-scheme' 2> /dev/null | tail -n1 | cut -b35- | cut -d' ' -f2 || printf '')"
+if [ -z "$COLOR_SCHEME" ]; then
+    COLOR_SCHEME="$(gsettings get org.gnome.desktop.interface color-scheme 2> /dev/null || printf '')"
+fi
+case "$COLOR_SCHEME" in
+    "1"|"'prefer-dark'")  GTK_THEME_VARIANT="dark";;
+    "2"|"'prefer-light'") GTK_THEME_VARIANT="light";;
+    *)                    GTK_THEME_VARIANT="light";;
+esac
+APPIMAGE_GTK_THEME="\${APPIMAGE_GTK_THEME:-"Adwaita:$GTK_THEME_VARIANT"}" # Allow user to override theme (discouraged)
+
 export APPDIR="\${APPDIR:-"$(dirname "$(realpath "$0")")"}" # Workaround to run extracted AppImage
+export GTK_DATA_PREFIX="$APPDIR"
 export GTK_THEME="$APPIMAGE_GTK_THEME" # Custom themes are broken
-export GDK_BACKEND=x11 # Crash with Wayland backend on Wayland - We tested it without it and ended up with this: https://github.com/tauri-apps/tauri/issues/8541
+# export GDK_BACKEND=x11 # Monitor this closely. AppImage used to crash on Wayland!
 export XDG_DATA_DIRS="$APPDIR/usr/share:/usr/share:$XDG_DATA_DIRS" # g_get_system_data_dirs() from GLib
-EOF
-glib_schemasdir="/usr/share/glib-2.0/schemas"
-cat >> "$HOOKFILE" <<EOF
-export GSETTINGS_SCHEMA_DIR="\\$APPDIR/$glib_schemasdir"
-EOF
-gio_extras_dir="$APPDIR/usr/lib/x86_64-linux-gnu/gio/modules"
-cat >> "$HOOKFILE" <<EOF
-${GIO_LINE}
-EOF
+export GSETTINGS_SCHEMA_DIR="$APPDIR//usr/share/glib-2.0/schemas"
+export GI_TYPELIB_PATH="$APPDIR//usr/lib/girepository-1.0"
+export GIO_MODULE_DIR="$APPDIR//usr/lib/gio/modules"
+export GTK_EXE_PREFIX="$APPDIR//usr"
+export GTK_PATH="$APPDIR//usr/lib/gtk-3.0"
 `;
 
-/** The real appimage plugin, as far as the wrapper can tell: it says what it was asked and what the AppDir held. */
+const GIO_CACHE = "libdconfsettings.so: gsettings-backend\nlibgiognutls.so: gio-tls-backend\n";
+
+/** The real appimage plugin, as far as the wrapper can tell: it says what it was asked, and what the AppDir held. */
 const PACKER = `#!/usr/bin/env bash
-echo "packed $*"
+echo "packed $* extract=\${APPIMAGE_EXTRACT_AND_RUN:-}"
 for a in "$@"; do [ -d "$a/usr/lib" ] && ls "$a/usr/lib"; done
 exit 0
 `;
@@ -73,262 +75,249 @@ function tempDir(): string {
 }
 
 function executable(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
   chmodSync(path, 0o755);
 }
 
-/** A tools folder holding `plugin` as the bundler's cached GTK plugin, and an appimage plugin. */
-function toolsWith(plugin: string): { env: NodeJS.ProcessEnv; plugin: string; tools: string } {
-  const cache = tempDir();
-  const tools = join(cache, "tauri");
-  mkdirSync(tools);
-  const path = join(tools, "linuxdeploy-plugin-gtk.sh");
-  writeFileSync(path, plugin);
-  executable(join(tools, "linuxdeploy-plugin-appimage.AppImage"), PACKER);
-  return { env: { ...process.env, XDG_CACHE_HOME: cache }, plugin: path, tools };
-}
-
-/** The hook the plugin writes into an AppDir, as the AppImage gets it. */
-function hookOf(plugin: string): string {
-  const appdir = tempDir();
-  execFileSync("bash", [plugin], { env: { PATH: process.env.PATH ?? "", APPDIR: appdir } });
-  return readFileSync(join(appdir, "apprun-hooks", "linuxdeploy-plugin-gtk.sh"), "utf8");
-}
-
-/** A variable after the hook runs with only `env` set. */
-function after(hook: string, name: string, env: Record<string, string>): string {
-  return execFileSync("bash", ["-c", `${hook}\nprintf %s "$${name}"`], { env: { PATH: process.env.PATH ?? "", ...env } }).toString();
-}
-
-const backendAfter = (hook: string, env: Record<string, string>) => after(hook, "GDK_BACKEND", env);
-
-function prepared(): { env: NodeJS.ProcessEnv; plugin: string; tools: string } {
-  const tools = toolsWith(PLUGIN);
-  execFileSync("bash", [SCRIPT, "prepare"], { env: tools.env });
-  return tools;
-}
-
-/** A stand-in AppImage: `--appimage-extract` writes `hook` and `libs` into squashfs-root. */
-function appimageWith(hook: string, libs: string[]): string {
-  const dir = tempDir();
-  const tree = join(dir, "tree");
-  mkdirSync(join(tree, "apprun-hooks"), { recursive: true });
-  mkdirSync(join(tree, "usr", "lib"), { recursive: true });
-  writeFileSync(join(tree, "apprun-hooks", "linuxdeploy-plugin-gtk.sh"), hook);
-  for (const lib of libs) writeFileSync(join(tree, "usr", "lib", lib), "");
-  const appimage = join(dir, "Waystone.AppImage");
-  executable(appimage, `#!/usr/bin/env bash\n[ "$1" = --appimage-extract ] && cp -r '${tree}' squashfs-root\n`);
-  return appimage;
-}
-
-describe.skipIf(process.platform === "win32")("the AppImage chooses Wayland or X11", () => {
-  it("replaces the forced X11 line, and only that line", () => {
-    const hook = hookOf(prepared().plugin);
-    expect(hook).not.toMatch(/^export GDK_BACKEND=x11/m);
-    expect(hook).toContain('export GTK_THEME="$APPIMAGE_GTK_THEME"');
-    expect(hook).toContain('export XDG_DATA_DIRS="$APPDIR/usr/share:/usr/share:$XDG_DATA_DIRS"');
-  });
-
-  it("is Wayland (with X11 behind it) on a Wayland display, X11 otherwise, and keeps a GDK_BACKEND already set", () => {
-    const hook = hookOf(prepared().plugin);
-    expect(backendAfter(hook, { WAYLAND_DISPLAY: "wayland-1", DISPLAY: ":0" })).toBe("wayland,x11");
-    expect(backendAfter(hook, { DISPLAY: ":0" })).toBe("x11");
-    expect(backendAfter(hook, {})).toBe("x11");
-    expect(backendAfter(hook, { WAYLAND_DISPLAY: "wayland-1", GDK_BACKEND: "x11" })).toBe("x11");
-    expect(backendAfter(hook, { DISPLAY: ":0", GDK_BACKEND: "wayland" })).toBe("wayland");
-  });
-
-  it("changes the tools once, however often it runs", () => {
-    const { env, plugin, tools } = prepared();
-    const packer = join(tools, "linuxdeploy-plugin-appimage.AppImage");
-    const once = [readFileSync(plugin, "utf8"), readFileSync(packer, "utf8")];
-    execFileSync("bash", [SCRIPT, "prepare"], { env });
-    expect([readFileSync(plugin, "utf8"), readFileSync(packer, "utf8")]).toEqual(once);
-    expect(readFileSync(join(tools, "write-ist", "linuxdeploy-plugin-appimage.AppImage"), "utf8")).toBe(PACKER);
-  });
-
-  it("fails, and says so, when the plugin no longer has the line", () => {
-    const { env, plugin } = toolsWith(PLUGIN.replace(/^export GDK_BACKEND=x11.*$/m, ""));
-    const run = spawnSync("bash", [SCRIPT, "prepare"], { env });
-    expect(run.status).toBe(1);
-    expect(run.stderr.toString()).toContain("no longer has one 'export GDK_BACKEND=x11' line");
-    expect(readFileSync(plugin, "utf8")).not.toContain("Write-ist");
-  });
-});
-
-describe.skipIf(process.platform === "win32")("the AppImage reads the desktop's settings", () => {
-  it("puts the system's GIO modules after the AppImage's own, and any set before launch after those", () => {
-    const hook = hookOf(prepared().plugin);
-    const own = "/appdir/usr/lib/x86_64-linux-gnu/gio/modules";
-    expect(after(hook, "GIO_EXTRA_MODULES", { APPDIR: "/appdir" })).toBe(`${own}:${SYSTEM_GIO}`);
-    expect(after(hook, "GIO_EXTRA_MODULES", { APPDIR: "/appdir", GIO_EXTRA_MODULES: "/mine" })).toBe(`${own}:${SYSTEM_GIO}:/mine`);
-  });
-
-  it("leaves the schemas as they were: the AppImage's first, the system's through XDG_DATA_DIRS", () => {
-    const hook = hookOf(prepared().plugin);
-    expect(after(hook, "GSETTINGS_SCHEMA_DIR", { APPDIR: "/appdir" })).toBe("/appdir//usr/share/glib-2.0/schemas");
-    expect(after(hook, "XDG_DATA_DIRS", { APPDIR: "/appdir" }).split(":")).toContain("/usr/share");
-  });
-
-  it("fails, and says so, when the plugin's GIO_EXTRA_MODULES line has changed", () => {
-    const { env } = toolsWith(PLUGIN.replace(GIO_LINE, 'export GIO_EXTRA_MODULES="\\$APPDIR/usr/lib/gio"'));
-    const run = spawnSync("bash", [SCRIPT, "prepare"], { env });
-    expect(run.status).toBe(1);
-    expect(run.stderr.toString()).toContain("cannot add the system's GIO modules");
-  });
-
-  it("fails when the line is there twice", () => {
-    const { env } = toolsWith(PLUGIN.replace(GIO_LINE, `${GIO_LINE}\n${GIO_LINE}`));
-    const run = spawnSync("bash", [SCRIPT, "prepare"], { env });
-    expect(run.status).toBe(1);
-    expect(run.stderr.toString()).toContain("(found 2)");
-  });
-});
-
-describe.skipIf(process.platform === "win32")("the AppImage bundles no libwayland", () => {
-  function appdirWith(libs: string[]): string {
-    const appdir = tempDir();
-    mkdirSync(join(appdir, "usr", "lib"), { recursive: true });
-    for (const lib of libs) writeFileSync(join(appdir, "usr", "lib", lib), "");
-    return appdir;
+/** Every file under `dir`, by path, with its text. */
+function snapshot(dir: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) files[join(entry.parentPath, entry.name).slice(dir.length)] = readFileSync(join(entry.parentPath, entry.name), "utf8");
   }
+  return files;
+}
 
-  it("takes libwayland-* out of the AppDir before the real plugin packs it", () => {
-    const { tools } = prepared();
-    const libs = ["libwayland-client.so.0", "libwayland-cursor.so.0", "libwayland-egl.so.1", "libwayland-server.so.0", "libgtk-3.so.0"];
-    const appdir = appdirWith(libs);
-    const out = execFileSync(join(tools, "linuxdeploy-plugin-appimage.AppImage"), ["--appdir", appdir]).toString();
-    expect(readdirSync(join(appdir, "usr", "lib"))).toEqual(["libgtk-3.so.0"]);
-    // The real plugin was asked the same, and the AppDir it saw had no libwayland.
-    expect(out).toContain(`packed --appdir ${appdir}\nlibgtk-3.so.0`);
+/** A stand-in Tauri CLI that says it is `version`. */
+function cli(version: string): string {
+  const path = join(tempDir(), "tauri");
+  executable(path, `#!/usr/bin/env bash\necho "tauri-cli ${version}"\n`);
+  return path;
+}
+
+const packerIn = (tools: string) => join(tools, `linuxdeploy-plugin-appimage-${ARCH}`, "linuxdeploy-plugin-appimage.AppImage");
+const realIn = (tools: string) => join(tools, "waystone", "linuxdeploy-plugin-appimage.AppImage");
+
+/** A tools folder as the 2.13 bundler leaves it: the appimage plugin cached, unwrapped. */
+function bundlerTools(name = "tools"): { tools: string; env: NodeJS.ProcessEnv } {
+  const tools = join(tempDir(), name);
+  executable(packerIn(tools), PACKER);
+  return { tools, env: { ...process.env, WAYSTONE_TAURI_TOOLS: tools, TAURI_CLI: cli("2.13.0") } };
+}
+
+function prepare(env: NodeJS.ProcessEnv) {
+  return spawnSync("bash", [SCRIPT, "prepare"], { env });
+}
+
+/** The wrapper as linuxdeploy runs it: a copy, in bundle/appimage/tools/ beside linuxdeploy. */
+function runCopyOfWrapper(tools: string, args: string[]): string {
+  const copy = join(tempDir(), "bundle", "appimage", "tools", "linuxdeploy-plugin-appimage.AppImage");
+  mkdirSync(dirname(copy), { recursive: true });
+  cpSync(packerIn(tools), copy);
+  chmodSync(copy, 0o755);
+  return execFileSync(copy, args, { env: { PATH: process.env.PATH ?? "" } }).toString();
+}
+
+function appdirWith(libs: string[]): string {
+  const appdir = tempDir();
+  for (const lib of libs) {
+    mkdirSync(dirname(join(appdir, "usr", "lib", lib)), { recursive: true });
+    writeFileSync(join(appdir, "usr", "lib", lib), "");
+  }
+  return appdir;
+}
+
+describe.skipIf(!linux)("the appimage plugin, wrapped", () => {
+  it("is wrapped where the 2.13 bundler takes it from, the real one kept beside the tools", () => {
+    const { tools, env } = bundlerTools();
+    const run = prepare(env);
+    expect(run.stderr.toString()).not.toContain("::error::");
+    expect(run.status).toBe(0);
+    expect(readFileSync(realIn(tools), "utf8")).toBe(PACKER);
+    expect(readFileSync(packerIn(tools), "utf8")).toContain("# Waystone: no libwayland in the AppImage");
+    // linuxdeploy takes any linuxdeploy-plugin-appimage* beside the wrapper for the plugin: the real one is elsewhere.
+    expect(readdirSync(dirname(packerIn(tools)))).toEqual(["linuxdeploy-plugin-appimage.AppImage"]);
+  });
+
+  it("takes libwayland-* out of the AppDir, run from the copy the bundler makes, before the real plugin packs it", () => {
+    const { tools, env } = bundlerTools();
+    prepare(env);
+    const appdir = appdirWith(["libwayland-client.so.0", "libwayland-cursor.so.0", "libwayland-egl.so.1", "libwayland-server.so.0.22.0", "libgtk-3.so.0", "gtk-3.0/3.0.0/immodules/im-wayland.so"]);
+    const out = runCopyOfWrapper(tools, ["--appdir", appdir]);
+    expect(readdirSync(join(appdir, "usr", "lib")).sort()).toEqual(["gtk-3.0", "libgtk-3.so.0"]);
+    expect(existsSync(join(appdir, "usr", "lib", "gtk-3.0", "3.0.0", "immodules", "im-wayland.so"))).toBe(true);
+    // The real plugin was asked the same, could run as an AppImage without FUSE, and saw no libwayland.
+    expect(out).toContain(`packed --appdir ${appdir} extract=1\ngtk-3.0\nlibgtk-3.so.0`);
     expect(out).not.toMatch(/^libwayland/m);
   });
 
   it("passes anything else to the real plugin untouched", () => {
-    const { tools } = prepared();
-    const out = execFileSync(join(tools, "linuxdeploy-plugin-appimage.AppImage"), ["--plugin-type"]).toString();
-    expect(out).toBe("packed --plugin-type\n");
+    const { tools, env } = bundlerTools();
+    prepare(env);
+    expect(runCopyOfWrapper(tools, ["--plugin-type"])).toBe("packed --plugin-type extract=1\n");
+    const appdir = appdirWith(["libwayland-egl.so.1"]);
+    expect(runCopyOfWrapper(tools, [`--appdir=${appdir}`])).toContain(`packed --appdir=${appdir}`);
+    expect(readdirSync(join(appdir, "usr", "lib"))).toEqual([]);
+  });
+
+  it("finds the real plugin from a tools folder whose path has a space in it", () => {
+    const { tools, env } = bundlerTools("the tools");
+    prepare(env);
+    const appdir = appdirWith(["libwayland-client.so.0"]);
+    expect(runCopyOfWrapper(tools, ["--appdir", appdir])).toContain("packed --appdir");
+    expect(readdirSync(join(appdir, "usr", "lib"))).toEqual([]);
+  });
+
+  it("changes nothing the second time", () => {
+    const { tools, env } = bundlerTools();
+    prepare(env);
+    const once = snapshot(tools);
+    const again = prepare(env);
+    expect(again.status).toBe(0);
+    expect(again.stdout.toString()).toContain("already leaves libwayland out");
+    expect(snapshot(tools)).toEqual(once);
+  });
+
+  it("wraps a plugin the bundler downloaded again, and keeps it as the real one", () => {
+    const { tools, env } = bundlerTools();
+    prepare(env);
+    const fresh = PACKER.replace("packed", "packed-fresh");
+    executable(packerIn(tools), fresh);
+    expect(prepare(env).status).toBe(0);
+    expect(readFileSync(realIn(tools), "utf8")).toBe(fresh);
+    expect(readFileSync(packerIn(tools), "utf8")).toContain("# Waystone: no libwayland in the AppImage");
+  });
+
+  it("fails, and says so, when the wrapper cannot find the real plugin", () => {
+    const { tools, env } = bundlerTools();
+    prepare(env);
+    rmSync(realIn(tools));
+    const copy = join(tempDir(), "linuxdeploy-plugin-appimage.AppImage");
+    cpSync(packerIn(tools), copy);
+    const run = spawnSync(copy, ["--plugin-type"]);
+    expect(run.status).toBe(1);
+    expect(run.stderr.toString()).toContain(realIn(tools));
+  });
+
+  it("fails before the build, changing nothing, on a Tauri CLI other than 2.13", () => {
+    for (const version of ["2.11.5", "2.14.0", "3.0.0"]) {
+      const { tools, env } = bundlerTools();
+      const before = snapshot(tools);
+      const run = prepare({ ...env, TAURI_CLI: cli(version) });
+      expect(run.status).toBe(1);
+      expect(run.stderr.toString()).toContain(`The Tauri CLI is ${version}`);
+      expect(snapshot(tools)).toEqual(before);
+    }
+  });
+
+  it.skipIf(!hasCargo)("is in Waystone's tools folder by default, Cargo's target/.tauri, leaving the shared ~/.cache/tauri alone", () => {
+    const target = tempDir();
+    const cache = tempDir();
+    // Write-ist's tools, as its own prepare leaves them for the 2.11 bundler.
+    executable(join(cache, "tauri", "linuxdeploy-plugin-appimage.AppImage"), "#!/usr/bin/env bash\n# Write-ist: no libwayland in the AppImage.\n");
+    executable(join(cache, "tauri", "write-ist", "linuxdeploy-plugin-appimage.AppImage"), PACKER);
+    writeFileSync(join(cache, "tauri", "linuxdeploy-plugin-gtk.sh"), "# Write-ist: native Wayland when there is a Wayland display\n");
+    const before = snapshot(cache);
+    const tools = join(target, ".tauri");
+    executable(packerIn(tools), PACKER);
+    const env: NodeJS.ProcessEnv = { ...process.env, CARGO_TARGET_DIR: target, XDG_CACHE_HOME: cache, TAURI_CLI: cli("2.13.0") };
+    delete env.WAYSTONE_TAURI_TOOLS;
+    const run = prepare(env);
+    expect(run.stderr.toString()).not.toContain("::error::");
+    expect(run.status).toBe(0);
+    expect(readFileSync(packerIn(tools), "utf8")).toContain("# Waystone: no libwayland in the AppImage");
+    expect(snapshot(cache)).toEqual(before);
   });
 });
 
-describe.skipIf(process.platform === "win32")("the check of the AppImage built", () => {
-  const check = (appimage: string) => spawnSync("bash", [SCRIPT, "check", appimage]);
+describe.skipIf(!linux)("the build", () => {
+  it("prepares, builds with Waystone's own tools folder, and checks", () => {
+    const build = readFileSync(BUILD, "utf8");
+    const steps = ["scripts/appimage-wayland.sh prepare", `tauri build --config '{"bundle":{"useLocalToolsDir":true}}'`, "scripts/appimage-wayland.sh check"];
+    const at = steps.map((step) => build.indexOf(step));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+});
 
-  it("passes an AppImage built with the changed tools", () => {
-    const run = check(appimageWith(hookOf(prepared().plugin), ["libgtk-3.so.0"]));
+describe.skipIf(!linux)("the check of the AppImage built", () => {
+  type Tree = { hook?: string; libs?: string[]; modules?: Record<string, string> };
+
+  /** A stand-in AppImage: `--appimage-extract` writes the tree into squashfs-root. */
+  function appimageWith({ hook = HOOK, libs = ["libgtk-3.so.0"], modules = { "libdconfsettings.so": "", "libgiognutls.so": "", "giomodule.cache": GIO_CACHE } }: Tree): string {
+    const dir = tempDir();
+    const tree = join(dir, "tree");
+    mkdirSync(join(tree, "apprun-hooks"), { recursive: true });
+    mkdirSync(join(tree, "usr", "lib", "gio", "modules"), { recursive: true });
+    writeFileSync(join(tree, "apprun-hooks", "linuxdeploy-plugin-gtk.sh"), hook);
+    for (const lib of libs) {
+      mkdirSync(dirname(join(tree, "usr", "lib", lib)), { recursive: true });
+      writeFileSync(join(tree, "usr", "lib", lib), "");
+    }
+    for (const [name, text] of Object.entries(modules)) writeFileSync(join(tree, "usr", "lib", "gio", "modules", name), text);
+    const appimage = join(dir, "Waystone.AppImage");
+    executable(appimage, `#!/usr/bin/env bash\n[ "$1" = --appimage-extract ] && cp -r '${tree}' squashfs-root\n`);
+    return appimage;
+  }
+
+  const check = (tree: Tree) => spawnSync("bash", [SCRIPT, "check", appimageWith(tree)]);
+
+  function fails(tree: Tree, saying: string): void {
+    const run = check(tree);
+    expect(run.status).toBe(1);
+    expect(run.stderr.toString()).toContain(saying);
+  }
+
+  it("passes an AppImage built by 2.13 with the wrapped plugin", () => {
+    const run = check({ libs: ["libgtk-3.so.0", "gtk-3.0/3.0.0/immodules/im-wayland.so"] });
     expect(run.stderr.toString()).not.toContain("::error::");
     expect(run.status).toBe(0);
-    expect(run.stdout.toString()).toContain("no libwayland bundled");
+    const out = run.stdout.toString();
+    expect(out).toContain("left to GTK");
+    expect(out).toContain("usr/lib/gio/modules");
+    expect(out).toContain("no libwayland bundled");
   });
 
   it("fails one that still bundles libwayland", () => {
-    const run = check(appimageWith(hookOf(prepared().plugin), ["libgtk-3.so.0", "libwayland-client.so.0"]));
-    expect(run.status).toBe(1);
-    expect(run.stderr.toString()).toContain("still bundles usr/lib/libwayland-client.so.0");
+    fails({ libs: ["libgtk-3.so.0", "libwayland-client.so.0", "libwayland-egl.so.1"] }, "still bundles usr/lib/libwayland-client.so.0 usr/lib/libwayland-egl.so.1");
   });
 
-  it("fails one whose hook has only the AppImage's own GIO modules", () => {
-    const { env, plugin } = toolsWith(PLUGIN);
-    execFileSync("bash", [SCRIPT, "prepare"], { env });
-    const hook = hookOf(plugin).replace(/^# Write-ist: the system's GIO modules.*\n.*$/m, 'export GIO_EXTRA_MODULES="$APPDIR/usr/lib/x86_64-linux-gnu/gio/modules"');
-    const run = check(appimageWith(hook, []));
-    expect(run.status).toBe(1);
-    expect(run.stderr.toString()).toContain("does not add the system's GIO modules");
+  it("fails one whose hook forces X11", () => {
+    fails({ hook: HOOK.replace("# export GDK_BACKEND=x11", "export GDK_BACKEND=x11") }, "sets GDK_BACKEND to 'x11' on a Wayland display");
   });
 
-  it("fails one whose hook still forces X11", () => {
-    const appdir = tempDir();
-    execFileSync("bash", ["-c", PLUGIN], { env: { PATH: process.env.PATH ?? "", APPDIR: appdir } });
-    const hook = readFileSync(join(appdir, "apprun-hooks", "linuxdeploy-plugin-gtk.sh"), "utf8");
-    const run = check(appimageWith(hook, []));
-    expect(run.status).toBe(1);
-    expect(run.stderr.toString()).toContain("still forces X11");
-  });
-});
-
-describe.skipIf(process.platform === "win32")("the tools shared with Write-ist", () => {
-  const packerOf = (tools: string) => join(tools, "linuxdeploy-plugin-appimage.AppImage");
-  const realPackerOf = (tools: string) => join(tools, "write-ist", "linuxdeploy-plugin-appimage.AppImage");
-
-  /** Every file in the tools folder, by path, with its text. */
-  function snapshot(tools: string): Record<string, string> {
-    const files: Record<string, string> = {};
-    for (const name of readdirSync(tools, { recursive: true, withFileTypes: true })) {
-      if (name.isFile()) files[join(name.parentPath, name.name).slice(tools.length)] = readFileSync(join(name.parentPath, name.name), "utf8");
-    }
-    return files;
-  }
-
-  /** The wrapper still leaves libwayland out, and calls the real plugin, not another wrapper. */
-  function packsWithoutLibwayland(tools: string): void {
-    const appdir = tempDir();
-    mkdirSync(join(appdir, "usr", "lib"), { recursive: true });
-    for (const lib of ["libwayland-client.so.0", "libgtk-3.so.0"]) writeFileSync(join(appdir, "usr", "lib", lib), "");
-    const out = execFileSync(packerOf(tools), ["--appdir", appdir]).toString();
-    expect(readdirSync(join(appdir, "usr", "lib"))).toEqual(["libgtk-3.so.0"]);
-    expect(out).toContain(`packed --appdir ${appdir}\nlibgtk-3.so.0`);
-    expect(readFileSync(realPackerOf(tools), "utf8")).toBe(PACKER);
-  }
-
-  it("changes them exactly as Write-ist's script does", () => {
-    const ours = toolsWith(PLUGIN);
-    const theirs = toolsWith(PLUGIN);
-    execFileSync("bash", [SCRIPT, "prepare"], { env: ours.env });
-    execFileSync("bash", [WRITE_IST, "prepare"], { env: theirs.env });
-    expect(snapshot(ours.tools)).toEqual(snapshot(theirs.tools));
-  });
-
-  it("leaves tools Write-ist prepared as they are, and builds with them", () => {
-    const { env, plugin, tools } = toolsWith(PLUGIN);
-    execFileSync("bash", [WRITE_IST, "prepare"], { env });
-    const before = snapshot(tools);
-    const run = spawnSync("bash", [SCRIPT, "prepare"], { env });
+  it("passes a hook that chooses Wayland on a Wayland display and keeps a GDK_BACKEND set before launch", () => {
+    const choosing = 'if [ -z "${GDK_BACKEND:-}" ]; then if [ -n "${WAYLAND_DISPLAY:-}" ]; then export GDK_BACKEND=wayland,x11; else export GDK_BACKEND=x11; fi; fi';
+    const run = check({ hook: HOOK.replace("# export GDK_BACKEND=x11", choosing) });
     expect(run.stderr.toString()).not.toContain("::error::");
     expect(run.status).toBe(0);
-    expect(snapshot(tools)).toEqual(before);
-    packsWithoutLibwayland(tools);
-    const hook = hookOf(plugin);
-    expect(backendAfter(hook, { WAYLAND_DISPLAY: "wayland-1" })).toBe("wayland,x11");
   });
 
-  it("keeps the wrapper Write-ist installed, and the real plugin it saved", () => {
-    const { env, plugin, tools } = toolsWith(PLUGIN);
-    execFileSync("bash", [WRITE_IST, "prepare"], { env });
-    // Only the wrapper is Write-ist's: the GTK plugin is fresh, as after the bundler fetched it again.
-    writeFileSync(plugin, PLUGIN);
-    const wrapper = readFileSync(packerOf(tools), "utf8");
-    execFileSync("bash", [SCRIPT, "prepare"], { env });
-    expect(readFileSync(packerOf(tools), "utf8")).toBe(wrapper);
-    packsWithoutLibwayland(tools);
+  it("fails one whose hook overrides a GDK_BACKEND set before launch", () => {
+    fails({ hook: HOOK.replace("# export GDK_BACKEND=x11", "export GDK_BACKEND=wayland") }, "changes a GDK_BACKEND set before launch");
   });
 
-  it("leaves Write-ist's script nothing to change, and nothing to fail on, after it", () => {
-    const { env, tools } = prepared();
-    const before = snapshot(tools);
-    const run = spawnSync("bash", [WRITE_IST, "prepare"], { env });
+  it("fails one without dconf's settings backend", () => {
+    fails({ modules: { "libgiognutls.so": "", "giomodule.cache": "libgiognutls.so: gio-tls-backend\n" } }, "no dconf settings backend");
+  });
+
+  it("fails one whose module cache does not list the backend, since GIO would not load it", () => {
+    fails({ modules: { "libdconfsettings.so": "", "giomodule.cache": "libgiognutls.so: gio-tls-backend\n" } }, "no dconf settings backend");
+  });
+
+  it("fails one whose hook points GIO away from the AppImage's modules", () => {
+    fails({ hook: HOOK.replace('export GIO_MODULE_DIR="$APPDIR//usr/lib/gio/modules"', 'export GIO_MODULE_DIR="/usr/lib/gio/modules"') }, "no dconf settings backend");
+  });
+
+  it("passes one whose hook reaches the backend through GIO_EXTRA_MODULES instead", () => {
+    const hook = HOOK.replace('export GIO_MODULE_DIR="$APPDIR//usr/lib/gio/modules"', 'export GIO_EXTRA_MODULES="$APPDIR/usr/lib/gio/modules:/usr/lib/gio/modules"');
+    const run = check({ hook });
     expect(run.stderr.toString()).not.toContain("::error::");
     expect(run.status).toBe(0);
-    expect(snapshot(tools)).toEqual(before);
-    packsWithoutLibwayland(tools);
   });
 
-  it("stays one wrapper however the two take turns", () => {
-    const { env, tools } = toolsWith(PLUGIN);
-    for (const script of [SCRIPT, WRITE_IST, SCRIPT, WRITE_IST, SCRIPT]) execFileSync("bash", [script, "prepare"], { env });
-    expect(readdirSync(join(tools, "write-ist"))).toEqual(["linuxdeploy-plugin-appimage.AppImage"]);
-    packsWithoutLibwayland(tools);
-  });
-
-  it("checks an AppImage Write-ist's tools built, and Write-ist's check passes one ours built", () => {
-    const hookBuiltBy = (script: string) => {
-      const { env, plugin } = toolsWith(PLUGIN);
-      execFileSync("bash", [script, "prepare"], { env });
-      return hookOf(plugin);
-    };
-    for (const [built, checker] of [[WRITE_IST, SCRIPT], [SCRIPT, WRITE_IST]] as const) {
-      const run = spawnSync("bash", [checker, "check", appimageWith(hookBuiltBy(built), ["libgtk-3.so.0"])]);
-      expect(run.stderr.toString()).not.toContain("::error::");
-      expect(run.status).toBe(0);
-    }
+  it("fails one whose hook leaves the system's schemas out of XDG_DATA_DIRS", () => {
+    fails({ hook: HOOK.replace('$APPDIR/usr/share:/usr/share:$XDG_DATA_DIRS', "$APPDIR/usr/share") }, "without /usr/share");
   });
 });

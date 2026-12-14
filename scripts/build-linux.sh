@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# The Linux build, .deb and AppImage, with the AppImage made to run natively on
-# Wayland and checked (docs/BUILDING.md). `npm run app:build:linux`; anything
-# after it goes to `tauri build`.
+# The Linux build, .deb and AppImage, with the AppImage made to run on Wayland and
+# on newer systems, and checked (docs/BUILDING.md). `npm run app:build:linux`;
+# anything after it goes to `tauri build`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 scripts/appimage-wayland.sh prepare
-tauri build "$@"
+# Waystone's own tools folder, src-tauri/target/.tauri/, which prepare has just
+# changed: not the ~/.cache/tauri every Tauri app on the machine shares.
+tauri build --config '{"bundle":{"useLocalToolsDir":true}}' "$@"
 
 shopt -s nullglob
 built=(src-tauri/target/release/bundle/appimage/*.AppImage)

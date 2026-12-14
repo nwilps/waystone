@@ -1,90 +1,81 @@
 #!/usr/bin/env bash
 # The Linux AppImage on Wayland and on newer systems (docs/BUILDING.md, "The
-# AppImage on Wayland"). Three changes to the tools Tauri's bundler builds the
-# AppImage with:
+# AppImage on Wayland"), for the Tauri CLI 2.13. What Write-ist #196 fixed in the
+# 2.11 bundler's tools, and how each stands with 2.13:
 #
-# - The GTK plugin's AppRun hook said `export GDK_BACKEND=x11` for every
-#   AppImage (tauri-apps/tauri#8541), so on Wayland Waystone ran through
-#   XWayland and was drawn at the wrong size on a fractionally scaled screen.
-#   It now chooses native Wayland when there is a Wayland display.
-# - The same hook pointed GIO_EXTRA_MODULES at the AppImage's own GIO modules
-#   only, which have no dconf backend, so GTK never read the desktop's settings
-#   (its text scaling factor above all). The system's module folders now come
-#   after the AppImage's own.
-# - The AppImage carried its own libwayland-*, older than the newer systems'
-#   Mesa, which then stopped at launch ("Could not create surfaceless EGL
-#   display: EGL_BAD_ALLOC"). The appimage plugin, which packs the AppDir, is
-#   wrapped so that they are taken out of the AppDir just before it is packed:
-#   before the bundler signs the AppImage, so the signature is of what ships.
+# - Forced onto X11: the 2.13 GTK plugin's AppRun hook no longer says
+#   `export GDK_BACKEND=x11` (the line is commented out), so GTK chooses Wayland
+#   when there is a Wayland display. Nothing to change; the check makes sure.
+# - The desktop's settings (its text scaling factor above all): the 2.13 hook
+#   points GIO_MODULE_DIR at the AppImage's own GIO modules, and the plugin copies
+#   the build machine's modules there, dconf's settings backend
+#   (libdconfsettings.so) among them. Nothing to change; the check makes sure the
+#   backend is in the AppImage and in the folder the hook names.
+# - The AppImage carried its own libwayland-*, older than the newer systems' Mesa,
+#   which then stopped at launch ("Could not create surfaceless EGL display:
+#   EGL_BAD_ALLOC"). Still so with 2.13. The appimage plugin, which packs the
+#   AppDir, is wrapped so that they are taken out of the AppDir just before it is
+#   packed: before the bundler signs the AppImage, so the signature is of what ships.
 #
-# The bundler takes its tools from its tools folder (`$XDG_CACHE_HOME/tauri`,
-# else `~/.cache/tauri`) and downloads each only when it is not there, so they
-# are put there first, changed.
+# The 2.13 bundler takes the appimage plugin from its tools folder,
+# `<tools>/linuxdeploy-plugin-appimage-<arch>/linuxdeploy-plugin-appimage.AppImage`,
+# downloads it only when it is not there, and copies it into
+# `bundle/appimage/tools/` beside linuxdeploy, which runs it from there. So the
+# wrapper goes in the tools folder, and calls the real plugin by its absolute path.
+#
+# The tools folder is Waystone's own: `build-linux.sh` builds with
+# `bundle.useLocalToolsDir`, which puts it in `src-tauri/target/.tauri/`, not the
+# `~/.cache/tauri` every Tauri app on the machine shares. Write-ist's tools, and
+# Write-ist's own copy of this script, which changes the 2.11 tools there, are
+# never touched, and nothing Write-ist does there reaches Waystone's build.
 #
 #   scripts/appimage-wayland.sh prepare            before `tauri build`
 #   scripts/appimage-wayland.sh check APPIMAGE     after: the AppImage has all three
 #
 # Each fails, with a plain message, rather than let an AppImage go out without
-# them.
-#
-# The tools folder is shared by every Tauri app built on the machine, and
-# Write-ist changes the same tools in the same way, with its own copy of this
-# script (nwilps/write-ist, scripts/appimage-wayland.sh). So what this one
-# writes into the tools is, byte for byte, what Write-ist's writes: its marks
-# ("# Write-ist: ..."), its wrapper, and the real plugin kept in write-ist/.
-# Whichever app prepared the tools, the other finds the work done and leaves it,
-# and the wrapper is never wrapped twice. Keep the two in step: change what goes
-# into the tools in one and the other must change with it
-# (test/release/appimage-wayland.test.ts runs both).
+# them. `prepare` fails on a Tauri CLI other than 2.13, whose bundler may keep its
+# tools elsewhere; `check` fails whatever the bundler did.
 set -euo pipefail
 
-PLUGIN_URL="https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# The CLI whose bundler's layout this script follows.
+TAURI_CLI="${TAURI_CLI:-$ROOT/node_modules/.bin/tauri}"
+EXPECTED_CLI="2.13"
+LINUXDEPLOY_RS="https://github.com/tauri-apps/tauri/blob/%40tauri-apps%2Fcli-v2.13.0/crates/tauri-bundler/src/bundle/linux/appimage/linuxdeploy.rs"
 ARCH="$(uname -m)"
 PACKER_URL="https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-$ARCH.AppImage"
-TOOLS="${XDG_CACHE_HOME:-$HOME/.cache}/tauri"
-PLUGIN="$TOOLS/linuxdeploy-plugin-gtk.sh"
-PACKER="$TOOLS/linuxdeploy-plugin-appimage.AppImage"
-# The real appimage plugin, once wrapped. A folder of its own, since linuxdeploy
-# takes any linuxdeploy-plugin-appimage* beside it for the plugin. Write-ist's
-# folder and Write-ist's marks, since the tools are shared (see above).
-REAL_PACKER="$TOOLS/write-ist/linuxdeploy-plugin-appimage.AppImage"
-MARK="# Write-ist: native Wayland when there is a Wayland display"
-GIO_MARK="# Write-ist: the system's GIO modules"
-PACKER_MARK="# Write-ist: no libwayland in the AppImage"
-# Where the system's GIO modules are: Arch, Debian and Ubuntu, Fedora and openSUSE.
-SYSTEM_GIO="/usr/lib/gio/modules:/usr/lib/x86_64-linux-gnu/gio/modules:/usr/lib64/gio/modules"
+PACKER_MARK="# Waystone: no libwayland in the AppImage"
 
-# What the hook says instead of `export GDK_BACKEND=x11`. A GDK_BACKEND the
-# user set wins (GDK_BACKEND=x11 is the way back to XWayland); otherwise
-# Wayland when WAYLAND_DISPLAY is set, with X11 behind it should Wayland not
-# connect, and X11 when it is not set.
-read -r -d '' CHOICE <<'HOOK' || true
-# Write-ist: native Wayland when there is a Wayland display, X11 otherwise.
-# A GDK_BACKEND set before launch wins: GDK_BACKEND=x11 runs it through XWayland.
-if [ -z "${GDK_BACKEND:-}" ]; then
-    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
-        export GDK_BACKEND=wayland,x11
-    else
-        export GDK_BACKEND=x11
+fail() {
+    echo "::error::$*" >&2
+    exit 1
+}
+
+# The bundler's tools folder with `useLocalToolsDir`: `.tauri` in Cargo's target
+# folder, as `cargo metadata` gives it (CARGO_TARGET_DIR and the like included).
+# WAYSTONE_TAURI_TOOLS puts it elsewhere, for the tests.
+tools_dir() {
+    if [ -n "${WAYSTONE_TAURI_TOOLS:-}" ]; then
+        printf '%s' "$WAYSTONE_TAURI_TOOLS"
+        return
     fi
-fi
-HOOK
-
-# The plugin's GIO_EXTRA_MODULES line, which sits in an unquoted heredoc: the
-# AppImage's own modules, as before, then the system's, then any the user set.
-GIO_LINE='export GIO_EXTRA_MODULES="\$APPDIR/${gio_extras_dir#"$APPDIR"/}"'
-read -r -d '' GIO_CHOICE <<HOOK || true
-$GIO_MARK (its dconf backend), after the AppImage's own.
-export GIO_EXTRA_MODULES="\\\$APPDIR/\${gio_extras_dir#"\$APPDIR"/}:$SYSTEM_GIO\\\${GIO_EXTRA_MODULES:+:\\\$GIO_EXTRA_MODULES}"
-HOOK
+    local target
+    target="$(cargo metadata --format-version 1 --no-deps --manifest-path "$ROOT/src-tauri/Cargo.toml" \
+        | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).target_directory)')" \
+        || fail "cargo metadata did not say where src-tauri builds to."
+    printf '%s/.tauri' "$target"
+}
 
 # The appimage plugin, wrapped: the AppDir's libwayland-* go, then the real
 # plugin packs it. Asked anything else (--plugin-type, say), it is the real one.
+# REAL is filled in with the real plugin's absolute path, since the bundler runs
+# a copy of the wrapper from bundle/appimage/tools/.
 read -r -d '' WRAPPER <<'WRAP' || true
 #!/usr/bin/env bash
-# Write-ist: no libwayland in the AppImage. See scripts/appimage-wayland.sh.
+# Waystone: no libwayland in the AppImage. See scripts/appimage-wayland.sh.
 set -euo pipefail
-real="$(dirname "$(readlink -f "$0")")/write-ist/linuxdeploy-plugin-appimage.AppImage"
+real=REAL
+[ -x "$real" ] || { echo "Waystone: the real appimage plugin is missing from $real. Run scripts/appimage-wayland.sh prepare again." >&2; exit 1; }
 appdir=""
 args=("$@")
 while [ "$#" -gt 0 ]; do
@@ -95,77 +86,60 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 if [ -n "$appdir" ] && [ -d "$appdir/usr/lib" ]; then
-    find "$appdir/usr/lib" -name 'libwayland-*.so*' -print -delete | sed 's/^/Write-ist: not bundling /'
+    find "$appdir/usr/lib" -name 'libwayland-*.so*' -print -delete | sed 's/^/Waystone: not bundling /'
 fi
 export APPIMAGE_EXTRACT_AND_RUN=1
 exec "$real" "${args[@]}"
 WRAP
 
-fail() {
-    echo "::error::$*" >&2
-    exit 1
+check_cli() {
+    local version
+    version="$("$TAURI_CLI" --version 2>/dev/null)" || fail "Could not run the Tauri CLI ($TAURI_CLI). Run npm ci first."
+    version="${version##* }"
+    case "$version" in
+        "$EXPECTED_CLI".*) ;;
+        *) fail "The Tauri CLI is $version, and scripts/appimage-wayland.sh follows the $EXPECTED_CLI bundler, which keeps the appimage plugin in <tools>/linuxdeploy-plugin-appimage-<arch>/. Look at that version's linuxdeploy.rs (2.13's: $LINUXDEPLOY_RS) and update the script, and the check, before building." ;;
+    esac
 }
 
-# `export GDK_BACKEND=x11` becomes CHOICE.
-choose_backend() {
-    if grep -qF "$MARK" "$PLUGIN"; then
-        echo "The GTK plugin already chooses Wayland or X11: $PLUGIN"
-        return
-    fi
-    local forced
-    forced="$(grep -c '^export GDK_BACKEND=x11' "$PLUGIN" || true)"
-    [ "$forced" = "1" ] || fail "The GTK plugin no longer has one 'export GDK_BACKEND=x11' line (found $forced), so scripts/appimage-wayland.sh cannot change it. Look at $PLUGIN_URL and update the script."
-    local changed="$PLUGIN.waystone"
-    CHOICE="$CHOICE" awk '/^export GDK_BACKEND=x11/ { print ENVIRON["CHOICE"]; next } { print }' "$PLUGIN" > "$changed"
-    chmod +x "$changed"
-    mv "$changed" "$PLUGIN"
-    echo "The GTK plugin now chooses Wayland or X11: $PLUGIN"
-}
-
-# The GIO_EXTRA_MODULES line becomes GIO_CHOICE.
-add_system_gio() {
-    if grep -qF "$GIO_MARK" "$PLUGIN"; then
-        echo "The GTK plugin already adds the system's GIO modules: $PLUGIN"
-        return
-    fi
-    local found
-    found="$(grep -cxF "$GIO_LINE" "$PLUGIN" || true)"
-    [ "$found" = "1" ] || fail "The GTK plugin no longer has one line saying exactly '$GIO_LINE' (found $found), so scripts/appimage-wayland.sh cannot add the system's GIO modules. Look at $PLUGIN_URL and update the script."
-    local changed="$PLUGIN.waystone"
-    LINE="$GIO_LINE" GIO="$GIO_CHOICE" awk '$0 == ENVIRON["LINE"] { print ENVIRON["GIO"]; next } { print }' "$PLUGIN" > "$changed"
-    chmod +x "$changed"
-    mv "$changed" "$PLUGIN"
-    echo "The GTK plugin now adds the system's GIO modules: $PLUGIN"
-}
-
-# The appimage plugin is moved aside and WRAPPER put in its place.
+# The cached appimage plugin is moved to waystone/ and WRAPPER put in its place.
+# waystone/ is a folder of its own because linuxdeploy takes any
+# linuxdeploy-plugin-appimage* beside it for the plugin.
 wrap_packer() {
-    if [ -f "$PACKER" ] && grep -qF "$PACKER_MARK" "$PACKER"; then
-        echo "The appimage plugin already leaves libwayland out: $PACKER"
-    else
-        mkdir -p "$(dirname "$REAL_PACKER")"
-        if [ -f "$PACKER" ]; then
-            mv "$PACKER" "$REAL_PACKER"
-        else
-            curl --fail --silent --show-error --location --retry 5 --output "$REAL_PACKER" "$PACKER_URL"
-        fi
-        chmod +x "$REAL_PACKER"
-        printf '%s\n' "$WRAPPER" > "$PACKER.waystone"
-        chmod +x "$PACKER.waystone"
-        mv "$PACKER.waystone" "$PACKER"
-        echo "The appimage plugin now leaves libwayland out: $PACKER"
+    local tools="$1"
+    local packer="$tools/linuxdeploy-plugin-appimage-$ARCH/linuxdeploy-plugin-appimage.AppImage"
+    local real="$tools/waystone/linuxdeploy-plugin-appimage.AppImage"
+    mkdir -p "$(dirname "$packer")" "$(dirname "$real")"
+    # A plugin there unwrapped is the bundler's download: it becomes the real one.
+    if [ -f "$packer" ] && ! grep -qF "$PACKER_MARK" "$packer"; then
+        mv "$packer" "$real"
     fi
-    [ -x "$REAL_PACKER" ] || fail "The real appimage plugin is missing from $REAL_PACKER. Delete $PACKER and run scripts/appimage-wayland.sh prepare again."
+    if [ ! -f "$real" ]; then
+        curl --fail --silent --show-error --location --retry 5 --output "$real.part" "$PACKER_URL"
+        mv "$real.part" "$real"
+    fi
+    chmod +x "$real"
+    # The wrapper names the real plugin where it is now (the repository may have moved).
+    local quoted wrapper
+    quoted="$(printf '%q' "$real")"
+    wrapper="${WRAPPER/REAL/"$quoted"}"
+    if [ -f "$packer" ] && [ "$(cat "$packer")" = "$wrapper" ]; then
+        echo "The appimage plugin already leaves libwayland out: $packer"
+    else
+        printf '%s\n' "$wrapper" > "$packer.part"
+        chmod +x "$packer.part"
+        mv "$packer.part" "$packer"
+        echo "The appimage plugin now leaves libwayland out: $packer"
+    fi
+    [ -x "$packer" ] && grep -qF "$PACKER_MARK" "$packer" || fail "The wrapper at $packer was not written."
 }
 
 prepare() {
-    mkdir -p "$TOOLS"
-    if [ ! -f "$PLUGIN" ]; then
-        curl --fail --silent --show-error --location --retry 5 --output "$PLUGIN" "$PLUGIN_URL"
-    fi
-    choose_backend
-    add_system_gio
-    wrap_packer
+    check_cli
+    local tools
+    tools="$(tools_dir)"
+    mkdir -p "$tools"
+    wrap_packer "$tools"
 }
 
 # What the hook leaves a variable as, run with only the given environment. What
@@ -173,7 +147,7 @@ prepare() {
 after_hook() {
     local hook="$1" name="$2"
     shift 2
-    env -i "$@" bash -c '. "$1" >/dev/null 2>&1; printf %s "${!2}"' _ "$hook" "$name" 2>/dev/null
+    env -i "$@" timeout 20 bash -c '. "$1" >/dev/null 2>&1; printf %s "${!2-}"' _ "$hook" "$name" 2>/dev/null
 }
 
 check() {
@@ -187,41 +161,50 @@ check() {
     local hook="$root/apprun-hooks/linuxdeploy-plugin-gtk.sh"
     [ -f "$hook" ] || fail "$appimage has no apprun-hooks/linuxdeploy-plugin-gtk.sh."
 
-    if grep -q '^export GDK_BACKEND=x11' "$hook" || ! grep -qF "$MARK" "$hook"; then
-        fail "$appimage still forces X11 (GDK_BACKEND=x11 in its AppRun hook). Was scripts/appimage-wayland.sh prepare run before the build?"
-    fi
-    # What the hook leaves GDK_BACKEND as, on Wayland, on X11, and when it was set.
-    local wayland x11 kept
-    wayland="$(after_hook "$hook" GDK_BACKEND WAYLAND_DISPLAY=wayland-1)"
-    x11="$(after_hook "$hook" GDK_BACKEND DISPLAY=:0)"
-    kept="$(after_hook "$hook" GDK_BACKEND WAYLAND_DISPLAY=wayland-1 GDK_BACKEND=x11)"
-    if [ "$wayland" != "wayland,x11" ] || [ "$x11" != "x11" ] || [ "$kept" != "x11" ]; then
-        fail "$appimage's hook sets GDK_BACKEND to '$wayland' on Wayland, '$x11' on X11 and '$kept' when set to x11; expected wayland,x11, x11 and x11."
-    fi
-    echo "$appimage: GDK_BACKEND is $wayland on Wayland, $x11 on X11, and a GDK_BACKEND set before launch is kept."
-
-    # GIO_EXTRA_MODULES: the AppImage's own first, then the system's, then the user's.
-    grep -qF "$GIO_MARK" "$hook" || fail "$appimage's hook does not add the system's GIO modules, so it will not read the desktop's text size. Was scripts/appimage-wayland.sh prepare run before the build?"
-    local modules mine
-    modules="$(after_hook "$hook" GIO_EXTRA_MODULES APPDIR=/appdir)"
-    mine="$(after_hook "$hook" GIO_EXTRA_MODULES APPDIR=/appdir GIO_EXTRA_MODULES=/mine)"
-    case "$modules" in
-        /appdir/usr/lib/*:"$SYSTEM_GIO") ;;
-        *) fail "$appimage's hook sets GIO_EXTRA_MODULES to '$modules'; expected the AppImage's own folder, then $SYSTEM_GIO." ;;
+    # 1. Not forced onto X11: on a Wayland display the hook leaves GDK_BACKEND
+    # unset (GTK then takes Wayland) or Wayland first, and one set before launch
+    # stays as it was. The 2.13 hook does not touch it at all.
+    local wayland kept_x11 kept_wayland
+    wayland="$(after_hook "$hook" GDK_BACKEND APPDIR="$root" WAYLAND_DISPLAY=wayland-1 DISPLAY=:0)"
+    kept_x11="$(after_hook "$hook" GDK_BACKEND APPDIR="$root" WAYLAND_DISPLAY=wayland-1 GDK_BACKEND=x11)"
+    kept_wayland="$(after_hook "$hook" GDK_BACKEND APPDIR="$root" DISPLAY=:0 GDK_BACKEND=wayland)"
+    case "$wayland" in
+        "" | wayland | wayland,*) ;;
+        *) fail "$appimage's AppRun hook sets GDK_BACKEND to '$wayland' on a Wayland display, so it does not run natively on Wayland. Look at what the bundler's GTK plugin now writes, and update scripts/appimage-wayland.sh." ;;
     esac
-    [ "$mine" = "$modules:/mine" ] || fail "$appimage's hook sets GIO_EXTRA_MODULES to '$mine' when it was /mine; expected '$modules:/mine'."
-    # The system's schemas stay in reach through XDG_DATA_DIRS.
+    if [ "$kept_x11" != "x11" ] || [ "$kept_wayland" != "wayland" ]; then
+        fail "$appimage's AppRun hook changes a GDK_BACKEND set before launch: x11 became '$kept_x11', wayland became '$kept_wayland'."
+    fi
+    echo "$appimage: GDK_BACKEND is ${wayland:-left to GTK, which takes Wayland,} on a Wayland display, and one set before launch is kept."
+
+    # 2. The desktop's settings: dconf's GSettings backend is in the AppImage, in
+    # a GIO module folder the hook names, and listed in that folder's cache.
+    local module_dir extra found="" dir dirs
+    module_dir="$(after_hook "$hook" GIO_MODULE_DIR APPDIR="$root")"
+    extra="$(after_hook "$hook" GIO_EXTRA_MODULES APPDIR="$root")"
+    IFS=: read -ra dirs <<< "$module_dir:$extra"
+    for dir in "${dirs[@]}"; do
+        [ -n "$dir" ] || continue
+        dir="$(realpath -m "$dir")"
+        case "$dir/" in "$root"/*) ;; *) continue ;; esac
+        if [ -f "$dir/libdconfsettings.so" ] && grep -qE '^libdconfsettings\.so:.*gsettings-backend' "$dir/giomodule.cache" 2>/dev/null; then
+            found="$dir"
+            break
+        fi
+    done
+    [ -n "$found" ] || fail "$appimage has no dconf settings backend (libdconfsettings.so, listed in giomodule.cache) in the GIO module folders its hook names (GIO_MODULE_DIR '$module_dir', GIO_EXTRA_MODULES '$extra'), so it will not read the desktop's text size. Install dconf-gsettings-backend on the build machine and build again."
     local data
-    data="$(after_hook "$hook" XDG_DATA_DIRS APPDIR=/appdir)"
+    data="$(after_hook "$hook" XDG_DATA_DIRS APPDIR="$root")"
     case ":$data:" in
         *:/usr/share:*) ;;
-        *) fail "$appimage's hook sets XDG_DATA_DIRS to '$data', without /usr/share." ;;
+        *) fail "$appimage's hook sets XDG_DATA_DIRS to '$data', without /usr/share, so the system's settings schemas are out of reach." ;;
     esac
-    echo "$appimage: GIO_EXTRA_MODULES is $modules, then any set before launch."
+    echo "$appimage: dconf's settings backend is in ${found#"$root"/}, where the hook points GIO."
 
+    # 3. No libwayland.
     local wayland_libs
-    wayland_libs="$(cd "$root" && find usr/lib -name 'libwayland-*' 2>/dev/null | sort | tr '\n' ' ')"
-    [ -z "$wayland_libs" ] || fail "$appimage still bundles ${wayland_libs% }, which stops it at launch on newer systems. Was scripts/appimage-wayland.sh prepare run before the build?"
+    wayland_libs="$(cd "$root" && find usr/lib -name 'libwayland-*.so*' 2>/dev/null | sort | tr '\n' ' ')"
+    [ -z "$wayland_libs" ] || fail "$appimage still bundles ${wayland_libs% }, which stops it at launch on newer systems. Was scripts/appimage-wayland.sh prepare run before the build, and the build made with useLocalToolsDir (npm run app:build:linux)?"
     echo "$appimage: no libwayland bundled."
 }
 
