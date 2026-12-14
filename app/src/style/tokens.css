@@ -83,6 +83,26 @@
 }
 
 :root {
+  /*
+   * The scale (ADR-0015, Noah 2026-12-13, layout scaling). Every length below
+   * is a number of `--unit`s, and a unit is one pixel in Noah's window, the
+   * reference: 1200x675. A larger window draws the same dashboard larger,
+   * by its width or its height, whichever is the tighter fit: what is left
+   * over goes to Today (wider) or the cards that grow (taller). Never under
+   * --scale-min, where the body's words are 12px: below that the window
+   * scrolls or the cards stack (the breakpoints at the end). Never over
+   * --scale-max, a window over 4800x2700.
+   */
+  --reference-width: 1200;
+  --reference-height: 675;
+  --scale-min: 0.8;
+  --scale-max: 4;
+  --unit: clamp(
+    var(--scale-min) * 1px,
+    min(100vw / var(--reference-width), 100vh / var(--reference-height)),
+    var(--scale-max) * 1px
+  );
+
   /* The two faces: swapping one is a change to its one line here. */
   --face-reading: "Literata", Georgia, serif;
   --face-interface: "Source Sans 3", system-ui, sans-serif;
@@ -126,21 +146,21 @@
   /* The topographic map behind the cards (bg/topo.svg): watermark-level. */
   --colour-contour: #7a6a4f;
   --opacity-contour: 0.13;
-  --shadow-card: 0 1px 2px #3b301f14, 0 6px 20px #3b301f12;
-  --shadow-pill: 0 1px 2px #3b301f1a, 0 4px 12px #3b301f14;
+  --shadow-card: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #3b301f14, 0 calc(6 * var(--unit)) calc(20 * var(--unit)) #3b301f12;
+  --shadow-pill: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #3b301f1a, 0 calc(4 * var(--unit)) calc(12 * var(--unit)) #3b301f14;
 
-  --size-body: 15px;
-  --size-small: 13px;
-  --size-heading: 19px;
-  --size-step-heading: 25px;
+  --size-body: calc(15 * var(--unit));
+  --size-small: calc(13 * var(--unit));
+  --size-heading: calc(19 * var(--unit));
+  --size-step-heading: calc(25 * var(--unit));
   /* Today's date over the check-in: as large as a step's heading where the middle column is wide. */
   --size-today-heading: var(--size-step-heading);
-  --size-title: 27px;
+  --size-title: calc(27 * var(--unit));
   /* The reading face sits a touch larger: questions, memories, answers. */
-  --size-reading: 17px;
+  --size-reading: calc(17 * var(--unit));
   /* The ASCII title: this size, smaller only where its lane is too narrow
      for it (Noah, 2026-12-13: about two thirds of the 18px it had grown to). */
-  --size-title-art: 12px;
+  --size-title-art: calc(12 * var(--unit));
   /* A monospace glyph's width over its font size (about 0.6), with room spare. */
   --glyph-width: 0.62;
   --leading-body: 1.5;
@@ -157,43 +177,43 @@
   --title-art-ink-bottom: -0.08em;
   /* The space you see above the art's ink, and the same below it, page margin
      included (Noah, 2026-12-13: 40px at first, then the page's 32px). */
-  --space-title-art: 32px;
+  --space-title-art: calc(32 * var(--unit));
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 650;
   --tracking-label: 0.06em;
 
-  --space-gap: 12px;
-  --space-tight: 4px;
-  --space-small: 8px;
-  --space-large: 24px;
-  --space-page: 32px;
-  --space-stone-overlap: -10px;
+  --space-gap: calc(12 * var(--unit));
+  --space-tight: calc(4 * var(--unit));
+  --space-small: calc(8 * var(--unit));
+  --space-large: calc(24 * var(--unit));
+  --space-page: calc(32 * var(--unit));
+  --space-stone-overlap: calc(-10 * var(--unit));
   /* Between the dashboard's cards: small and even. */
-  --space-panels: 14px;
+  --space-panels: calc(14 * var(--unit));
   /* Inside a card. */
-  --space-card: 20px;
-  --space-card-large: 36px;
+  --space-card: calc(20 * var(--unit));
+  --space-card-large: calc(36 * var(--unit));
   /* Inside Today: roomy where the middle column is wide, less where it narrows. */
   --space-today-panel: var(--space-card-large);
 
-  --border-width: 1px;
-  --focus-width: 2px;
-  --radius: 6px;
+  --border-width: calc(1 * var(--unit));
+  --focus-width: calc(2 * var(--unit));
+  --radius: calc(6 * var(--unit));
   /* Gently rounded cards; pills fully round. */
-  --radius-card: 14px;
+  --radius-card: calc(14 * var(--unit));
   --radius-pill: 999px;
 
-  --width-page: 1040px;
-  --width-step: 720px;
-  --width-dialog: 640px;
-  --width-number: 72px;
-  --width-field: 220px;
-  --width-wide: 420px;
-  --width-label: 140px;
-  --size-icon: 18px;
-  --size-icon-button: 30px;
-  --height-writing: 280px;
+  --width-page: calc(1040 * var(--unit));
+  --width-step: calc(720 * var(--unit));
+  --width-dialog: calc(640 * var(--unit));
+  --width-number: calc(72 * var(--unit));
+  --width-field: calc(220 * var(--unit));
+  --width-wide: calc(420 * var(--unit));
+  --width-label: calc(140 * var(--unit));
+  --size-icon: calc(18 * var(--unit));
+  --size-icon-button: calc(30 * var(--unit));
+  --height-writing: calc(280 * var(--unit));
 
   /*
    * The dashboard's three narrow columns (the left one, Tasks and the
@@ -201,8 +221,8 @@
    * 260px a week of 28px days made). The calendar's week fills it, with as
    * much card on either side as the card has above it: its days grow to fit.
    */
-  --width-dashboard-side: 286px;
-  --width-dashboard-max: 1680px;
+  --width-dashboard-side: calc(286 * var(--unit));
+  --width-dashboard-max: calc(1680 * var(--unit));
   /*
    * The calendar's days: as large as the card's width allows, and no larger
    * than lets the whole quarter fit its height (Noah, 2026-12-13). Its gaps,
@@ -211,8 +231,9 @@
    * the smallest day, the card scrolls. Where the dashboard scrolls as a
    * whole, the height sets no limit.
    */
-  --size-calendar-day-min: 20px;
-  --size-calendar-text-min: 10px;
+  --size-calendar-day-min: calc(20 * var(--unit));
+  /* The words' floor scales up with the rest, but never under 10px to read. */
+  --size-calendar-text-min: max(10px, calc(10 * var(--unit)));
   /* 4px between days, 8px between months and under the weekdays. */
   --calendar-gap-per-day: 0.125;
   --calendar-space-per-day: 0.25;
@@ -223,14 +244,14 @@
   --calendar-container: size;
   --calendar-fit-height: 1;
   /* The memory of the day: a small card, scrolling inside itself past this. */
-  --height-memory-panel-max: 160px;
+  --height-memory-panel-max: calc(160 * var(--unit));
   /* The small plus in a panel's title corner. */
-  --size-panel-plus: 16px;
+  --size-panel-plus: calc(16 * var(--unit));
   /* Meeting slides: the side columns holding Back and Continue. */
-  --width-slide-side: 168px;
+  --width-slide-side: calc(168 * var(--unit));
 
   /*
-   * The dashboard's layout, for a window 1100px wide and more: the title's
+   * The dashboard's layout, for a window 960px wide and 540px tall and more: the title's
    * lane across the top; Next meeting, the memory and Signals down the left
    * (Signals taking the height left over); Today in the middle; then Tasks
    * and the quarter, each a full-height column, ending above the pills'
@@ -243,7 +264,7 @@
   --dashboard-height: 100vh;
   --pills-position: static;
   --dashboard-panel-overflow: auto;
-  --height-panel-min: 120px;
+  --height-panel-min: calc(120 * var(--unit));
 
   /* A meeting's slide: Back, the card, Continue, side by side. */
   --slide-columns: var(--width-slide-side) minmax(0, var(--width-step)) var(--width-slide-side);
@@ -263,42 +284,42 @@
 
   /* Motion: gentle and quick, nothing bounces. Reduce motion sets them all to nothing. */
   --duration-slide: 220ms;
-  --distance-slide: 28px;
+  --distance-slide: calc(28 * var(--unit));
   --duration-card-in: 320ms;
-  --distance-card-in: 10px;
+  --distance-card-in: calc(10 * var(--unit));
   --delay-card-step: 50ms;
   --duration-hover: 120ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* The felt-score slider (ADR-0023): a radio dial, tuned by feel. */
-  --height-felt-track: 44px;
-  --width-felt-needle: 3px;
-  --height-felt-detent: 10px;
-  --height-felt-detent-ten: 18px;
+  --height-felt-track: calc(44 * var(--unit));
+  --width-felt-needle: calc(3 * var(--unit));
+  --height-felt-detent: calc(10 * var(--unit));
+  --height-felt-detent-ten: calc(18 * var(--unit));
   --duration-felt: 160ms;
-  --width-felt-mark: 96px;
+  --width-felt-mark: calc(96 * var(--unit));
 
   /* The LED gauge: tall, narrow, rounded bars with small even gaps. */
-  --width-led: 5px;
-  --height-led: 16px;
-  --space-led: 3px;
+  --width-led: calc(5 * var(--unit));
+  --height-led: calc(16 * var(--unit));
+  --space-led: calc(3 * var(--unit));
   /* A lit bar's glow: small and faint, a hint of light rather than a halo. */
-  --size-led-glow: 2px;
+  --size-led-glow: calc(2 * var(--unit));
   --strength-led-glow: 35%;
   --width-led-number: 2ch;
-  --size-felt-mark-dot: 8px;
+  --size-felt-mark-dot: calc(8 * var(--unit));
 
   /* Typed birth date boxes, the glossary reminder, the load card's dots. */
-  --width-date-part: 52px;
-  --width-date-year: 76px;
-  --width-term-tip: 280px;
-  --size-dot: 10px;
+  --width-date-part: calc(52 * var(--unit));
+  --width-date-year: calc(76 * var(--unit));
+  --width-term-tip: calc(280 * var(--unit));
+  --size-dot: calc(10 * var(--unit));
   /* What lies further off is drawn fainter: the far stage of stepping stones. */
   --opacity-distant: 0.65;
 
-  --size-stone-small: 36px;
-  --size-stone-medium: 52px;
-  --size-stone-large: 72px;
+  --size-stone-small: calc(36 * var(--unit));
+  --size-stone-medium: calc(52 * var(--unit));
+  --size-stone-large: calc(72 * var(--unit));
   --stroke-stone: 1.5;
 }
 
@@ -331,24 +352,32 @@
   --colour-led-green-dim: #22421d;
   --colour-contour: #d8c7a6;
   --opacity-contour: 0.07;
-  --shadow-card: 0 1px 2px #00000040, 0 8px 24px #00000052;
-  --shadow-pill: 0 1px 2px #00000040, 0 4px 14px #0000004d;
+  --shadow-card: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #00000040, 0 calc(8 * var(--unit)) calc(24 * var(--unit)) #00000052;
+  --shadow-pill: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #00000040, 0 calc(4 * var(--unit)) calc(14 * var(--unit)) #0000004d;
 }
 
 /*
- * Smaller windows. Under 1400px Today narrows: less room inside it, and a
- * smaller date. Medium: two columns, the calendar under the tasks. Narrow: one column.
- * Short: the cards keep their places but grow, and the dashboard scrolls.
+ * The breakpoints, in the window's own pixels (a media query can't read a
+ * token): each is where the scaled dashboard stops fitting, the reference
+ * size times --scale-min, so they move together if either is changed.
+ *
+ * Today narrows (less room inside it, a smaller date) unless the dashboard
+ * is wider, in units, than 1400: a window wider than 1400:675, as only the
+ * width beyond the reference's shape goes to Today; or a medium window.
+ * Short, under 540px tall (675 x 0.8): the cards keep their places at the
+ * smallest scale, and the dashboard scrolls. Medium, under 960px wide
+ * (1200 x 0.8): two columns, the calendar under the tasks. Narrow, under
+ * 608px (760 x 0.8, the narrow layout's own width in units): one column.
  * Wherever the dashboard scrolls, the pills stay in reach at the bottom right.
  */
-@media (max-width: 1399px) {
+@media (max-aspect-ratio: 1399/675), (max-width: 959px) {
   :root {
     --space-today-panel: var(--space-card);
     --size-today-heading: var(--size-heading);
   }
 }
 
-@media (max-width: 1099px), (max-height: 619px) {
+@media (max-width: 959px), (max-height: 539px) {
   :root {
     --dashboard-height: auto;
     --dashboard-panel-overflow: visible;
@@ -358,7 +387,7 @@
   }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 959px) {
   :root {
     --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr);
     --dashboard-rows: auto auto auto auto auto 1fr auto;
@@ -366,7 +395,7 @@
   }
 }
 
-@media (max-width: 759px) {
+@media (max-width: 607px) {
   :root {
     --dashboard-columns: minmax(0, 1fr);
     --dashboard-rows: auto;
@@ -376,7 +405,7 @@
     --slide-areas: "panel panel" "back onward";
     --slide-back-justify: start;
     --slide-onward-justify: end;
-    --space-card-large: 22px;
+    --space-card-large: calc(22 * var(--unit));
   }
 }
 

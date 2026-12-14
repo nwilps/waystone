@@ -12,7 +12,8 @@ as the quarter's three months.*
 *Revised in place by Noah, 2026-12-13: the dashboard's columns, the panels' plus buttons, the Signals
 gauge and the way dates are written (below). Followed up the same day (round 3 follow-up): the title,
 the pills, tasks done by pressing their words, and the cards reaching the bottom. Follow-ups 2 and 3
-the same day: the title's room, and a calendar that fits its card.*
+the same day: the title's room, and a calendar that fits its card. Then layout scaling: the same
+dashboard at every window size.*
 
 **The dashboard is the home screen:** today's check-in, goals by category with this week's plain
 counts only (ADR-0010), Signals to rate, and a countdown to the next meeting. Fast and plain on
@@ -96,6 +97,22 @@ countdown, due dates). One helper writes them: `app/src/logic/dates-format.ts`.
   day (`--size-calendar-day-min`) does the card scroll; at 1180 wide that is under about 720px
   tall for a quarter of sixteen weeks, so it still scrolls at 1180x650. Where the whole dashboard
   scrolls, the height sets no limit.
+
+**Layout scaling (Noah, 2026-12-13).** The dashboard as it looks in Noah's 1200x675 window (1920x1080
+at 1.6) is the design, and every window shows that same dashboard, larger or smaller.
+
+- **One unit.** Every length token is a number of `--unit`s (`tokens.css`), and a unit is one pixel
+  at the reference size: `min(100vw / 1200, 100vh / 675)`, so the window's tighter side sets the
+  scale. At 1200x675 it is exactly 1px, and nothing there changed. A window wider than 16:9 gives
+  its extra width to Today; a taller one gives its extra height to the cards that grow, and the
+  calendar shares it out as before. The calendar's 20px smallest day is 20 units, so it scrolls at
+  the reference's shape as it did at the reference (see follow-up 3).
+- **Clamps.** Never under 0.8 (`--scale-min`), where the body's words are 12px, and never over 4
+  (`--scale-max`, a window over 4800x2700). The calendar's words are never under 10px.
+- **Breakpoints,** each where the scaled dashboard stops fitting: the reference size times 0.8.
+  Under 540px tall, the four columns keep their places and the dashboard scrolls. Under 960px
+  wide, two columns; under 608px (the old 760 at 0.8), one. Today is roomy (the old 1400px rule)
+  only where the dashboard is over 1400 units wide: a window wider than 1400:675.
 
 **Branding.** Noah will make an ASCII "WAYSTONE" title, as in Write-ist, and it should sit well in
 the layout.
