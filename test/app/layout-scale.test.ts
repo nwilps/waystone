@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /*
@@ -71,6 +71,23 @@ describe("the layout's scale", () => {
     expect(narrow).toBeLessThan(medium);
     // Today narrows unless the dashboard is over 1400 units wide: a window wider than 1400 to the reference's height.
     expect(queries).toContain(`(max-aspect-ratio: 1399/${height}), (max-width: ${medium}px)`);
+  });
+
+  it("writes no breakpoint that isn't the reference times the scale floor, so a re-anchor can't leave one behind", () => {
+    const short = Math.round(height * min) - 1;
+    const medium = Math.round(width * min) - 1;
+    const narrow = Math.round(760 * min) - 1;
+    const sizes = queries.flatMap((q) => [...q.matchAll(/\((?:max|min)-(width|height):\s*([\d.]+)px\)/g)].map((m) => `${m[1]} ${m[2]}`));
+    expect(new Set(sizes)).toEqual(new Set([`width ${medium}`, `height ${short}`, `width ${narrow}`]));
+    const ratios = queries.flatMap((q) => [...q.matchAll(/aspect-ratio:\s*([\d.]+)\s*\/\s*([\d.]+)/g)].map((m) => `${m[1]}/${m[2]}`));
+    expect(ratios).toEqual([`1399/${height}`]);
+    // Every query is one of these, or about motion; none hides elsewhere in another stylesheet.
+    for (const q of queries) expect(q, q).toMatch(/^\((max-(width|height|aspect-ratio)|prefers-reduced-motion)/);
+    for (const dir of ["app/src/style", "app/src/dev"]) {
+      for (const name of readdirSync(dir).filter((n) => n.endsWith(".css") && n !== "tokens.css")) {
+        expect(readFileSync(`${dir}/${name}`, "utf8"), name).not.toMatch(/@media[^{]*(width|height|aspect-ratio)/);
+      }
+    }
   });
 
   it("fits the four columns, Today as wide as at the reference, at the medium breakpoint's edge", () => {

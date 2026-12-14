@@ -7,7 +7,7 @@
  * first, by the shell), opens the flow map or the wording editor (ADR-0027),
  * turns Edit words on and off (ADR-0029, also by its shortcut, from anywhere),
  * and leaves a scratch run. Settings' Dev section also holds Preview a date
- * (ADR-0031, `preview.ts`). The
+ * (ADR-0031, `preview.ts`) and the window's size (ADR-0015, `window-size.ts`). The
  * shell refuses every one of these outside dev mode, whatever the page shows.
  *
  * Two locks keep it from real use. In a build for real use
@@ -27,6 +27,7 @@ import { renderFlowMap } from "./flow-screen.ts";
 import { previewControl } from "./preview.ts";
 import { closeOthers, scratchBanner } from "./scratch.ts";
 import type { DevOutcome, DevStatus } from "./types.ts";
+import { windowReadout } from "./window-size.ts";
 import "./dev.css";
 
 /** Where the dev tools draw, set by the dashboard each time it draws. */
@@ -85,14 +86,14 @@ export function devButton(root: HTMLElement, client: Client, restart: () => void
   return slot;
 }
 
-/** The same button in Settings, and Preview a date (ADR-0031). `close` closes Settings. */
+/** The same button in Settings, Preview a date (ADR-0031) and the window's size. `close` closes Settings. */
 export function devSettingsSection(client: Client, today: Day, close: () => void): HTMLElement {
   const slot = h("section", { class: "dev-slot" });
   if (!import.meta.env.DEV) return slot;
   void status(client).then((found) => {
     if (!found) return;
     slot.className = "settings-section";
-    slot.append(h("h3", {}, "Dev"), h("div", { class: "actions" }, button("Dev", () => void openDevMenu(), { icon: Wrench, className: "button quiet" })), previewControl(today, close));
+    slot.append(h("h3", {}, "Dev"), h("div", { class: "actions" }, button("Dev", () => void openDevMenu(), { icon: Wrench, className: "button quiet" })), previewControl(today, close), windowReadout());
   });
   return slot;
 }

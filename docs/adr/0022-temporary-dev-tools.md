@@ -101,6 +101,7 @@ Delete:
 - This ADR, or mark it superseded.
 - The wording editor too: ADR-0027 lists its files and lines, and ADR-0029 those of Edit words.
 - Preview a date too (dev mode only since 2026-12-13): ADR-0031 lists its files and lines.
+- The window's size in Settings' Dev section (2026-12-13, to check ADR-0015's reference size): `app/src/dev/window-size.ts`, its `.dev-unit-probe` in `dev.css`, the `dev.window` keys in `content/interface/everyday.txt`, and `test/app/dev/window-size.test.ts`.
 
 Then remove every line marked `DEV-TOOLS` (`git grep -n DEV-TOOLS` lists them):
 

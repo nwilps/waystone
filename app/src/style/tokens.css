@@ -92,6 +92,16 @@
    * --scale-min, where the body's words are 12px: below that the window
    * scrolls or the cards stack (the breakpoints at the end). Never over
    * --scale-max, a window over 4800x2700.
+   *
+   * RE-ANCHORING: change the two numbers just below, then the breakpoints at
+   * the end of this file, which a media query can't read from a token and so
+   * are written out. Each comes from the reference and --scale-min:
+   *   960 - 1 = 959px     --reference-width  x --scale-min - 1 (medium: two columns)
+   *   540 - 1 = 539px     --reference-height x --scale-min - 1 (short: the dashboard scrolls)
+   *   608 - 1 = 607px     760 x --scale-min - 1 (narrow: one column; 760 is in units, not the reference)
+   *   1399/675            1400 - 1 over --reference-height (Today roomy over 1400 units wide)
+   * test/app/layout-scale.test.ts recomputes them all from these tokens and
+   * fails if one is left behind.
    */
   --reference-width: 1200;
   --reference-height: 675;
@@ -359,7 +369,8 @@
 /*
  * The breakpoints, in the window's own pixels (a media query can't read a
  * token): each is where the scaled dashboard stops fitting, the reference
- * size times --scale-min, so they move together if either is changed.
+ * size times --scale-min. Recompute them with the reference: the list and its
+ * formulas are beside --reference-width, at the top of :root.
  *
  * Today narrows (less room inside it, a smaller date) unless the dashboard
  * is wider, in units, than 1400: a window wider than 1400:675, as only the

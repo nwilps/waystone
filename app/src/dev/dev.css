@@ -322,3 +322,11 @@
   align-items: center;
   gap: var(--space-small);
 }
+
+/* The window's size (ADR-0015), dev mode only: a hidden probe a hundred units wide, measured for the unit. */
+.dev-unit-probe {
+  position: absolute;
+  visibility: hidden;
+  width: calc(100 * var(--unit));
+  height: 0;
+}
