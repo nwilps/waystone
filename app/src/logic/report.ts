@@ -14,6 +14,7 @@
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Category, Goal, Signal, Task, TrajectoryItem } from "../data/types.ts";
 import { copyFrom } from "./copy.ts";
+import { longDate } from "./dates-format.ts";
 import { aboutDuration } from "./time.ts";
 import { allWatchedWords, gapWords, overflowWords, watchedWords } from "./reveal.ts";
 import { describeConfig } from "./styles.ts";
@@ -84,13 +85,9 @@ export interface ReportInput {
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** "Wednesday 24 March 2027". */
-export function reportDay(day: Day): string {
-  const date = new Date(`${day}T12:00:00Z`);
-  return `${WEEKDAYS[(date.getUTCDay() + 6) % 7]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
-}
+/** "Wednesday, March 24th 2027": the long date the interface uses too. */
+export const reportDay = (day: Day): string => longDate(day);
 
 /** "12 Feb". */
 export function shortDay(day: Day): string {

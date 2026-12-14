@@ -81,15 +81,8 @@ describe("the dashboard's memory of the day (ADR-0024)", () => {
     expect(days.size).toBeGreaterThan(1);
   });
 
-  it("steps on to another with the arrow, and comes round again", () => {
-    const first = memoryOfTheDay(memories, "2027-02-03")!;
-    const second = memoryOfTheDay(memories, "2027-02-03", 1)!;
-    expect(second.id).not.toBe(first.id);
-    expect(memoryOfTheDay(memories, "2027-02-03", 4)).toEqual(first);
-  });
-
   it("never shows one kept off the dashboard, and shows nothing with none", () => {
-    for (let another = 0; another < 8; another++) expect(memoryOfTheDay(memories, "2027-02-03", another)!.id).not.toBe("c");
+    for (let d = 1; d <= 28; d++) expect(memoryOfTheDay(memories, `2027-02-${String(d).padStart(2, "0")}`)!.id).not.toBe("c");
     expect(memoryOfTheDay([{ id: "c", onDashboard: false }], "2027-02-03")).toBeNull();
     expect(memoryOfTheDay([], "2027-02-03")).toBeNull();
   });

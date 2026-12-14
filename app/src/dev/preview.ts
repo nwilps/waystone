@@ -11,7 +11,8 @@ import { Eye, Undo2 } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { isPreviewing, previewDate, setPreviewDate } from "../logic/today.ts";
-import { button, h, icon, longDay } from "../ui/dom.ts";
+import { longDate } from "../logic/dates-format.ts";
+import { button, h, icon } from "../ui/dom.ts";
 
 const t = copyFrom("interface/everyday.txt");
 
@@ -39,7 +40,7 @@ export function previewNote(back: () => void): HTMLElement | null {
   return h(
     "p",
     { class: "quiet preview-note", role: "status" },
-    h("span", { class: "icon-text" }, icon(Eye), t("dev.preview-note", { date: longDay(day) })),
+    h("span", { class: "icon-text" }, icon(Eye), t("dev.preview-note", { date: longDate(day) })),
     button(t("dev.preview-back"), () => {
       setPreviewDate(null);
       back();

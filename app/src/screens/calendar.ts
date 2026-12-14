@@ -6,7 +6,9 @@
  *
  * On the dashboard it is one tall card: the three months of the current
  * quarter flowing one into the next, each month's name a light divider. The
- * arrows move a quarter at a time.
+ * arrows move a quarter at a time. Its days are as large as the card's width
+ * allows and as its height allows for the whole quarter, whichever is less
+ * (app.css), so the quarter fits without scrolling.
  */
 import { ChevronLeft, ChevronRight } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
@@ -14,7 +16,8 @@ import type { Client } from "../data/client.ts";
 import { dayState, logged, monthGrid, monthsSpan, quarterKey, quarterMonths, type DayState } from "../logic/calendar.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { quarterLabel } from "../logic/meetings.ts";
-import { button, fill, h, longDay, monthName } from "../ui/dom.ts";
+import { longDate, monthName } from "../logic/dates-format.ts";
+import { button, fill, h } from "../ui/dom.ts";
 import { panel } from "../ui/panel.ts";
 
 const t = copyFrom("interface/everyday.txt");
@@ -44,7 +47,8 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
     button(t("calendar.later"), () => move(1), { icon: ChevronRight, iconOnly: true, className: "icon-button" }),
   );
   const weekdays = h("div", { class: "calendar-grid calendar-weekdays" });
-  const element = panel(header, [weekdays, months], { scroll: true, className: "calendar", label: t("calendar.label") });
+  const body = h("div", { class: "calendar-body" }, weekdays, months);
+  const element = panel(header, body, { scroll: true, className: "calendar", label: t("calendar.label") });
 
   const refresh = async () => {
     const shown = quarterMonths(today, shift);
@@ -57,7 +61,7 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
     const cell = (day: Day | null) => {
       if (day === null) return h("span", { class: "day blank" });
       const state = dayState(day, today, goals, signals, log);
-      const label = t("calendar.day-label", { day: longDay(day), state: words[state] });
+      const label = t("calendar.day-label", { day: longDate(day), state: words[state] });
       return h(
         "button",
         {
@@ -75,16 +79,24 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
     quarter.textContent = quarterLabel(quarterKey(first![0], first![1]));
     // One row of weekday names over the whole quarter, as on a paper calendar.
     fill(weekdays, [t("calendar.mon"), t("calendar.tue"), t("calendar.wed"), t("calendar.thu"), t("calendar.fri"), t("calendar.sat"), t("calendar.sun")].map((d) => h("span", { class: "weekday" }, d)));
+    const grids = shown.map(([year, month]) => monthGrid(year, month));
+    // What the quarter needs in height, for its days' size (app.css).
+    body.style.setProperty("--calendar-months", String(shown.length));
+    body.style.setProperty("--calendar-quarter-weeks", String(grids.reduce((sum, weeks) => sum + weeks.length, 0)));
     fill(
       months,
-      shown.map(([year, month]) =>
-        h(
+      shown.map(([year, month], i) => {
+        const weeks = grids[i]!;
+        const section = h(
           "section",
           { class: "calendar-month" },
           h("h3", { class: "calendar-month-name" }, `${monthName(month)} ${year}`),
-          h("div", { class: "calendar-grid", role: "grid" }, monthGrid(year, month).flat().map(cell)),
-        ),
-      ),
+          h("div", { class: "calendar-grid", role: "grid" }, weeks.flat().map(cell)),
+        );
+        // Its share of any height to spare: one for each week (app.css).
+        section.style.setProperty("--calendar-weeks", String(weeks.length));
+        return section;
+      }),
     );
   };
 

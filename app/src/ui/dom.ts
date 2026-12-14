@@ -99,14 +99,3 @@ export function autosave<V>(save: (value: V) => Promise<unknown>, delay = 400): 
     flush,
   };
 }
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-export const monthName = (month: number) => MONTHS[month - 1]!;
-
-/** "Monday 4 January 2027". */
-export function longDay(day: string): string {
-  const date = new Date(`${day}T12:00:00Z`);
-  return `${WEEKDAYS[(date.getUTCDay() + 6) % 7]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
-}

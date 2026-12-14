@@ -367,9 +367,9 @@ textarea.writing {
 /* The title: a placeholder for Noah's ASCII art (ui/title.ts). */
 
 /*
- * The title takes the header's full width, and its art is sized to fit it:
- * the container's width over the art's columns, each about one glyph wide.
- * `--title-columns` is set from the art itself in title.ts.
+ * The title is one fixed size, made smaller only where the header is too
+ * narrow for it: the container's width over the art's columns, each about one
+ * glyph wide. `--title-columns` is set from the art itself in title.ts.
  */
 .title-art {
   min-width: 0;
@@ -380,10 +380,13 @@ textarea.writing {
 .title-art-text {
   margin: 0;
   font-family: monospace;
-  font-size: min(var(--size-title-art-max), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
+  font-size: min(var(--size-title-art), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
   font-weight: var(--weight-regular);
   letter-spacing: normal;
   line-height: var(--leading-title-art);
+  /* The box hugs the ink, so the space around the art is the space you see:
+     pulled up to where the ink starts, and ending where it ends (ui/title.ts). */
+  margin-block: calc(-1 * var(--title-art-ink-top)) var(--title-art-ink-bottom);
   white-space: pre;
   color: var(--colour-title);
 }
@@ -436,13 +439,15 @@ textarea.writing {
   gap: var(--space-small);
 }
 
-/* The title's lane: the art at its full height, with nothing else in it but Next meeting. */
+/* The title's lane: the art at its full height, with room around it: its
+   ink as far from the window's top as from the cards under it, the page's
+   margin and the gap under the lane included. */
 .brand {
   grid-area: brand;
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  padding: var(--space-small) var(--space-small) 0;
+  padding: calc(var(--space-title-art) - var(--space-panels)) var(--space-small);
 }
 
 .meeting-panel,
@@ -459,10 +464,64 @@ textarea.writing {
   align-self: start;
 }
 
-/* The lane never gives up height to the cards under it. */
+/*
+ * The narrow columns are exactly the calendar's width, and a scrollbar inside
+ * one would take its right-hand side: the card would look narrower than the
+ * rest. They scroll as the calendar does, by wheel, touch and keys, with none.
+ */
+.meeting-panel,
+.memory-panel,
+.signals-panel,
+.tasks-panel,
+.calendar {
+  scrollbar-width: none;
+}
+
+.meeting-panel::-webkit-scrollbar,
+.memory-panel::-webkit-scrollbar,
+.signals-panel::-webkit-scrollbar,
+.tasks-panel::-webkit-scrollbar,
+.calendar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The lane and Next meeting never give up height to the cards under them. */
 .brand,
 .meeting-panel {
   min-height: auto;
+}
+
+/* A panel's title with its plus in the top-right corner. The plus takes no
+   height of its own, so the title sits exactly where it sits without one. */
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+
+.panel-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-panel-plus);
+  height: var(--size-panel-plus);
+  margin-block: calc(var(--size-panel-plus) / -2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--colour-faint);
+  cursor: pointer;
+  transition: color var(--duration-hover) ease-out;
+}
+
+.panel-plus .icon {
+  width: var(--size-panel-plus);
+  height: var(--size-panel-plus);
+}
+
+.panel-plus:hover {
+  color: var(--colour-accent);
 }
 
 .skip-form[hidden] {
@@ -479,9 +538,20 @@ textarea.writing {
   grid-area: signals;
 }
 
-/* One to ten on one line in the side column. */
-.signals-panel .segment {
-  padding-inline: var(--space-tight);
+/* Each Signal on one line: its name, cut short only if it must be, then its gauge. */
+.signal-row {
+  flex-wrap: nowrap;
+  gap: var(--space-small);
+}
+
+.signal-row .entry-name {
+  min-width: 0;
+}
+
+.signal-row .entry-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tasks-panel {
@@ -497,21 +567,30 @@ textarea.writing {
 }
 
 .today-panel > h2 {
-  font-size: var(--size-step-heading);
+  font-size: var(--size-today-heading);
+}
+
+.date-year {
+  color: var(--colour-date-year);
 }
 
 .countdown {
   color: var(--colour-muted);
 }
 
+/* Past and Settings, icons only, on a row of their own at the bottom right,
+   under the cards. */
 .pills {
   grid-area: pills;
   position: var(--pills-position);
   bottom: var(--space-panels);
+  justify-self: end;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-gap);
+  gap: var(--space-small);
+}
+
+.pills .pill {
+  padding: var(--space-small);
 }
 
 .pills .dev-slot:empty {
@@ -605,23 +684,46 @@ textarea.writing {
   font-size: var(--size-small);
 }
 
-.session,
-.task {
+.session {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-small);
 }
 
+/* A task is its own words: press them to mark it done, struck through and
+   dimmed, and again to open it. */
+.task {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--colour-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: color var(--duration-hover) ease-out;
+}
+
+.task:hover {
+  color: var(--colour-accent);
+}
+
+.task[aria-checked="true"] {
+  color: var(--colour-faint);
+  text-decoration: line-through;
+}
+
 /* The check-in calendar: completeness only (ADR-0015). One tall card, the
    quarter's months flowing one into the next under one row of weekdays,
-   each month's name a light divider. */
+   each month's name a light divider. A week fills the card's width, with
+   as much card on either side as above it, unless the quarter would then
+   be too tall for the card: then its days are smaller, and the week is
+   centred with as much card left of it as right. */
 
 .calendar {
   grid-area: calendar;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-small);
 }
 
@@ -636,23 +738,78 @@ textarea.writing {
   font-size: var(--size-heading);
 }
 
-.calendar-months {
+/*
+ * The weekdays and the quarter: the room the days are sized to. A day is
+ * the lesser of a seventh of its width (with the gaps between) and its
+ * height over everything the quarter stacks, counted in days: the weekdays'
+ * line and the space under it, each month's name and the gap under it, the
+ * space between months, every week, and the gaps between weeks. Never
+ * smaller than the smallest day, nor (where the height sets no limit) than
+ * the width allows.
+ */
+.calendar-body {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-small);
+  /* At the smallest day, the quarter's full height: past it the card scrolls, keeping its padding. */
+  min-height: calc(var(--size-calendar-day-min) * var(--calendar-rows));
+  container-type: var(--calendar-container);
+  --calendar-rows: calc(
+    var(--calendar-weekday-per-day) + var(--calendar-space-per-day) +
+      var(--calendar-months) * (var(--calendar-month-name-per-day) + var(--calendar-gap-per-day)) +
+      (var(--calendar-months) - 1) * var(--calendar-space-per-day) + var(--calendar-quarter-weeks) +
+      (var(--calendar-quarter-weeks) - var(--calendar-months)) * var(--calendar-gap-per-day)
+  );
+  /* Gaps a share of the day up to their full size, then fixed: whichever fills the width. */
+  --calendar-day-by-width: max(100cqw / (7 + 6 * var(--calendar-gap-per-day)), (100cqw - 6 * var(--space-tight)) / 7);
+  --calendar-day-by-height: calc(100cqh / var(--calendar-rows));
+  --calendar-day: min(
+    var(--calendar-day-by-width),
+    max(var(--size-calendar-day-min), var(--calendar-day-by-height) + (1 - var(--calendar-fit-height)) * var(--calendar-day-by-width))
+  );
+  --calendar-gap: min(var(--space-tight), var(--calendar-day) * var(--calendar-gap-per-day));
+  --calendar-space: min(var(--space-small), var(--calendar-day) * var(--calendar-space-per-day));
+  --calendar-text: clamp(var(--size-calendar-text-min), var(--calendar-day) * var(--calendar-text-per-day), var(--size-small));
+}
+
+/*
+ * The quarter fills the card to its bottom padding, never leaving an empty
+ * band under the last week: height to spare is shared out evenly, the same
+ * between every two weeks and above every month's name. Each month takes a
+ * share for each of its weeks (`--calendar-weeks`, set in calendar.ts): one
+ * above its name, the rest between its weeks. Where there is none to spare,
+ * the card scrolls.
+ */
+.calendar-months {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--calendar-space);
 }
 
 .calendar-month {
+  flex-grow: var(--calendar-weeks);
   display: flex;
   flex-direction: column;
-  gap: var(--space-tight);
+}
+
+.calendar-month::before {
+  content: "";
+  flex-grow: 1;
+}
+
+.calendar-month > .calendar-grid {
+  flex-grow: calc(var(--calendar-weeks) - 1);
+  align-content: space-between;
 }
 
 .calendar-month-name {
+  height: min(var(--size-small) * var(--leading-title), var(--calendar-day) * var(--calendar-month-name-per-day));
+  margin-bottom: var(--calendar-gap);
   display: flex;
   align-items: center;
   gap: var(--space-small);
-  font-size: var(--size-small);
+  font-size: var(--calendar-text);
   font-weight: var(--weight-medium);
   color: var(--colour-muted);
 }
@@ -665,22 +822,29 @@ textarea.writing {
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, var(--size-day));
-  gap: var(--space-tight);
+  grid-template-columns: repeat(7, var(--calendar-day));
+  justify-content: center;
+  gap: var(--calendar-gap);
+}
+
+.calendar-weekdays {
+  margin-bottom: var(--calendar-space);
 }
 
 .weekday {
-  font-size: var(--size-small);
+  font-size: var(--calendar-text);
+  line-height: min(var(--size-small) * var(--leading-body), var(--calendar-day) * var(--calendar-weekday-per-day));
   color: var(--colour-faint);
   text-align: center;
+  white-space: nowrap;
 }
 
 .day {
-  width: var(--size-day);
-  height: var(--size-day);
+  box-sizing: border-box;
+  aspect-ratio: 1;
   border-radius: var(--radius);
   border: var(--border-width) solid transparent;
-  font-size: var(--size-small);
+  font-size: var(--calendar-text);
 }
 
 button.day {
@@ -1361,6 +1525,66 @@ button.day-future {
 
 .date-part-4 {
   width: var(--width-date-year);
+}
+
+/*
+ * The LED gauge (ui/led-gauge.ts): narrow rounded bars straight on the card,
+ * lit up to the value with a faint glow; the rest dim in their own colour.
+ */
+.led-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+  flex: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.led-bars {
+  display: flex;
+  gap: var(--space-led);
+}
+
+.led {
+  width: var(--width-led);
+  height: var(--height-led);
+  border-radius: var(--radius-pill);
+  background: var(--led-dim);
+  transition:
+    background-color var(--duration-hover) ease-out,
+    box-shadow var(--duration-hover) ease-out;
+}
+
+.led-red {
+  --led-on: var(--colour-led-red);
+  --led-dim: var(--colour-led-red-dim);
+}
+
+.led-yellow {
+  --led-on: var(--colour-led-yellow);
+  --led-dim: var(--colour-led-yellow-dim);
+}
+
+.led-green {
+  --led-on: var(--colour-led-green);
+  --led-dim: var(--colour-led-green-dim);
+}
+
+.led.lit {
+  background: var(--led-on);
+  box-shadow: 0 0 var(--size-led-glow) color-mix(in srgb, var(--led-on) var(--strength-led-glow), transparent);
+}
+
+.led-number {
+  min-width: var(--width-led-number);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.led-unset .led-number {
+  color: var(--colour-faint);
 }
 
 /* Memories. */

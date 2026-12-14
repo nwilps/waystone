@@ -102,11 +102,11 @@ function dayHash(day: string): number {
 
 /**
  * The dashboard's memory of the day: chosen by the date, so it stays the same
- * all day; `another` steps on to the next one ("another", the quiet arrow).
- * Only memories allowed on the dashboard; none, when there are none.
+ * all day, with no skipping. Only memories allowed on the dashboard; none,
+ * when there are none.
  */
-export function memoryOfTheDay<M extends Pick<Memory, "id" | "onDashboard">>(memories: readonly M[], day: string, another = 0): M | null {
+export function memoryOfTheDay<M extends Pick<Memory, "id" | "onDashboard">>(memories: readonly M[], day: string): M | null {
   const shown = memories.filter((m) => m.onDashboard).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (shown.length === 0) return null;
-  return shown[(dayHash(day) + another) % shown.length]!;
+  return shown[dayHash(day) % shown.length]!;
 }

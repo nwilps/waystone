@@ -325,6 +325,14 @@ Not set yet
 [felt-slider.mark]
 {label}: {word}, {score}
 
+# ---- led-gauge
+
+[led-gauge.not-set]
+Not logged yet
+
+[led-gauge.reading]
+{value} of {max}
+
 # ---- time
 
 [time.few-minutes]

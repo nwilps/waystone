@@ -13,6 +13,9 @@
 [dashboard.add-task]
 Add task
 
+[dashboard.add-signal]
+Add a Signal
+
 [dashboard.past]
 Past
 
@@ -81,48 +84,6 @@ Quarterly meeting
 [countdown.days]
 {what} in {days} days, on {when}.
 
-[countdown.one-day]
-{day} {month}
-
-[countdown.day-range]
-{first}–{last} {month}
-
-[countdown.january]
-January
-
-[countdown.february]
-February
-
-[countdown.march]
-March
-
-[countdown.april]
-April
-
-[countdown.may]
-May
-
-[countdown.june]
-June
-
-[countdown.july]
-July
-
-[countdown.august]
-August
-
-[countdown.september]
-September
-
-[countdown.october]
-October
-
-[countdown.november]
-November
-
-[countdown.december]
-December
-
 # ---- notices
 
 [notices.backup-failed]
@@ -141,6 +102,9 @@ No Signals yet.
 
 [check-in.no-tasks]
 No open tasks.
+
+[check-in.tasks-completed]
+Completed
 
 [check-in.amount]
 amount
@@ -277,6 +241,14 @@ Sat
 
 [calendar.sun]
 Sun
+
+# ---- add a Signal
+
+[add-signal.title]
+Add a Signal
+
+[add-signal.submit]
+Add Signal
 
 # ---- add task
 
@@ -440,9 +412,6 @@ Add a memory
 
 [memories.gather]
 Your memories gather here, one a day.
-
-[memories.another]
-Another memory
 
 [memories.off-dashboard]
 Not on the dashboard

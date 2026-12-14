@@ -31,4 +31,23 @@ describe("a dashboard panel", () => {
     expect(card.getAttribute("aria-label")).toBe("Example");
     expect(card.children).toHaveLength(1);
   });
+
+  it("takes a plus in its title's corner: icon only, labelled, the same on every panel", () => {
+    let clicked = 0;
+    const card = panel("Example", h("p"), { plus: { label: "Add an example", onClick: () => (clicked += 1) } });
+    const header = card.firstElementChild as HTMLElement;
+    expect(header.tagName).toBe("HEADER");
+    expect(header.classList.contains("panel-header")).toBe(true);
+    expect(header.firstElementChild?.tagName).toBe("H3");
+    expect(card.getAttribute("aria-label")).toBe("Example");
+    const plus = header.querySelector("button")!;
+    expect(plus.className).toBe("panel-plus");
+    expect(plus.getAttribute("aria-label")).toBe("Add an example");
+    expect(plus.title).toBe("Add an example");
+    expect(plus.textContent).toBe("");
+    expect(plus.querySelector("svg")).not.toBeNull();
+    plus.click();
+    expect(clicked).toBe(1);
+    expect(panel("Example", null, { plus: null }).firstElementChild?.tagName).toBe("H3");
+  });
 });

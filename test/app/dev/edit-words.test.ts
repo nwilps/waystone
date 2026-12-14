@@ -133,13 +133,17 @@ async function turnOn(): Promise<void> {
   await tick(50);
 }
 
-/** A button on the paper whose words are one whole line of the everyday file, and that line. */
-async function wordsButton(): Promise<{ button: HTMLButtonElement; key: string; line: number; words: string }> {
+/**
+ * A button on the paper whose words are one whole line of the everyday file,
+ * and that line: its text, or the label of an icon-only one (the pills).
+ */
+async function wordsButton(): Promise<{ button: HTMLButtonElement; key: string; line: number; words: string; shown: () => string | undefined }> {
   const { entriesOf } = await import("../../../app/src/dev/wording.ts");
   const lines = entriesOf(everydayFile, disk(everydayFile)).filter((e) => !e.words.includes("{"));
   for (const b of buttons($("#app"))) {
-    const found = lines.find((e) => e.words === b.textContent?.trim());
-    if (found) return { button: b, key: found.section, line: found.line, words: found.words };
+    const shown = () => (b.textContent?.trim() || b.getAttribute("aria-label")?.trim()) ?? undefined;
+    const found = lines.find((e) => e.words === shown());
+    if (found) return { button: b, key: found.section, line: found.line, words: found.words, shown };
   }
   throw new Error(`no button with a whole line's words in: ${$("#app").textContent?.slice(0, 300)}`);
 }
@@ -203,10 +207,11 @@ describe("Edit words", () => {
   it("outlines words on hover, and edits a button's words where they stand, saving only that line", async () => {
     reset(true);
     await turnOn();
-    const { button, line, words } = await wordsButton();
+    const { button, line, words, shown } = await wordsButton();
     const before = disk(everydayFile);
-    button.querySelector("span")!.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
-    expect($(".dev-ew-hover")?.textContent?.trim()).toBe(words);
+    (button.querySelector("span") ?? button).dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+    const outlined = $(".dev-ew-hover");
+    expect(outlined?.textContent?.trim() || outlined?.getAttribute("aria-label")).toBe(words);
     const callsBefore = calls.length;
     press(button);
     // The click opened the editor, not the button's own action.
@@ -216,7 +221,7 @@ describe("Edit words", () => {
     expect(editor().textContent).toContain(`content/${everydayFile}`);
     expect(editor().textContent).toContain(`line ${line}`);
     type(editorField(), "Example new words");
-    expect(button.textContent?.trim()).toBe("Example new words");
+    expect(shown()).toBe("Example new words");
     await clickText("Save", editor());
     expect(called("dev_write_content")).toHaveLength(1);
     const after = state.files.get(everydayFile) as string;
@@ -226,7 +231,7 @@ describe("Edit words", () => {
     // Drawn again, the paper reads the saved words.
     await dashboard();
     await tick(50);
-    expect(buttons($("#app")).some((b) => b.textContent?.trim() === "Example new words")).toBe(true);
+    expect(buttons($("#app")).some((b) => (b.textContent?.trim() || b.getAttribute("aria-label")) === "Example new words")).toBe(true);
   });
 
   it("keeps placeholders, fills them as they were on the paper, and refuses a broken line", async () => {
@@ -271,7 +276,7 @@ describe("Edit words", () => {
   it("lets the app have Alt-clicks and typing, and Escape puts the words back", async () => {
     reset(true);
     await turnOn();
-    const { button, words } = await wordsButton();
+    const { button, words, shown } = await wordsButton();
     press(button, { altKey: true });
     expect(editor()).toBeNull();
     const field = document.createElement("textarea");
@@ -283,7 +288,7 @@ describe("Edit words", () => {
     type(editorField(), "Example new words");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(editor()).toBeNull();
-    expect(button.textContent?.trim()).toBe(words);
+    expect(shown()).toBe(words);
     expect(called("dev_write_content")).toHaveLength(0);
   });
 

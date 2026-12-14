@@ -13,7 +13,8 @@ import { copyFrom } from "../logic/copy.ts";
 import { slotOf } from "../logic/meetings.ts";
 import { currentDay } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
-import { button, fill, h, longDay, note } from "../ui/dom.ts";
+import { longDate } from "../logic/dates-format.ts";
+import { button, fill, h, note } from "../ui/dom.ts";
 import { writeMissingReport } from "./report-writer.ts";
 import { memoriesPool } from "./memories.ts";
 import { reportWords } from "./stone-laid.ts";
@@ -41,7 +42,7 @@ export async function pastDialog(client: Client): Promise<void> {
         "span",
         {},
         stoneName(meeting, meeting.id === first),
-        h("span", { class: "entry-detail" }, ` ${longDay(meeting.finishedAt!.slice(0, 10))}${report ? `, ${report.fileName}` : ""}`),
+        h("span", { class: "entry-detail" }, ` ${longDate(meeting.finishedAt!.slice(0, 10))}${report ? `, ${report.fileName}` : ""}`),
       ),
       // A meeting finished before reports were kept with it may have none:
       // its answers are all there, so it can still be written.

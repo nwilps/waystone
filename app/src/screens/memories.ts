@@ -1,11 +1,11 @@
 /**
  * Memories outside a meeting (ADR-0024): the dashboard's memory of the day,
- * with a quiet arrow for another; adding one from the dashboard at any time,
- * with its year; and the pool of every memory, in Past. Any memory can be
- * kept off the dashboard, so a hard one is still kept without appearing
- * uninvited.
+ * the same all day; adding one from the dashboard at any time (the memory
+ * panel's plus), with its year; and the pool of every memory, in Past. Any
+ * memory can be kept off the dashboard, in Past or as it is added, so a hard
+ * one is still kept without appearing uninvited.
  */
-import { ArrowRight, Eye, EyeOff, Pencil, Plus } from "lucide";
+import { Eye, EyeOff, Pencil, Plus } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Meeting, Memory } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
@@ -16,31 +16,20 @@ import { stoneName } from "./past.ts";
 
 const t = copyFrom("interface/everyday.txt");
 
-/** The dashboard's memory of the day. */
-export function memoryOfTheDayCard(client: Client, today: string): HTMLElement {
+/** The dashboard's memory of the day: one a day, no skipping. `refresh` draws it again once one is added. */
+export function memoryOfTheDayCard(client: Client, today: string): { element: HTMLElement; refresh: () => Promise<void> } {
   const card = h("section", { class: "memory-of-the-day", "aria-label": t("memories.a-memory") });
-  let another = 0;
   const draw = async () => {
-    const memory = memoryOfTheDay(await client.listAllMemories(), today, another);
-    const add = button(t("memories.add"), () => addMemoryDialog(client, today, () => void draw()), { icon: Plus, className: "button quiet" });
-    if (!memory) {
-      fill(card, h("p", { class: "quiet" }, t("memories.gather")), add);
-      return;
-    }
+    const memory = memoryOfTheDay(await client.listAllMemories(), today);
     fill(
       card,
-      h("blockquote", { class: "memory" }, h("p", {}, memory.text), h("span", { class: "memory-year" }, String(memory.year))),
-      h(
-        "div",
-        { class: "actions" },
-        button(t("memories.another"), () => ((another += 1), void draw()), { icon: ArrowRight, iconOnly: true, className: "icon-button" }),
-        button(t("memories.off-dashboard"), async () => (await client.setMemoryOnDashboard(memory.id, false), draw()), { icon: EyeOff, iconOnly: true, className: "icon-button" }),
-        add,
-      ),
+      memory
+        ? h("blockquote", { class: "memory" }, h("p", {}, memory.text), h("span", { class: "memory-year" }, String(memory.year)))
+        : h("p", { class: "quiet" }, t("memories.gather")),
     );
   };
   void draw();
-  return card;
+  return { element: card, refresh: draw };
 }
 
 /** A sentence-sized field with its quiet count near the end of its room. */

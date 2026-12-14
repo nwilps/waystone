@@ -7,7 +7,8 @@
  * Used for today on the dashboard (with this week's plain counts, ADR-0010)
  * and for any past day in the calendar's dialog (without them, ADR-0016).
  * On the dashboard the Signals and the tasks have panels of their own: with
- * `split`, they go in `signals` and `tasks` instead of under the goals.
+ * `split`, they go in `signals` and `tasks` instead of under the goals, the
+ * tasks done today together under Completed at the bottom.
  * Before the first meeting is finished there is nothing to log yet, so it
  * shows only that, and an empty Signals section.
  */
@@ -17,13 +18,15 @@ import type { Client } from "../data/client.ts";
 import type { Goal, GoalVersion, Task } from "../data/types.ts";
 import { amountFrom, inputKind, quarterKey, sessionDone, stepCount, tasksFor } from "../logic/check-in.ts";
 import { copyFrom } from "../logic/copy.ts";
+import { longDate, nearDate } from "../logic/dates-format.ts";
 import { describeConfig } from "../logic/styles.ts";
 import { isPreviewing } from "../logic/today.ts";
 import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
 import { onContextMenu } from "../ui/context-menu.ts";
-import { button, fill, h, longDay, note } from "../ui/dom.ts";
+import { button, fill, h, note } from "../ui/dom.ts";
 import { counter, ratingPicker, segmented } from "../ui/inputs.ts";
+import { ledGauge } from "../ui/led-gauge.ts";
 
 const t = copyFrom("interface/everyday.txt");
 
@@ -147,11 +150,12 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       return row;
     };
 
+    // A task is its words: pressing them marks it done, and pressing them again opens it.
     const taskRow = (task: Task) => {
       const version = task.versions.at(-1)!;
       const done = version.status === "done";
-      const box = h("input", { type: "checkbox", checked: done, "aria-label": version.title });
-      box.addEventListener("change", () =>
+      const toggle = h("button", { type: "button", class: "task", role: "checkbox", "aria-checked": String(done), "data-task": task.id }, version.title);
+      toggle.addEventListener("click", () =>
         changed(() =>
           client.saveTaskVersion({
             taskId: task.id,
@@ -160,22 +164,22 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
             priority: version.priority,
             quarter: version.quarter,
             dueOn: version.dueOn,
-            status: box.checked ? "done" : "open",
-            doneOn: box.checked ? day : null,
+            status: done ? "open" : "done",
+            doneOn: done ? null : day,
           }),
         ),
       );
-      return h("li", { class: done ? "entry logged" : "entry" }, h("label", { class: "task" }, box, h("span", {}, version.title)), version.dueOn ? h("span", { class: "entry-detail" }, t("check-in.due", { date: version.dueOn })) : null);
+      return h("li", { class: done ? "entry logged" : "entry" }, toggle, version.dueOn ? h("span", { class: "entry-detail" }, t("check-in.due", { date: nearDate(version.dueOn, day) })) : null);
     };
 
     const activeGoals = activeItems(goals, day);
     const dayTasks = tasksFor(tasks, day);
     // Each area's goals, and its tasks unless they have a panel of their own.
-    const byArea = (goalsToo: boolean, tasksToo: boolean) =>
+    const byArea = (goalsToo: boolean, areaTasks: typeof dayTasks) =>
       categories.flatMap((category) => {
         const name = activeOn(category, day)?.name ?? latest(category)?.name ?? "";
         const own = goalsToo ? activeGoals.filter((g) => g.version.categoryId === category.id) : [];
-        const ownTasks = tasksToo ? dayTasks.filter((t) => t.version.categoryId === category.id) : [];
+        const ownTasks = areaTasks.filter((t) => t.version.categoryId === category.id);
         if (own.length === 0 && ownTasks.length === 0) return [];
         return [
           h(
@@ -186,15 +190,20 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
           ),
         ];
       });
-    const sections = byArea(true, !options.split);
+    const sections = byArea(true, options.split ? [] : dayTasks);
     const rated = new Map(ratings.map((r) => [r.signalId, r.rating]));
     const signalRows = activeItems(signals, day).map(({ item, version }) => {
       const rating = rated.get(item.id) ?? undefined;
+      // On the dashboard, one line: the name, the gauge, its number.
+      const input = options.split
+        ? ledGauge({ label: version.name, value: rating ?? null, onChange: (r) => void changed(() => client.rateSignal(item.id, day, r)) }).element
+        : ratingPicker(version.name, rating, (r) => changed(() => client.rateSignal(item.id, day, r)));
+      input.dataset.signal = item.id;
       const row = h(
         "li",
-        { class: rating ? "entry logged" : "entry" },
-        h("div", { class: "entry-name" }, h("span", {}, version.name)),
-        ratingPicker(version.name, rating, (r) => changed(() => client.rateSignal(item.id, day, r))),
+        { class: `${rating ? "entry logged" : "entry"}${options.split ? " signal-row" : ""}` },
+        h("div", { class: "entry-name" }, h("span", { title: version.name }, version.name)),
+        input,
       );
       onContextMenu(row, () => (rating ? [{ label: t("check-in.clear-rating"), action: () => void changed(() => client.rateSignal(item.id, day, null)) }] : []));
       return row;
@@ -204,10 +213,12 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     const offer = options.showCounts && !settings.signalsOffered && activeItems(signals, day).length === 0 ? signalOffer(client, day, !options.split, () => void refresh()) : null;
     const nothing = sections.length === 0 && (options.split || signalRows.length === 0);
     const firstStart = goals.map((g) => g.versions[0]?.effectiveOn).filter((d): d is string => !!d && d > day).sort()[0];
+    // A task is drawn again once it is marked: the keyboard stays on it, wherever it moved to.
+    const focusedTask = [element, tasksElement].some((part) => part.contains(document.activeElement)) ? (document.activeElement as HTMLElement).dataset.task : undefined;
     fill(
       element,
       activeGoals.length === 0 && firstStart
-        ? h("p", { class: "quiet" }, t("check-in.goals-start", { date: longDay(firstStart) }))
+        ? h("p", { class: "quiet" }, t("check-in.goals-start", { date: longDate(firstStart) }))
         : nothing
           ? h("p", { class: "quiet" }, t("check-in.nothing-today"))
           : null,
@@ -217,10 +228,17 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       problem.element,
     );
     if (options.split) {
-      const taskSections = byArea(false, true);
+      // On the dashboard, the open tasks by area, then the ones done today together at the bottom.
+      const taskSections = byArea(false, dayTasks.filter((t) => t.version.status !== "done"));
+      const doneTasks = dayTasks.filter((t) => t.version.status === "done");
+      const completed = doneTasks.length > 0 ? h("section", { class: "area tasks-completed" }, h("h3", {}, t("check-in.tasks-completed")), h("ul", { class: "entries" }, doneTasks.map((t) => taskRow(t.task)))) : null;
+      // A gauge is drawn again once its rating is saved: the keyboard stays on it.
+      const focused = signalsElement.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.signal : undefined;
       fill(signalsElement, signalRows.length > 0 ? h("ul", { class: "entries" }, signalRows) : offer ?? h("p", { class: "quiet" }, t("check-in.no-signals")));
-      fill(tasksElement, taskSections.length > 0 ? taskSections : h("p", { class: "quiet" }, t("check-in.no-tasks")));
+      if (focused) signalsElement.querySelector<HTMLElement>(`[data-signal="${focused}"]`)?.focus();
+      fill(tasksElement, taskSections.length > 0 ? taskSections : h("p", { class: "quiet" }, t("check-in.no-tasks")), completed);
     }
+    if (focusedTask) (element.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`) ?? tasksElement.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`))?.focus();
   };
 
   void refresh();

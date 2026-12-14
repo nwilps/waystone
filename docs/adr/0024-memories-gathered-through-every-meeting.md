@@ -25,7 +25,9 @@ came from ("From the first meeting", "Added on the dashboard").
 **One a day on the dashboard.** The dashboard shows one memory a day, chosen by the date so it
 stays the same all day, with a quiet arrow for another. Any memory can be marked "Not on the
 dashboard", at its prompt, on the dashboard or in the pool, so a hard one is kept without appearing
-uninvited. That mark can be changed any time, even once the meeting is over.
+uninvited. *(Changed by Noah, 2026-12-13, see ADR-0015: the memory of the day is fixed for the day,
+with no arrow for another and no hide button on the dashboard; "Not on the dashboard" stays at the
+prompt, when adding one, and in the pool. A memory is added with the panel's plus.)* That mark can be changed any time, even once the meeting is over.
 
 **Why.** A list at the end of day one was easy to skip and gave no sense of how many or how long.
 Prompts spread through a meeting gather memories of every kind; a pool and a daily memory turn the

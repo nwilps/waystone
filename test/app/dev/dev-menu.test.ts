@@ -77,7 +77,7 @@ const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
 const buttons = (within: ParentNode = document) => [...within.querySelectorAll("button")];
 const clickText = async (text: string, within: ParentNode = document) => {
-  const b = buttons(within).find((b) => b.textContent?.trim() === text);
+  const b = buttons(within).find((b) => b.textContent?.trim() === text || b.getAttribute("aria-label") === text);
   if (!b) throw new Error(`no button "${text}" in: ${(within as Element).textContent?.slice(0, 300)}`);
   b.click();
   await tick();
