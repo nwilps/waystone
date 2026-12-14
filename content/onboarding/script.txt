@@ -122,9 +122,6 @@ Between meetings the scores stay out of sight. At the meeting you say how things
 Next, you will go area by area. For each goal you write one sentence, then pick how it is tracked from a few cards.
 One goal an area is plenty to start. An area can have none, and simply be watched.
 
-[area-goals]
-Write a goal in one sentence, then pick the card that fits how you would track it. Or simply watch this area for now.
-
 [focus]
 = The quarter's focus
 This is optional. If one area needs a little extra push this quarter, you can make it your focus. It will count the most in your overall picture for these three months.

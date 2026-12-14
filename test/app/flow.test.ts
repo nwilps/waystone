@@ -5,7 +5,7 @@ import { fieldsOf, headed, parsePrompts, parseScript } from "../../app/src/logic
 import { copyFrom } from "../../app/src/logic/copy.ts";
 import { dayMonth, longDate } from "../../app/src/logic/dates-format.ts";
 import { forPreference } from "../../app/src/logic/faith.ts";
-import { areaPrompt, cardDefaults, cardGoal, goalCountWords, targetWords, whatHundredMeans } from "../../app/src/logic/guided-goals.ts";
+import { whatHundredMeans } from "../../app/src/logic/guided-goals.ts";
 import { areaCount, goalsAcross } from "../../app/src/logic/load.ts";
 import { areaCountWords, SPLIT_OR_COMBINE } from "../../app/src/logic/suggestions.ts";
 
@@ -169,7 +169,7 @@ const clickText = async (text: string) => {
   b.click();
   await tick();
 };
-const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+const type = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) => {
   el.value = value;
   el.dispatchEvent(new Event("input", { bubbles: true }));
   el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -552,72 +552,144 @@ describe("the interface, end to end", () => {
     await clickText(CONTINUE);
     expect(step()).toBe("area-goals:0");
     expect($(".paged .progress").textContent).toBe(onboarding("common.area-progress", { number: 1, total: 3 }));
-    const picture = areaPrompt("Career", 2027);
-    type(labelled<HTMLTextAreaElement>(picture), "Fewer meetings, more deep work.");
+    // No open question at the top, no hints, no count of goals: the cards are the screen.
+    expect($(".step textarea")).toBeNull();
     // The area's 5-year line and the nearest stepping stone, quoted.
     expect($(".quotes").textContent).toContain("Run my own studio");
     expect($(".quotes").textContent).toContain("Learn to sail");
-    // Six cards, plain names, one example each; no area, priority or Elevated here.
+    // Six cards in one column, plain names only; no area, priority or Elevated here.
     const card = (key: string) => onboarding(`area-goals.card-${key}`);
-    const SENTENCE = onboarding("area-goals.sentence-label");
+    const NAME = onboarding("area-goals.name-label");
+    const KEEP = onboarding("area-goals.save");
+    const cardRow = (key: string) => $$(".kind-card").find((c) => c.querySelector(".choice-text")?.textContent === card(key))!;
+    const openSection = () => $$(".kind-card-section");
     expect($$(".kind-card .choice-text").map((c) => c.textContent)).toEqual(["often", "less", "number", "show-up", "rate", "done"].map(card));
-    expect($$(".kind-card")[0]!.textContent).toContain(onboarding("area-goals.card-often-example"));
     expect(labelled(shared("goal-form.area"), ".goal-composer")).toBeNull();
     expect(labelled(shared("goal-form.elevated"), ".goal-composer")).toBeNull();
     expect($(".goal-composer").textContent).not.toContain(shared("goal-form.priority"));
-    // A sentence first, then a card, then only that card's blanks.
+    // Nothing open yet: no name field and no blanks until a card is opened.
+    expect(labelled(NAME)).toBeNull();
     expect($(".fill-in")).toBeNull();
-    await submit($(".goal-composer") as HTMLFormElement);
-    expect($(".goal-composer .note").textContent).toBe(onboarding("area-goals.write-it"));
-    type(labelled(SENTENCE), "Deep work");
-    await submit($(".goal-composer") as HTMLFormElement);
-    expect($(".goal-composer .note").textContent).toBe(onboarding("area-goals.pick-card"));
+    expect(openSection()).toHaveLength(0);
+    // Opening a card shows, beneath it, the goal's name and only that card's blanks.
     await pickChoice(card("often"));
+    expect(openSection()).toHaveLength(1);
+    expect(cardRow("often").getAttribute("aria-expanded")).toBe("true");
+    expect(cardRow("often").nextElementSibling).toBe(openSection()[0]);
+    expect(openSection()[0]!.contains(labelled(NAME))).toBe(true);
     expect(labelled(onboarding("area-goals.count-label"), ".fill-in").value).toBe("3");
-    expect(($(".fill-in select") as HTMLSelectElement).value).toBe("week");
-    expect($(".goal-composer .meaning").textContent).toBe(whatHundredMeans("Deep work", { config: { style: "frequency", times: 3, per: "week" } }));
+    const oftenPeriods = labelled<HTMLSelectElement>(onboarding("area-goals.per-label"), ".fill-in");
+    expect(oftenPeriods.value).toBe("week");
+    expect([...oftenPeriods.options].map((o) => o.value)).toEqual(["day", "week", "month", "quarter"]);
+    // No "100 = …" line on this screen.
+    expect($(".goal-composer .meaning")).toBeNull();
+    // Kept with a plus, named for what it does.
+    const keep = labelled<HTMLButtonElement>(KEEP, ".kind-card-section");
+    expect(keep.type).toBe("submit");
+    expect(keep.textContent).toBe("");
+    // A name typed in one card goes with it to the next; one card is open at a time.
+    type(labelled(NAME), "Deep work");
+    await pickChoice(card("less"));
+    expect(openSection()).toHaveLength(1);
+    expect(cardRow("often").getAttribute("aria-expanded")).toBe("false");
+    expect(cardRow("less").nextElementSibling).toBe(openSection()[0]);
+    expect(labelled(NAME).value).toBe("Deep work");
+    // Opening it again closes it.
+    await pickChoice(card("less"));
+    expect(openSection()).toHaveLength(0);
+    await pickChoice(card("often"));
+    type(labelled(NAME), "");
+    await submit($(".goal-composer") as HTMLFormElement);
+    expect($(".kind-card-section .note").textContent).toBe(onboarding("area-goals.write-it"));
+    type(labelled(NAME), "Deep work");
     await submit($(".goal-composer") as HTMLFormElement);
     expect(db.goals[0].versions[0]).toMatchObject({ effectiveOn: "2027-01-01", categoryId: db.categories[0].id, priority: "Medium", config: { style: "frequency", times: 3, per: "week" } });
     expect(db.goals[0].versions[0].elevated).toBeUndefined();
-    // A finished goal is a small row; another can be added.
+    // A finished goal is a small row, with no "100 = …" line; another can be added.
     expect($$(".paged .plan-item").map((r) => r.firstChild!.firstChild!.textContent)).toEqual(["Deep work"]);
+    expect($(".paged .plan-item .meaning")).toBeNull();
     expect($(".goal-composer")).toBeNull();
+    expect($(".goal-count")).toBeNull();
     await clickText(CONTINUE);
     expect($(".paged h2").textContent).toBe("Body");
-    type(labelled(SENTENCE), "Words");
+    // Hit a number, per session: a second line for the sessions, named as the user likes.
     await pickChoice(card("number"));
+    type(labelled(NAME), "Words");
+    const numberPer = labelled<HTMLSelectElement>(onboarding("area-goals.number-per-label"), ".fill-in");
+    expect([...numberPer.options].map((o) => o.value)).toEqual(["session", "day", "week", "month", "quarter"]);
+    expect(numberPer.value).toBe("session");
+    const sessionsLine = () => labelled(onboarding("area-goals.number-sessions-label"), ".fill-in").closest(".config") as HTMLElement;
+    expect(sessionsLine().hidden).toBe(false);
     type(labelled(onboarding("area-goals.number-sessions-label"), ".fill-in"), "3");
-    expect($(".goal-composer .meaning").textContent).toBe(whatHundredMeans("Words", cardGoal("number", { ...cardDefaults("number"), sessions: 3 })));
+    type(labelled(onboarding("area-goals.number-sessions-name-label"), ".fill-in"), "sittings");
+    expect(labelled<HTMLSelectElement>(onboarding("area-goals.number-sessions-per-label"), ".fill-in").value).toBe("week");
     await submit($(".goal-composer") as HTMLFormElement);
-    // Rate how I did: where you are now makes the target, two above (ADR-0028).
+    const words = () => db.goals.find((g: any) => g.versions[0].name === "Words");
+    expect(words().versions.at(-1).config).toEqual({ style: "qualitative", kind: "concrete", target: { amount: 500, per: "session" }, sessions: { count: 3, per: "week", label: "sittings" }, unit: "words" });
+    // Hit a number as a total: picking a period hides the sessions line.
     await clickText(onboarding("area-goals.add-another"));
-    type(labelled(SENTENCE), "Handling conflict");
+    await pickChoice(card("number"));
+    type(labelled(NAME), "Pushups");
+    type(labelled(onboarding("area-goals.number-unit-label"), ".fill-in"), "pushups");
+    type(labelled(onboarding("area-goals.count-label"), ".fill-in"), "100");
+    type(labelled(onboarding("area-goals.number-per-label"), ".fill-in"), "day");
+    expect(sessionsLine().hidden).toBe(true);
+    await submit($(".goal-composer") as HTMLFormElement);
+    const pushups = () => db.goals.find((g: any) => g.versions[0].name === "Pushups");
+    expect(pushups().versions.at(-1).config).toEqual({ style: "qualitative", kind: "concrete", target: { amount: 100, per: "day" }, unit: "pushups" });
+    await clickText(onboarding("common.remove", { what: "Pushups" }));
+    // Rate how I did: daily, weekly or monthly, and where you are now on the Signals' gauge, from 6; the target two above, unsaid.
+    await clickText(onboarding("area-goals.add-another"));
     await pickChoice(card("rate"));
-    expect($(".fill-in").textContent).toContain(targetWords(null));
-    type(labelled(onboarding("area-goals.rate-start-label"), ".fill-in"), "4");
-    expect($(".fill-in").textContent).toContain(targetWords(4));
+    type(labelled(NAME), "Handling conflict");
+    const cadence = labelled<HTMLSelectElement>(onboarding("area-goals.rate-cadence-label"), ".fill-in");
+    expect([...cadence.options].map((o) => o.textContent)).toEqual([onboarding("area-goals.rate-daily"), onboarding("area-goals.rate-weekly"), onboarding("area-goals.rate-monthly")]);
+    const gauge = labelled<HTMLElement>(onboarding("area-goals.rate-start-label"), ".fill-in");
+    expect(gauge.classList.contains("led-gauge")).toBe(true);
+    expect(gauge.getAttribute("aria-valuenow")).toBe("6");
+    expect($$(".fill-in .quiet")).toHaveLength(0);
+    gauge.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    gauge.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    gauge.dispatchEvent(new Event("blur"));
+    type(cadence, "monthly");
     await submit($(".goal-composer") as HTMLFormElement);
     const conflict = () => db.goals.find((g: any) => g.versions[0].name === "Handling conflict");
-    expect(conflict().versions.at(-1).config).toEqual({ style: "rating", cadence: "weekly", target: 6, start: 4 });
-    // Changed in place to a one-off: it becomes a task, and the goal is let go.
+    expect(conflict().versions.at(-1).config).toEqual({ style: "rating", cadence: "monthly", target: 6, start: 4 });
+    // Changed in place to a one-off: typed like the birth date, with one quiet line for the default.
     await clickText(onboarding("area-goals.change", { what: "Handling conflict" }));
+    expect(cardRow("rate").getAttribute("aria-expanded")).toBe("true");
+    expect(labelled(NAME).value).toBe("Handling conflict");
     await pickChoice(card("done"));
+    expect($(".fill-in input[type='date']")).toBeNull();
+    const defaultLine = () => $$(".fill-in p.quiet").find((p) => p.textContent === onboarding("area-goals.done-default"))!;
+    expect(defaultLine().hidden).toBe(false);
+    const dueBox = (key: string) => labelled(onboarding(key), ".fill-in");
+    type(dueBox("profile.day-label"), "15");
+    expect(defaultLine().hidden).toBe(true);
+    // Half a date is said, not guessed.
+    await submit($(".goal-composer") as HTMLFormElement);
+    expect($(".kind-card-section .note").textContent).toBe(onboarding("area-goals.done-incomplete"));
+    type(dueBox("profile.day-label"), "");
+    expect(defaultLine().hidden).toBe(false);
+    type(dueBox("profile.day-label"), "15");
+    type(dueBox("profile.month-label"), "02");
+    type(dueBox("profile.year-label"), "2027");
     await submit($(".goal-composer") as HTMLFormElement);
     expect(conflict().versions.at(-1).retired).toBe(true);
-    expect(db.tasks.map((x: any) => [x.versions.at(-1).title, x.plannedAt, x.versions.at(-1).status])).toEqual([["Handling conflict", "m", "open"]]);
+    expect(db.tasks.map((x: any) => [x.versions.at(-1).title, x.plannedAt, x.versions.at(-1).status, x.versions.at(-1).dueOn])).toEqual([["Handling conflict", "m", "open", "2027-02-15"]]);
     await clickText(onboarding("common.remove", { what: "Handling conflict" }));
     expect(db.tasks[0].versions.at(-1).status).toBe("dropped");
     // More than an area holds well, for the load check to notice.
     for (const extra of ["Extra 1", "Extra 2", "Extra 3", "Extra 4"]) {
       await clickText(onboarding("area-goals.add-another"));
-      type(labelled(SENTENCE), extra);
       await pickChoice(card("often"));
+      type(labelled(NAME), extra);
       await submit($(".goal-composer") as HTMLFormElement);
     }
-    expect($(".goal-count").textContent).toBe(goalCountWords(5));
-    // A sentence started and not kept is said, not lost.
+    // A name started and not kept is said, not lost.
     await clickText(onboarding("area-goals.add-another"));
-    type(labelled(SENTENCE), "Half a thought");
+    await pickChoice(card("often"));
+    type(labelled(NAME), "Half a thought");
     await clickText(CONTINUE);
     expect($(".step > .note").textContent).toBe(onboarding("area-goals.unsaved"));
     await clickText(onboarding("area-goals.cancel"));
@@ -733,7 +805,6 @@ describe("the interface, end to end", () => {
     expect(md).toContain(meetings("report.felt-only"));
     expect(md).toContain(`| **${meetings("report.overall")}** | 65 |`);
     expect(md).toContain("| Housekeeping | 55 | Fine |");
-    expect(md).toContain(picture);
     // Each follow-up sits under its own question.
     const [q, f, next] = [fieldsOf(reflections[0]!)[0]!, fieldsOf(reflections[0]!)[1]!, fieldsOf(reflections[1]!)[0]!].map((t) => md.indexOf(`**${t}**`));
     expect(q).toBeGreaterThan(0);

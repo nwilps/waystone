@@ -30,6 +30,15 @@ describe("this week's plain counts (ADR-0010)", () => {
     expect(text(config, days({ amount: 700 }, { amount: 0 }, { amount: 500 }))).toBe(t("week-counts.of", { done: "1,200", target: "2,000", unit: " words" }));
   });
 
+  it("count a number goal set by the day or the week against what the week holds, and one by the month without a target (ADR-0028)", () => {
+    const concrete = (rest: object): StyleConfig => ({ style: "qualitative", kind: "concrete", unit: "words", ...rest }) as StyleConfig;
+    const some = days({ amount: 700 }, { amount: 500 });
+    expect(text(concrete({ target: { amount: 500, per: "session" }, sessions: { count: 4, per: "week" } }), some)).toBe(t("week-counts.of", { done: "1,200", target: "2,000", unit: " words" }));
+    expect(text(concrete({ target: { amount: 100, per: "day" } }), some)).toBe(t("week-counts.of", { done: "1,200", target: "700", unit: " words" }));
+    expect(text(concrete({ target: { amount: 500, per: "session" }, sessions: { count: 6, per: "month" } }), some)).toBe(t("week-counts.this-week", { done: "1,200", unit: " words" }));
+    expect(text(concrete({ target: { amount: 5000, per: "quarter" } }), some)).toBe(t("week-counts.this-week", { done: "1,200", unit: " words" }));
+  });
+
   it("count rated sessions done, whatever their rating", () => {
     const config: StyleConfig = { style: "qualitative", kind: "vague", sessionsPerWeek: 3 };
     expect(text(config, days({ done: true, rating: 4 }, { done: false }, { done: true }))).toBe(t("week-counts.of", { done: "2", target: "3", unit: ` ${t("week-counts.sessions")}` }));
@@ -45,6 +54,8 @@ describe("this week's plain counts (ADR-0010)", () => {
     expect(text({ style: "rating", cadence: "daily", target: 7 }, days({ rating: 9 }, { rating: 3 }))).toBe(t("week-counts.rated-days", { done: 2, target: 7 }));
     expect(text({ style: "rating", cadence: "weekly", target: 7 }, days())).toBe(t("week-counts.not-rated-this-week"));
     expect(text({ style: "rating", cadence: "weekly", target: 7 }, days(undefined, { rating: 6 }))).toBe(t("week-counts.rated-this-week"));
+    expect(text({ style: "rating", cadence: "monthly", target: 7 }, days())).toBe(t("week-counts.not-rated-this-month"));
+    expect(text({ style: "rating", cadence: "monthly", target: 7 }, days(undefined, { rating: 6 }))).toBe(t("week-counts.rated-this-month"));
   });
 
   it("never print a percentage", () => {

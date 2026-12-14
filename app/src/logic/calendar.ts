@@ -4,9 +4,9 @@
  *
  * A day expects an entry from every goal and Signal active on it. A goal
  * rated weekly expects one rating somewhere in the week, so a rated week
- * counts on each of its days. Tasks aren't logged daily and don't count.
+ * counts on each of its days; rated monthly (ADR-0028), the same for its month. Tasks aren't logged daily and don't count.
  */
-import { addDays, mondayOf, weekSpanOf, type Day } from "../../../src/scoring/days.ts";
+import { addDays, mondayOf, monthSpanOf, weekSpanOf, type Day } from "../../../src/scoring/days.ts";
 import type { CheckIn, Goal, Signal, SignalRating } from "../data/types.ts";
 import { activeOn } from "./versions.ts";
 
@@ -18,6 +18,8 @@ export interface Logged {
   readonly goalDays: ReadonlySet<string>;
   /** `${goalId} ${monday}` for each week with a rating, for weekly-rated goals. */
   readonly goalWeeks: ReadonlySet<string>;
+  /** `${goalId} ${month start}` for each month with a rating, for monthly-rated goals. */
+  readonly goalMonths: ReadonlySet<string>;
   /** `${signalId} ${day}` for each rated Signal-day. */
   readonly signalDays: ReadonlySet<string>;
 }
@@ -25,13 +27,15 @@ export interface Logged {
 export function logged(checkIns: readonly CheckIn[], ratings: readonly SignalRating[]): Logged {
   const goalDays = new Set<string>();
   const goalWeeks = new Set<string>();
+  const goalMonths = new Set<string>();
   for (const c of checkIns) {
     if (c.value === null) continue;
     goalDays.add(`${c.goalId} ${c.day}`);
     goalWeeks.add(`${c.goalId} ${mondayOf(c.day)}`);
+    goalMonths.add(`${c.goalId} ${monthSpanOf(c.day).start}`);
   }
   const signalDays = new Set(ratings.filter((r) => r.rating !== null).map((r) => `${r.signalId} ${r.day}`));
-  return { goalDays, goalWeeks, signalDays };
+  return { goalDays, goalWeeks, goalMonths, signalDays };
 }
 
 /** How many entries a day expects, and how many it has. */
@@ -42,8 +46,12 @@ export function dayTally(day: Day, goals: readonly Goal[], signals: readonly Sig
     const version = activeOn(goal, day);
     if (!version) continue;
     expected++;
-    const weekly = version.config.style === "rating" && version.config.cadence === "weekly";
-    if (weekly ? log.goalWeeks.has(`${goal.id} ${mondayOf(day)}`) : log.goalDays.has(`${goal.id} ${day}`)) done++;
+    const cadence = version.config.style === "rating" ? version.config.cadence : "daily";
+    const found =
+      cadence === "weekly" ? log.goalWeeks.has(`${goal.id} ${mondayOf(day)}`)
+      : cadence === "monthly" ? log.goalMonths.has(`${goal.id} ${monthSpanOf(day).start}`)
+      : log.goalDays.has(`${goal.id} ${day}`);
+    if (found) done++;
   }
   for (const signal of signals) {
     if (!activeOn(signal, day)) continue;

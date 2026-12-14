@@ -100,7 +100,6 @@ export function readMarks(text: string): { text: string; segments: Segment[] } {
 
 /** Interface lines never marked: saved as data, or read as a list rather than shown whole. */
 export const UNMARKED: ReadonlySet<string> = new Set([
-  "interface/onboarding.txt|area-goals.picture",
   "interface/onboarding.txt|categories.merged-name",
   "interface/onboarding.txt|common.setup-removal",
   "interface/onboarding.txt|common.setup-combined",

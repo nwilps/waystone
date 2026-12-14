@@ -294,52 +294,28 @@ For example: walk the whole coast path
 
 # ---- goals: each area on its own screen (ADR-0028)
 
-[area-goals.picture]
-Picture the end of {year}. What is one thing that would tell you {area} went well?
-
-[area-goals.description-hint]
-Optional. A line or two is plenty.
-
 [area-goals.card-often]
 Do it often
-
-[area-goals.card-often-example]
-Gym 3 times a week
 
 [area-goals.card-less]
 Do it less
 
-[area-goals.card-less-example]
-No more than 2 takeout meals a week
-
 [area-goals.card-number]
 Hit a number
-
-[area-goals.card-number-example]
-500 words a session, 4 days a week
 
 [area-goals.card-show-up]
 Show up, then rate it
 
-[area-goals.card-show-up-example]
-Guitar 3 times a week, rating how each session felt
-
 [area-goals.card-rate]
 Rate how I did
-
-[area-goals.card-rate-example]
-How well I handled conflict this week
 
 [area-goals.card-done]
 Just get it done
 
-[area-goals.card-done-example]
-Renew my passport
+[area-goals.name-label]
+The goal
 
-[area-goals.sentence-label]
-Your goal, in one sentence
-
-[area-goals.sentence-placeholder]
+[area-goals.name-placeholder]
 Go to the gym
 
 [area-goals.cards-label]
@@ -361,13 +337,10 @@ Never mind
 Change {what}
 
 [area-goals.write-it]
-Write the goal in a sentence first.
-
-[area-goals.pick-card]
-Pick the card that fits how you would track it.
+Give the goal a name first.
 
 [area-goals.unsaved]
-Keep the goal you have started, or clear its sentence, before moving on.
+Keep the goal you have started, or clear its name, before moving on.
 
 [area-goals.count-label]
 How many
@@ -390,47 +363,44 @@ What you count
 [area-goals.number-unit-placeholder]
 words
 
-[area-goals.number-per-session]
-a session,
+[area-goals.number-per]
+per
+
+[area-goals.number-per-label]
+Per session, or per day, week, month or quarter
+
+[area-goals.number-sessions-name-label]
+What one session is called
+
+[area-goals.number-sessions-default]
+sessions
+
+[area-goals.number-sessions-per]
+a
+
+[area-goals.number-sessions-per-label]
+Sessions a day, week, month or quarter
 
 [area-goals.number-sessions-label]
-Days a week
-
-[area-goals.number-days]
-days a week
+How many sessions
 
 [area-goals.show-up-rest]
 times a week, rating how each session felt
-
-[area-goals.rate-cadence]
-Rated
 
 [area-goals.rate-cadence-label]
 How often you rate it
 
 [area-goals.rate-daily]
-each day
+Daily
 
 [area-goals.rate-weekly]
-each week
+Weekly
 
-[area-goals.rate-start-question]
-Where would you put yourself right now, from 1 to 10?
+[area-goals.rate-monthly]
+Monthly
 
 [area-goals.rate-start-label]
-Where you are now, 1 to 10
-
-[area-goals.rate-start-hint]
-Leave it empty if you would rather not say.
-
-[area-goals.rate-target]
-Your target: {target} out of 10, two above where you are now.
-
-[area-goals.rate-target-top]
-Your target: 10 out of 10.
-
-[area-goals.rate-target-default]
-Your target: {target} out of 10. You can change it at any quarterly meeting.
+Where you are now
 
 [area-goals.done-by]
 By
@@ -438,8 +408,11 @@ By
 [area-goals.done-label]
 By when
 
-[area-goals.done-hint]
-Leave the date empty for the end of the quarter.
+[area-goals.done-default]
+Default due date is end of quarter
+
+[area-goals.done-incomplete]
+The whole date, please: DD/MM/YYYY, or leave all three empty.
 
 # ---- order what matters (optional)
 
@@ -486,16 +459,7 @@ Your nearest stepping stone
 [goals.watching]
 Watching this quarter
 
-[goals.count-none]
-One goal is plenty, if one stands out. Or none yet: this area can simply be watched for a quarter.
-
-[goals.count-one]
-One is plenty to start. You can add more at any quarterly meeting.
-
-[goals.count-many]
-That's {count}. You can keep them all; starting with fewer tends to last, and more can come at each quarterly meeting.
-
-# What scoring 100 means, said before a goal is saved.
+# What scoring 100 means, said in the review and the goal form (not on the goals screen).
 [goals.hundred-task]
 100 = {what} done by {by}. A few days late still earns 75.
 
@@ -520,6 +484,12 @@ it
 [goals.hundred-concrete]
 100 = {target} over {sessions}{weekly}, every week of the quarter.
 
+[goals.hundred-concrete-sessions]
+100 = {target} over {sessions}, {every}.
+
+[goals.hundred-concrete-total]
+100 = {target}, {every}.
+
 [goals.hundred-rating]
 100 = {what} rated {target} or more on average, rated every {cadence} of the quarter.
 
@@ -543,6 +513,12 @@ every {per} of the quarter
 
 [goals.sessions-many]
 {count} sessions a week
+
+[goals.sessions-per]
+{count} {sessions} a {per}
+
+[goals.sessions-label]
+sessions
 
 [goals.amount-a]
 {amount} a {per}

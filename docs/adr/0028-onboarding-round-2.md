@@ -6,6 +6,8 @@ order, the goal kinds), ADR-0025 (which stage comes first), ADR-0018 (priority a
 step) and ADR-0009 (a 1–10 goal keeps its starting rating). The Areas screen's look, the slider and
 the wording are deferred (the end of this ADR).*
 
+*Noted 2026-12-14: the goals screen reworked from Noah's notes. See the note at the end.*
+
 **Six goal cards, always in this order.** Each has a plain name, one example and a Lucide icon, and
 sets one tracking style; no style's own name is shown. Do it often (frequency), "Gym 3 times a
 week"; Do it less (negative frequency), "No more than 2 takeout meals a week"; Hit a number
@@ -100,3 +102,33 @@ have no starting rating and stay valid; nothing is migrated.
 The noisy Areas screen waits for the visual pass, and the slider for its own design session. Every
 word here waits for Noah's pass in the wording editor. Adding a 1–10 goal in Settings or the plan
 editor still types its target directly: the starting-rating question is the onboarding's.
+
+## Note, 2026-12-14: the goals screen reworked
+
+*Decided by Noah, 2026-12-14, from his notes on the goals screen.* Signal over noise.
+
+- **Less on the screen.** The open question at the top ("Picture the end of…") and its field go,
+  with the hints, the goal-count lines, the cards' examples, the script's line, and every
+  "100 = …" line on this screen (the review and the goal form in Settings still say it). Scoring
+  is unchanged by this.
+- **The cards: one column, short rows the full width.** Opening one shows, beneath it, the goal's
+  name and that card's blanks; one is open at a time. The name moves into the open card; there is
+  no sentence field above the cards. A goal is kept with a plus icon, labelled for screen readers.
+- **Do it often** can count by the quarter too (`FrequencyConfig.per`, as a limit already could).
+- **Hit a number** is "[amount] [unit] per [session, day, week, month, quarter]". Per session, a
+  second line asks "[count] [sessions] a [day, week, month, quarter]", what a session is called
+  being the user's own word, for display only. Per period, the goal is a total for that period in
+  any number of sessions, scored on the pooled amount alone (no per-session share). A check-in is
+  one amount a day, so a period holds no more sessions than it has days. Goals saved as sessions a
+  week (`sessionsPerWeek`) keep their shape and score exactly as before; nothing is migrated.
+- **Rate how I did** is rated daily, weekly or monthly. Where you are now is set on the Signals'
+  LED gauge, from 6; the target is two above it, at most 10, and no longer said on this screen.
+- **Just get it done** takes its date typed like the birth date, DD/MM/YYYY; one quiet line says
+  the default is the end of the quarter, hidden while a date is typed. A goal like "lose 15 pounds"
+  is a one-off here: no new card.
+- In the code: `guided-goals.ts` (`CARD_PERIODS`, `SESSION_PERIODS`, `MOST_SESSIONS`, `CADENCES`,
+  `RATING_START`), `onboarding.ts` (`areaGoalsPage`, `cardBlanks`, `dateBoxes`), `birth-date.ts`
+  (`parseDueDate`), `src/scoring/types.ts` and `styles/qualitative.ts` (`concretePlan`),
+  `styles/rating.ts`, `src-tauri/src/styles.rs`; the monthly rating in the check-in, the calendar
+  and the week's counts. The goal form in Settings still sets a number goal as sessions a week.
+

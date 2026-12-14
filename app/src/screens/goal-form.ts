@@ -62,6 +62,23 @@ function select<V extends string>(label: string, options: readonly V[], value: V
 
 const perWords = (per: string) => t("goal-form.per", { per });
 
+type Concrete = Extract<StyleConfig, { kind: "concrete" }>;
+
+/**
+ * This form sets a concrete goal as sessions a week. A goal set in the
+ * onboarding with sessions per another period, or as a total (ADR-0028),
+ * keeps its shape while only its amount or unit changes, and becomes
+ * sessions a week once its period or sessions are changed here.
+ */
+const WEEKLY_PERIODS = ["session", "week", "month", "year"] as const;
+const isWeeklyPeriod = (per: string): per is (typeof WEEKLY_PERIODS)[number] => (WEEKLY_PERIODS as readonly string[]).includes(per);
+const sessionsAWeek = (c: Concrete) => c.sessionsPerWeek ?? Math.min(7, c.sessions?.per === "week" ? c.sessions.count : 3);
+const weekly = (c: Concrete, per: Concrete["target"]["per"] = c.target.per): Concrete => {
+  const { sessions: _, ...rest } = c;
+  return { ...rest, target: { ...c.target, per: isWeeklyPeriod(per) ? per : "session" }, sessionsPerWeek: sessionsAWeek(c) };
+};
+const targetPeriods = (per: Concrete["target"]["per"]): readonly Concrete["target"]["per"][] => (isWeeklyPeriod(per) ? WEEKLY_PERIODS : [...WEEKLY_PERIODS, per]);
+
 /** The fields for one style's settings, read back through `current()`. */
 function configFields(start: StyleConfig): { element: HTMLElement; current: () => StyleConfig } {
   let config = start;
@@ -74,7 +91,7 @@ function configFields(start: StyleConfig): { element: HTMLElement; current: () =
         { class: "config" },
         number(t("goal-form.times-label"), start.times, 1, null, (times) => set({ ...(config as typeof start), times })),
         ` ${t("goal-form.times")} `,
-        select(t("goal-form.per-label"), ["day", "week", "month"] as const, start.per, (per) => set({ ...(config as typeof start), per }), perWords),
+        select(t("goal-form.per-label"), ["day", "week", "month", "quarter"] as const, start.per, (per) => set({ ...(config as typeof start), per }), perWords),
       );
       break;
     case "negative-frequency":
@@ -104,9 +121,9 @@ function configFields(start: StyleConfig): { element: HTMLElement; current: () =
             oninput: (e: Event) => set({ ...c(), unit: (e.target as HTMLInputElement).value.trim() }),
           }),
           " ",
-          select(t("goal-form.per-label"), ["session", "week", "month", "year"] as const, start.target.per, (per) => set({ ...c(), target: { ...c().target, per } }), perWords),
+          select(t("goal-form.per-label"), targetPeriods(start.target.per), start.target.per, (per) => set(per === c().target.per ? c() : weekly(c(), per)), perWords),
           `${t("goal-form.over")} `,
-          number(t("goal-form.sessions-label"), start.sessionsPerWeek, 1, 7, (sessionsPerWeek) => set({ ...c(), sessionsPerWeek })),
+          number(t("goal-form.sessions-label"), sessionsAWeek(start), 1, 7, (sessionsPerWeek) => set({ ...weekly(c()), sessionsPerWeek })),
           ` ${t("goal-form.sessions")}`,
         );
       } else {
@@ -123,7 +140,7 @@ function configFields(start: StyleConfig): { element: HTMLElement; current: () =
         "p",
         { class: "config" },
         `${t("goal-form.rated")} `,
-        select(t("goal-form.cadence-label"), ["daily", "weekly"] as const, start.cadence, (cadence) => set({ ...(config as typeof start), cadence })),
+        select(t("goal-form.cadence-label"), ["daily", "weekly", "monthly"] as const, start.cadence, (cadence) => set({ ...(config as typeof start), cadence })),
         `${t("goal-form.aiming")} `,
         number(t("goal-form.target-label"), start.target, 1, 10, (target) => set({ ...(config as typeof start), target })),
         ` ${t("goal-form.out-of")}`,

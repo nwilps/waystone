@@ -8,10 +8,10 @@ import type { Day } from "./days.ts";
 export type Priority = "High" | "Medium" | "Low";
 export type Level = "Core" | "Important" | "Light";
 
-/** Frequency (ADR-0007): X times per day, week or month. Logged as a count each day (yes = 1). */
+/** Frequency (ADR-0007): X times per day, week, month or quarter (ADR-0028). Logged as a count each day (yes = 1). */
 export interface FrequencyConfig {
   readonly style: "frequency";
-  readonly per: "day" | "week" | "month";
+  readonly per: "day" | "week" | "month" | "quarter";
   readonly times: number;
 }
 
@@ -22,16 +22,29 @@ export interface NegativeFrequencyConfig {
   readonly limit: number;
 }
 
+/** The periods a concrete goal's sessions, or its total, can be counted in (ADR-0028). */
+export type ConcretePeriod = "day" | "week" | "month" | "quarter";
+
 /**
  * Qualitative, concrete (ADR-0008): a hard number such as words or pages, set
- * in whatever unit the user thinks in, plus sessions a week. Logged as the
- * amount each day (0 = no session).
+ * in whatever unit the user thinks in. Logged as the amount each day (0 = no
+ * session). Three shapes (ADR-0028, 2026-12-14):
+ *
+ * - sessions a week (`sessionsPerWeek`), the target per session, week, month
+ *   or year: every goal set before 2026-12-14, scored as it always was;
+ * - an amount per session and so many sessions a day, week, month or quarter
+ *   (`sessions`): "5 miles per run, 6 runs a month";
+ * - neither: a total for a day, week, month or quarter, in any number of
+ *   sessions: "$500 per month".
  */
 export interface ConcreteQualitativeConfig {
   readonly style: "qualitative";
   readonly kind: "concrete";
-  readonly target: { readonly amount: number; readonly per: "session" | "week" | "month" | "year" };
-  readonly sessionsPerWeek: number;
+  readonly target: { readonly amount: number; readonly per: "session" | ConcretePeriod | "year" };
+  /** Goals set before 2026-12-14: sessions a week. */
+  readonly sessionsPerWeek?: number;
+  /** With a target per session: how many sessions, per what, and what a session is called ("runs"), for display only. */
+  readonly sessions?: { readonly count: number; readonly per: ConcretePeriod; readonly label?: string };
   /** What is counted ("words", "pages"), for display only. */
   readonly unit?: string;
 }
@@ -44,13 +57,13 @@ export interface VagueQualitativeConfig {
 }
 
 /**
- * 1–10 goals (ADR-0009): rated daily or weekly against a target rating. The
+ * 1–10 goals (ADR-0009): rated daily, weekly or monthly (ADR-0028) against a target rating. The
  * rating the user gave themselves when the goal was set, if they did, is kept
  * for the growth line (ADR-0028); it never changes the score.
  */
 export interface RatingConfig {
   readonly style: "rating";
-  readonly cadence: "daily" | "weekly";
+  readonly cadence: "daily" | "weekly" | "monthly";
   readonly target: number;
   /** Where the user put themselves, 1–10, when the goal was set (ADR-0028). Display only. */
   readonly start?: number;

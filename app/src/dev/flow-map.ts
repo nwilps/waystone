@@ -170,7 +170,7 @@ const ENTERS: Readonly<Record<string, string>> = {
   "stones-near": "Up to three stepping stones between today and the 5-year mark, the 5-year mark quoted at the top, a short example under each field.",
   "stones-far": "Up to three stepping stones between the 5-year and 10-year marks, the 10-year mark quoted at the top, a short example under each field.",
   "goals-intro": "Nothing: reads.",
-  "area-goals": "One area a screen: an optional line picturing it, then goals as rows. A goal is one sentence, one of six cards, then only that card's blanks as a fill-in sentence; each row can be changed or removed. No goal is fine: the area is watched.",
+  "area-goals": "One area a screen: goals as rows, then six cards in one column, one short row each. Opening a card shows the goal's name and only that card's blanks as a fill-in sentence; one card is open at a time, kept with a plus. Each row can be changed or removed. No goal is fine: the area is watched.",
   focus: "One area to focus on this quarter, or No focus this quarter (the default).",
   order: "Optional: each goal in High, Medium or Low, all Medium to start; dragged, or moved with its up and down buttons.",
   elevate: "Optional: at most one goal elevated, or No, leave them as they are (the default).",

@@ -24,6 +24,16 @@ describe("tracking styles in plain words", () => {
     expect(describeConfig({ style: "rating", cadence: "weekly", target: 7 })).toBe(t("styles.rating", { cadence: "weekly", target: 7 }));
   });
 
+  it("describe a number goal set as sessions a period, or as a total (ADR-0028)", () => {
+    expect(describeConfig({ style: "qualitative", kind: "concrete", target: { amount: 5, per: "session" }, sessions: { count: 6, per: "month", label: "runs" }, unit: "miles" })).toBe(
+      t("styles.concrete-sessions", { amount: "5 miles", count: "6", sessions: "runs", per: "month" }),
+    );
+    expect(describeConfig({ style: "qualitative", kind: "concrete", target: { amount: 500, per: "session" }, sessions: { count: 4, per: "week" } })).toBe(
+      t("styles.concrete-sessions", { amount: "500", count: "4", sessions: t("styles.sessions-label"), per: "week" }),
+    );
+    expect(describeConfig({ style: "qualitative", kind: "concrete", target: { amount: 100, per: "day" }, unit: "pushups" })).toBe(t("styles.concrete-total", { amount: "100 pushups", per: "day" }));
+  });
+
   it("round-trip a choice through its default settings", () => {
     for (const key of ["frequency", "negative-frequency", "concrete", "vague", "rating"] as const) {
       expect(choiceOf(defaultConfig(key))).toBe(key);

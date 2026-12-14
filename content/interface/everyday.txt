@@ -127,6 +127,9 @@ How {goal} went
 [check-in.this-week]
 this week
 
+[check-in.this-month]
+this month
+
 [check-in.clear-entry]
 Clear this entry
 
@@ -176,6 +179,12 @@ rated this week
 
 [week-counts.not-rated-this-week]
 not rated yet this week
+
+[week-counts.rated-this-month]
+rated this month
+
+[week-counts.not-rated-this-month]
+not rated yet this month
 
 [week-counts.rated-days]
 rated {done} of {target} days

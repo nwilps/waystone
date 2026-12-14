@@ -29,14 +29,14 @@ import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Eye, Gauge, Gr
 import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
-import { birthDateParts, parseBirthDate } from "../logic/birth-date.ts";
+import { birthDateParts, parseBirthDate, parseDueDate } from "../logic/birth-date.ts";
 import { contentText } from "../logic/content-files.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { fieldsOf, headed, parseScript, type Prompt } from "../logic/content.ts";
 import { drawFields } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
 import { taughtBefore } from "../logic/glossary.ts";
-import { AREA_BUCKET, CARD_PERIODS, GOAL_CARDS, areaProgress, areaPrompt, cardDefaults, cardGoal, cardOf, goalCountWords, targetWords, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
+import { CADENCES, CARD_PERIODS, GOAL_CARDS, SESSION_PERIODS, areaProgress, cardDefaults, cardGoal, cardOf, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
 import { areaCount, goalsAcross, loadCheck } from "../logic/load.ts";
 import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
 import { mergedName, planMerge } from "../logic/merge.ts";
@@ -50,6 +50,7 @@ import { currentDay, localDay } from "../logic/today.ts";
 import { latest } from "../logic/versions.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
 import { feltMark, feltSlider } from "../ui/felt-slider.ts";
+import { ledGauge } from "../ui/led-gauge.ts";
 import { choices, segmented } from "../ui/inputs.ts";
 import { cairn } from "../ui/cairn.ts";
 import { ALL_WORDS } from "../ui/term.ts";
@@ -278,29 +279,17 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
 function profilePage(context: Context): Page {
   const { heading } = headed(script(context, "profile"));
   const name = h("input", { type: "text", class: "wide", "aria-label": t("profile.name-label"), value: context.profile.name ?? "", autofocus: true });
-  const parts = birthDateParts(context.profile.birthday);
-  const part = (label: string, placeholder: string, length: number, value: string) =>
-    h("input", { type: "text", inputMode: "numeric", class: `date-part date-part-${length}`, "aria-label": label, placeholder, maxLength: length, value });
-  const day = part(t("profile.day-label"), t("profile.day-placeholder"), 2, parts.day);
-  const month = part(t("profile.month-label"), t("profile.month-placeholder"), 2, parts.month);
-  const year = part(t("profile.year-label"), t("profile.year-placeholder"), 4, parts.year);
   const dateProblem = note();
-  const check = () => parseBirthDate(day.value, month.value, year.value, context.today);
-  // Typing moves on to the next box by itself, and anything but digits is let go quietly.
-  for (const [box, onward] of [[day, month], [month, year], [year, null]] as const) {
-    box.addEventListener("input", () => {
-      box.value = box.value.replace(/\D/g, "");
-      if (onward && box.value.length === box.maxLength) onward.focus();
-      const whole = day.value && month.value && year.value.length === 4;
-      const parsed = check();
-      dateProblem.say(whole && "problem" in parsed ? parsed.problem : null);
-    });
-  }
+  const born = dateBoxes(t("profile.date-label"), context.profile.birthday, () => {
+    const parsed = check();
+    dateProblem.say(born.whole() && "problem" in parsed ? parsed.problem : null);
+  });
+  const check = () => parseBirthDate(...born.parts(), context.today);
   return {
     heading,
     body: [
       h("label", { class: "field stacked" }, h("span", {}, t("profile.name-question")), name),
-      h("div", { class: "field stacked" }, h("span", {}, t("profile.born-question")), h("div", { class: "date-parts", role: "group", "aria-label": t("profile.date-label") }, day, h("span", { class: "quiet" }, "/"), month, h("span", { class: "quiet" }, "/"), year), dateProblem.element),
+      h("div", { class: "field stacked" }, h("span", {}, t("profile.born-question")), born.element, dateProblem.element),
     ],
     ready: async () => {
       if (!name.value.trim()) return t("profile.name-missing");
@@ -309,6 +298,33 @@ function profilePage(context: Context): Page {
       context.profile = await context.client.setProfile(name.value, parsed.day);
       return null;
     },
+  };
+}
+
+/**
+ * A date typed as DD/MM/YYYY in three boxes, with no picker (ADR-0026): the
+ * birth date, and a one-off's due date (ADR-0028). Typing moves on to the
+ * next box by itself, and anything but digits is let go quietly.
+ */
+function dateBoxes(label: string, value: string | null, onInput: () => void): { element: HTMLElement; parts: () => [string, string, string]; whole: () => boolean; empty: () => boolean } {
+  const start = birthDateParts(value);
+  const part = (label: string, placeholder: string, length: number, value: string) =>
+    h("input", { type: "text", inputMode: "numeric", class: `date-part date-part-${length}`, "aria-label": label, placeholder, maxLength: length, value });
+  const day = part(t("profile.day-label"), t("profile.day-placeholder"), 2, start.day);
+  const month = part(t("profile.month-label"), t("profile.month-placeholder"), 2, start.month);
+  const year = part(t("profile.year-label"), t("profile.year-placeholder"), 4, start.year);
+  for (const [box, onward] of [[day, month], [month, year], [year, null]] as const) {
+    box.addEventListener("input", () => {
+      box.value = box.value.replace(/\D/g, "");
+      if (onward && box.value.length === box.maxLength) onward.focus();
+      onInput();
+    });
+  }
+  return {
+    element: h("div", { class: "date-parts", role: "group", "aria-label": label }, day, h("span", { class: "quiet" }, "/"), month, h("span", { class: "quiet" }, "/"), year),
+    parts: () => [day.value, month.value, year.value],
+    whole: () => Boolean(day.value && month.value && year.value.length === 4),
+    empty: () => !day.value && !month.value && !year.value,
   };
 }
 
@@ -683,80 +699,96 @@ async function saveFromCard(context: Context, areaId: string, name: string, made
 const typed = (input: HTMLInputElement) => (input.value.trim() === "" ? Number.NaN : Number(input.value));
 
 /**
- * The fill-in sentence for one card (ADR-0028): only its one or two blanks,
- * each starting at its default, read back through `values()`. "Rate how I
- * did" also asks where the user would put themselves now, and says the
- * target it makes.
+ * The fill-in sentence for one card (ADR-0028): only its blanks, each
+ * starting at its default, read back through `values()`. A blank that can't
+ * be read yet (a due date half typed) is said by `problem()`.
  */
-function cardBlanks(key: CardKey, start: CardValues, changed: () => void): { element: HTMLElement; values: () => CardValues } {
+function cardBlanks(key: CardKey, start: CardValues, changed: () => void): { element: HTMLElement; values: () => CardValues; problem: () => string | null } {
   let values = start;
+  let problem: () => string | null = () => null;
   const set = (next: Partial<CardValues>) => ((values = { ...values, ...next }), changed());
   const number = (label: string, value: number | null, min: number, max: number | null, onSet: (input: HTMLInputElement) => void) => {
     const input = h("input", { type: "number", class: "number", "aria-label": label, value: value === null ? "" : String(value), min: String(min), max: max === null ? null : String(max), step: "1" });
     input.addEventListener("input", () => onSet(input));
     return input;
   };
-  const period = (label: string, options: readonly string[], value: string, onSet: (v: string) => void) =>
-    h("select", { "aria-label": label, onchange: (e: Event) => onSet((e.target as HTMLSelectElement).value) }, options.map((o) => h("option", { value: o, selected: o === value }, o)));
+  const period = (label: string, options: readonly { value: string; text: string }[] | readonly string[], value: string, onSet: (v: string) => void) =>
+    h(
+      "select",
+      { "aria-label": label, onchange: (e: Event) => onSet((e.target as HTMLSelectElement).value) },
+      options.map((o) => (typeof o === "string" ? { value: o, text: o } : o)).map((o) => h("option", { value: o.value, selected: o.value === value }, o.text)),
+    );
   const count = () => number(t("area-goals.count-label"), start.count, key === "less" ? 0 : 1, null, (i) => set({ count: typed(i) }));
   const sentence = (...parts: (Node | string)[]) => h("p", { class: "config" }, ...parts.flatMap((p, i) => (i === 0 ? [p] : [" ", p])));
-  const extra: (Node | null)[] = [];
-  let line: HTMLElement;
+  const lines: HTMLElement[] = [];
   switch (key) {
     case "often":
-      line = sentence(count(), t("area-goals.often-times"), period(t("area-goals.per-label"), CARD_PERIODS.often!, start.per, (per) => set({ per })));
+      lines.push(sentence(count(), t("area-goals.often-times"), period(t("area-goals.per-label"), CARD_PERIODS.often!, start.per, (per) => set({ per }))));
       break;
     case "less":
-      line = sentence(t("area-goals.less-lead"), count(), t("area-goals.less-per"), period(t("area-goals.per-label"), CARD_PERIODS.less!, start.per, (per) => set({ per })));
+      lines.push(sentence(t("area-goals.less-lead"), count(), t("area-goals.less-per"), period(t("area-goals.per-label"), CARD_PERIODS.less!, start.per, (per) => set({ per }))));
       break;
     case "number": {
+      // "[500] [words] per [session]", and per session only, "[4] [sessions] a [week]" (ADR-0028, 2026-12-14).
       const unit = h("input", { type: "text", class: "unit", "aria-label": t("area-goals.number-unit-label"), placeholder: t("area-goals.number-unit-placeholder"), value: start.unit });
       unit.addEventListener("input", () => set({ unit: unit.value }));
-      line = sentence(count(), unit, t("area-goals.number-per-session"), number(t("area-goals.number-sessions-label"), start.sessions, 1, 7, (i) => set({ sessions: typed(i) })), t("area-goals.number-days"));
+      const label = h("input", { type: "text", class: "unit", "aria-label": t("area-goals.number-sessions-name-label"), placeholder: t("area-goals.number-sessions-default"), value: start.sessionsLabel });
+      label.addEventListener("input", () => set({ sessionsLabel: label.value }));
+      const perSession = sentence(
+        number(t("area-goals.number-sessions-label"), start.sessions, 1, null, (i) => set({ sessions: typed(i) })),
+        label,
+        t("area-goals.number-sessions-per"),
+        period(t("area-goals.number-sessions-per-label"), SESSION_PERIODS, start.sessionsPer, (sessionsPer) => set({ sessionsPer })),
+      );
+      perSession.hidden = start.per !== "session";
+      lines.push(
+        sentence(count(), unit, t("area-goals.number-per"), period(t("area-goals.number-per-label"), CARD_PERIODS.number!, start.per, (per) => ((perSession.hidden = per !== "session"), set({ per })))),
+        perSession,
+      );
       break;
     }
     case "show-up":
-      line = sentence(number(t("area-goals.count-label"), start.count, 1, 7, (i) => set({ count: typed(i) })), t("area-goals.show-up-rest"));
+      lines.push(sentence(number(t("area-goals.count-label"), start.count, 1, 7, (i) => set({ count: typed(i) })), t("area-goals.show-up-rest")));
       break;
     case "rate": {
-      const target = h("p", { class: "quiet", "aria-live": "polite" }, targetWords(start.start));
-      const now = number(t("area-goals.rate-start-label"), start.start, 1, 10, (i) => {
-        set({ start: i.value.trim() === "" ? null : typed(i) });
-        target.textContent = targetWords(values.start);
-      });
-      const cadences = [
-        { value: "daily", text: t("area-goals.rate-daily") },
-        { value: "weekly", text: t("area-goals.rate-weekly") },
-      ];
-      line = sentence(
-        t("area-goals.rate-cadence"),
-        h("select", { "aria-label": t("area-goals.rate-cadence-label"), onchange: (e: Event) => set({ cadence: (e.target as HTMLSelectElement).value as CardValues["cadence"] }) }, cadences.map((c) => h("option", { value: c.value, selected: c.value === start.cadence }, c.text))),
+      // Where you are now, on the Signals' gauge; the target is two above, quietly (ADR-0028, 2026-12-14).
+      const cadences = CADENCES.map((value) => ({ value, text: { daily: t("area-goals.rate-daily"), weekly: t("area-goals.rate-weekly"), monthly: t("area-goals.rate-monthly") }[value] }));
+      const now = ledGauge({ label: t("area-goals.rate-start-label"), value: start.start, onChange: (rating) => set({ start: rating }) });
+      lines.push(
+        sentence(period(t("area-goals.rate-cadence-label"), cadences, start.cadence, (cadence) => set({ cadence: cadence as CardValues["cadence"] }))),
+        h("div", { class: "config" }, h("span", {}, t("area-goals.rate-start-label")), now.element),
       );
-      extra.push(h("label", { class: "field stacked" }, h("span", {}, t("area-goals.rate-start-question")), now, h("span", { class: "quiet" }, t("area-goals.rate-start-hint"))), target);
       break;
     }
     case "done": {
-      const due = h("input", { type: "date", "aria-label": t("area-goals.done-label"), value: start.dueOn ?? "" });
-      due.addEventListener("change", () => set({ dueOn: due.value || null }));
-      line = sentence(t("area-goals.done-by"), due);
-      extra.push(h("p", { class: "quiet" }, t("area-goals.done-hint")));
+      const fallback = h("p", { class: "quiet" }, t("area-goals.done-default"));
+      const due = dateBoxes(t("area-goals.done-label"), start.dueOn, () => {
+        fallback.hidden = !due.empty();
+        const parsed = parseDueDate(...due.parts());
+        if ("day" in parsed) set({ dueOn: parsed.day });
+      });
+      fallback.hidden = !due.empty();
+      problem = () => {
+        const parsed = parseDueDate(...due.parts());
+        return "problem" in parsed ? parsed.problem : null;
+      };
+      lines.push(sentence(t("area-goals.done-by"), due.element), fallback);
       break;
     }
   }
-  return { element: h("div", { class: "fill-in" }, line, ...extra), values: () => values };
+  return { element: h("div", { class: "fill-in" }, ...lines), values: () => values, problem: () => problem() };
 }
 
 /**
- * The goals, one area a screen (ADR-0028). At the top, one small optional
- * field picturing the area; below, its goals as small rows, each changed or
- * removed in place. A goal is added in one composer: one sentence, then one
- * of six cards, and only that card's blanks slide in as a fill-in sentence
- * with defaults. No priority and no Elevate here: they have their own
- * optional screens after the focus. An area left with none is watched
- * (ADR-0020).
+ * The goals, one area a screen (ADR-0028): its goals as small rows, each
+ * changed or removed in place, and below, the six cards in one column, one
+ * short row each. Opening a card shows the goal's name and only that card's
+ * blanks, with defaults; one card is open at a time. No priority and no
+ * Elevate here: they have their own optional screens after the focus. An
+ * area left with none is watched (ADR-0020).
  */
 async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {
-  const { client, meeting, years } = context;
+  const { client, meeting } = context;
   let areas = live(await client.listCategories());
   const page = await paged(
     context,
@@ -766,11 +798,7 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
       const area = areas[index];
       if (!area) return { body: [] };
       const name = latest(area)!.name;
-      const prompt = areaPrompt(name, years.planYear);
-      const [answers, goals, tasks, items] = await Promise.all([client.listAnswers(meeting.id), client.listGoals(), client.listTasks(), client.listTrajectory()]);
-      const description = h("textarea", { class: "writing short", rows: 2, "aria-label": prompt, value: answers.find((a) => a.prompt === prompt)?.answer ?? "" });
-      const saveDescription = autosave((value: string) => client.saveAnswer(meeting.id, AREA_BUCKET, prompt, value));
-      description.addEventListener("input", () => saveDescription.change(description.value));
+      const [goals, tasks, items] = await Promise.all([client.listGoals(), client.listTasks(), client.listTrajectory()]);
       const rows: Row[] = [
         ...liveGoals(goals).filter((g) => latest(g)!.categoryId === area.id).map((goal): Row => ({ kind: "goal", goal })),
         ...plannedTasks(tasks, meeting.id).filter((task) => task.versions.at(-1)!.categoryId === area.id).map((task): Row => ({ kind: "task", task })),
@@ -778,61 +806,67 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
       const fiveYear = markText(items, "five-year", area.id) || markText(items, "five-year");
       const stone = nearestStone(items);
 
-      // The composer: one sentence, a card, then that card's blanks.
+      // The composer: the six cards; the open one holds the goal's name and its blanks.
       const slot = h("div", { class: "form-slot" });
-      let open: { sentence: HTMLInputElement } | null = null;
+      let open: { name: HTMLInputElement } | null = null;
       const openComposer = (editing: Row | null) => {
         const was = editing ? (editing.kind === "goal" ? { name: latest(editing.goal)!.name, ...cardOf({ config: latest(editing.goal)!.config }) } : { name: editing.task.versions.at(-1)!.title, ...cardOf({ task: { dueOn: editing.task.versions.at(-1)!.dueOn } }) }) : null;
-        let key: CardKey | null = was?.key ?? null;
+        let key: CardKey | null = null;
         let blanks: ReturnType<typeof cardBlanks> | null = null;
         const problem = note();
-        const sentence = h("input", { type: "text", class: "wide", "aria-label": t("area-goals.sentence-label"), placeholder: t("area-goals.sentence-placeholder"), value: was?.name ?? "" });
-        const blanksSlot = h("div", {});
-        const meaning = h("p", { class: "meaning", "aria-live": "polite" });
-        const drawMeaning = () => (meaning.textContent = key && blanks ? whatHundredMeans(sentence.value, cardGoal(key, blanks.values())) : "");
+        // One name field, carried into whichever card is open, so switching cards keeps what was typed.
+        const goalName = h("input", { type: "text", class: "wide", "aria-label": t("area-goals.name-label"), placeholder: t("area-goals.name-placeholder"), value: was?.name ?? "" });
         const cards = h("div", { class: "kind-cards", role: "group", "aria-label": t("area-goals.cards-label") });
         const drawCards = () =>
           fill(
             cards,
-            GOAL_CARDS.map((c) =>
-              h(
+            GOAL_CARDS.map((c) => {
+              const isOpen = c.key === key;
+              const row = h(
                 "button",
-                { type: "button", class: "kind-card", "aria-pressed": String(c.key === key), onclick: () => pick(c.key) },
+                { type: "button", class: "kind-card", "aria-expanded": String(isOpen), onclick: () => (isOpen ? close() : pick(c.key)) },
                 icon(CARD_ICONS[c.key]),
                 h("span", { class: "choice-text" }, c.name),
-                h("span", { class: "choice-detail" }, `“${c.example}”`),
-              ),
-            ),
+                icon(isOpen ? ChevronUp : ChevronDown),
+              );
+              if (!isOpen || !blanks) return row;
+              const section = h(
+                "div",
+                { class: "kind-card-section" },
+                goalName,
+                blanks.element,
+                h(
+                  "div",
+                  { class: "actions" },
+                  rows.length > 0 || editing ? button(t("area-goals.cancel"), () => (slot.replaceChildren(addButton()), (open = null)), { className: "button quiet" }) : null,
+                  button(t("area-goals.save"), () => undefined, { icon: Plus, iconOnly: true, type: "submit", className: "icon-button" }),
+                ),
+                problem.element,
+              );
+              return h("div", { class: "kind-card-open" }, row, section);
+            }),
           );
         const pick = (picked: CardKey, start: CardValues = cardDefaults(picked)) => {
           key = picked;
-          blanks = cardBlanks(picked, start, drawMeaning);
-          blanksSlot.replaceChildren(blanks.element);
-          drawCards();
-          drawMeaning();
+          blanks = cardBlanks(picked, start, () => problem.say(null));
           problem.say(null);
+          drawCards();
+          queueMicrotask(() => goalName.focus());
         };
-        sentence.addEventListener("input", drawMeaning);
-        const form = h(
-          "form",
-          { class: "goal-composer" },
-          h("label", { class: "field stacked" }, h("span", {}, t("area-goals.sentence-label")), sentence),
-          h("div", { class: "field stacked" }, h("span", {}, t("area-goals.cards-label")), cards),
-          blanksSlot,
-          meaning,
-          h(
-            "div",
-            { class: "actions" },
-            rows.length > 0 || editing ? button(t("area-goals.cancel"), () => (slot.replaceChildren(addButton()), (open = null)), { className: "button quiet" }) : null,
-            button(t("area-goals.save"), () => undefined, { icon: Plus, type: "submit" }),
-          ),
-          problem.element,
-        );
+        const close = () => {
+          key = null;
+          blanks = null;
+          problem.say(null);
+          drawCards();
+        };
+        const form = h("form", { class: "goal-composer" }, cards);
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
-          const words = sentence.value.trim();
+          if (!key || !blanks) return;
+          const words = goalName.value.trim();
           if (!words) return problem.say(t("area-goals.write-it"));
-          if (!key || !blanks) return problem.say(t("area-goals.pick-card"));
+          const issue = blanks.problem();
+          if (issue) return problem.say(issue);
           try {
             await saveFromCard(context, area.id, words, cardGoal(key, blanks.values()), editing);
             open = null;
@@ -844,20 +878,19 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
         if (was) pick(was.key, was.values);
         else drawCards();
         slot.replaceChildren(form);
-        open = { sentence };
-        if (editing || rows.length > 0) queueMicrotask(() => sentence.focus());
+        open = { name: goalName };
       };
       const addButton = () => button(rows.length > 0 ? t("area-goals.add-another") : t("area-goals.add-goal"), () => openComposer(null), { icon: Plus, className: "button quiet" });
 
       const rowItem = (row: Row) => {
-        const [label, detail, meaning, remove] =
+        const [label, detail, remove] =
           row.kind === "goal"
-            ? [latest(row.goal)!.name, describeConfig(latest(row.goal)!.config), whatHundredMeans(latest(row.goal)!.name, { config: latest(row.goal)!.config }), () => removeGoal(context, row.goal)]
-            : [row.task.versions.at(-1)!.title, t("common.one-off"), whatHundredMeans(row.task.versions.at(-1)!.title, { task: { dueOn: row.task.versions.at(-1)!.dueOn } }), () => removeTask(context, row.task)];
+            ? [latest(row.goal)!.name, describeConfig(latest(row.goal)!.config), () => removeGoal(context, row.goal)]
+            : [row.task.versions.at(-1)!.title, t("common.one-off"), () => removeTask(context, row.task)];
         return h(
           "li",
           { class: "plan-item" },
-          h("span", {}, label, h("span", { class: "entry-detail" }, ` ${detail}`), h("span", { class: "meaning" }, meaning)),
+          h("span", {}, label, h("span", { class: "entry-detail" }, ` ${detail}`)),
           button(t("area-goals.change", { what: label }), () => openComposer(row), { icon: Pencil, iconOnly: true, className: "icon-button" }),
           button(t("common.remove", { what: label }), async () => (await remove(), redraw()), { icon: X, iconOnly: true, className: "icon-button" }),
         );
@@ -868,21 +901,17 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
         body: [
           h("p", { class: "progress" }, areaProgress(index, areas.length)),
           h("h2", {}, name),
-          h("label", { class: "field stacked" }, h("span", {}, prompt), description, h("span", { class: "quiet" }, t("area-goals.description-hint"))),
           h(
             "div",
             { class: "quotes" },
             fiveYear ? quoted(markText(items, "five-year", area.id) ? t("goals.five-year-mark-for", { area: name }) : MARK_WORDS["five-year"], fiveYear) : null,
             stone ? quoted(t("goals.nearest-stone"), stone) : null,
           ),
-          h("p", { class: "script" }, script(context, "area-goals")[0] ?? ""),
           rows.length > 0 ? h("ul", { class: "plan-list" }, rows.map(rowItem)) : null,
-          rows.length > 0 ? h("p", { class: "quiet goal-count" }, goalCountWords(rows.length)) : null,
           slot,
         ],
-        save: saveDescription.flush,
-        // A sentence typed and not kept would be lost on the way: said, not dropped.
-        ready: async () => (open && open.sentence.value.trim() ? t("area-goals.unsaved") : null),
+        // A name typed and not kept would be lost on the way: said, not dropped.
+        ready: async () => (open && open.name.value.trim() ? t("area-goals.unsaved") : null),
       };
     },
     goTo,

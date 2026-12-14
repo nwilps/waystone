@@ -12,7 +12,7 @@
  * Before the first meeting is finished there is nothing to log yet, so it
  * shows only that, and an empty Signals section.
  */
-import { daysOf, weekSpanOf, type Day } from "../../../src/scoring/days.ts";
+import { daysOf, monthSpanOf, weekSpanOf, type Day, type Span } from "../../../src/scoring/days.ts";
 import type { CheckInValue } from "../../../src/scoring/types.ts";
 import type { Client } from "../data/client.ts";
 import type { Goal, GoalVersion, Task } from "../data/types.ts";
@@ -38,10 +38,9 @@ export interface CheckInPanel {
   refresh(): Promise<void>;
 }
 
-/** The day a weekly rating is kept on: the first day of the week the goal is tracked. */
-function weeklyAnchor(goal: Goal, day: Day): Day {
-  const week = weekSpanOf(day);
-  return daysOf(week).find((d) => activeOn(goal, d)) ?? day;
+/** The day a weekly or monthly rating is kept on: the first day of the week or month the goal is tracked. */
+function ratingAnchor(goal: Goal, span: Span, day: Day): Day {
+  return daysOf(span).find((d) => activeOn(goal, d)) ?? day;
 }
 
 export function checkInPanel(options: { client: Client; day: Day; showCounts: boolean; onboarded?: boolean; split?: boolean; onChange?: () => void }): CheckInPanel {
@@ -64,12 +63,13 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       return;
     }
     const week = weekSpanOf(day);
+    const month = monthSpanOf(day);
     const [categories, goals, signals, tasks, checkIns, ratings, settings] = await Promise.all([
       client.listCategories(),
       client.listGoals(),
       client.listSignals(),
       client.listTasks(),
-      client.listCheckIns(week.start, week.end),
+      client.listCheckIns(week.start < month.start ? week.start : month.start, week.end > month.end ? week.end : month.end),
       client.listSignalRatings(day, day),
       client.getSettings(),
     ]);
@@ -88,8 +88,9 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
 
     const goalRow = (goal: Goal, version: GoalVersion) => {
       const config = version.config;
-      const weekly = config.style === "rating" && config.cadence === "weekly";
-      const target = weekly ? weeklyAnchor(goal, day) : day;
+      const cadence = config.style === "rating" ? config.cadence : "daily";
+      const span = cadence === "monthly" ? month : week;
+      const target = cadence === "daily" ? day : ratingAnchor(goal, span, day);
       const value = values.get(`${goal.id} ${target}`);
       const log = (v: CheckInValue) => changed(() => client.logCheckIn(goal.id, target, v));
       let input: HTMLElement;
@@ -133,16 +134,16 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       }
       let count: string | null = null;
       if (options.showCounts) {
-        const goalValues = new Map(daysOf(week).flatMap((d) => {
+        const goalValues = new Map(daysOf(span).flatMap((d) => {
           const v = values.get(`${goal.id} ${d}`);
           return v ? [[d, v] as const] : [];
         }));
-        count = formatWeekCount(weekCount(config, goalValues, week));
+        count = formatWeekCount(weekCount(config, goalValues, span));
       }
       const row = h(
         "li",
         { class: value ? "entry logged" : "entry" },
-        h("div", { class: "entry-name" }, h("span", {}, version.name), h("span", { class: "entry-detail" }, weekly ? t("check-in.this-week") : describeConfig(config))),
+        h("div", { class: "entry-name" }, h("span", {}, version.name), h("span", { class: "entry-detail" }, cadence === "weekly" ? t("check-in.this-week") : cadence === "monthly" ? t("check-in.this-month") : describeConfig(config))),
         input,
         count ? h("span", { class: "entry-count" }, count) : null,
       );

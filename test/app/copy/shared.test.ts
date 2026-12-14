@@ -138,6 +138,9 @@ const WORDS: readonly Row[] = [
   ["styles.sessions-many", { sessions: "3" }],
   ["styles.vague", { sessions: "3 sessions a week" }],
   ["styles.concrete", { amount: "500 pages", per: "session", sessions: "3 sessions a week" }],
+  ["styles.concrete-sessions", { amount: "5 miles", count: "6", sessions: "runs", per: "month" }],
+  ["styles.concrete-total", { amount: "100 pushups", per: "day" }],
+  ["styles.sessions-label", {}],
   ["styles.rating", { cadence: "daily", target: 8 }],
   // inputs
   ["inputs.one-less", { label: "glasses" }],

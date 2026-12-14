@@ -400,6 +400,15 @@ at most {limit} a {per}
 [styles.concrete]
 {amount} a {per}, {sessions}
 
+[styles.concrete-sessions]
+{amount} each, {count} {sessions} a {per}
+
+[styles.concrete-total]
+{amount} a {per}
+
+[styles.sessions-label]
+sessions
+
 [styles.rating]
 rated {cadence}, aiming for {target}
 

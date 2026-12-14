@@ -1689,24 +1689,32 @@ button.day-future {
   border-radius: var(--radius);
 }
 
+/*
+ * The goal cards (ADR-0028, 2026-12-14): one column, each a short row the
+ * full width; the open one shows its section beneath it, one open at a time.
+ */
 .kind-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--width-field), 1fr));
-  gap: var(--space-small);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
 }
 
 .kind-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-tight);
-  padding: var(--space-gap);
+  align-items: center;
+  gap: var(--space-small);
+  width: 100%;
+  padding: var(--space-tight) var(--space-gap);
   border: var(--border-width) solid var(--colour-border);
   border-radius: var(--radius);
   background: none;
   color: var(--colour-text);
   text-align: start;
   cursor: pointer;
+}
+
+.kind-card .choice-text {
+  flex: 1;
 }
 
 .kind-card:hover,
@@ -1719,19 +1727,37 @@ button.day-future {
   font-size: var(--size-small);
 }
 
-.kind-card[aria-pressed="true"] {
+.kind-card[aria-pressed="true"],
+.kind-card[aria-expanded="true"] {
   border-color: var(--colour-accent);
-  border-width: var(--focus-width);
 }
 
-/* The goals, one area a screen (ADR-0028): one sentence, a card, then its blanks. */
+.kind-card-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.kind-card-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: 0 var(--space-gap) var(--space-small);
+  animation: rise var(--duration-felt) ease-out both;
+}
+
+.kind-card-section .actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+/* The goals, one area a screen (ADR-0028): the cards, and the open one's name and blanks. */
 .goal-composer {
   display: flex;
   flex-direction: column;
   gap: var(--space-gap);
-  padding: var(--space-gap);
-  border: var(--border-width) solid var(--colour-border);
-  border-radius: var(--radius);
 }
 
 .fill-in {
@@ -1747,6 +1773,11 @@ button.day-future {
   align-items: center;
   gap: var(--space-small);
   margin: 0;
+}
+
+/* "Hit a number": the sessions line, shown only per session. */
+.fill-in .config[hidden] {
+  display: none;
 }
 
 /* Order what matters (ADR-0028): three groups a goal can be dragged between. */

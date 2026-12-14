@@ -4,7 +4,8 @@
  */
 import { daysOf, type Day, type Span } from "../../../src/scoring/days.ts";
 import { field } from "../../../src/scoring/styles/shared.ts";
-import type { CheckInValue, StyleConfig } from "../../../src/scoring/types.ts";
+import { concretePlan } from "../../../src/scoring/styles/qualitative.ts";
+import type { CheckInValue, ConcreteQualitativeConfig, StyleConfig } from "../../../src/scoring/types.ts";
 import { copyFrom } from "./copy.ts";
 import { weeklyAmount } from "./styles.ts";
 
@@ -38,7 +39,7 @@ export function weekCount(
     }
     case "qualitative":
       if (config.kind === "concrete") {
-        return { done: sum("amount"), target: weeklyAmount(config), kind: "of", unit: config.unit?.trim() ?? "" };
+        return { done: sum("amount"), target: weeklyTarget(config), kind: "of", unit: config.unit?.trim() ?? "" };
       } else {
         const sessions = days.filter((day) => {
           const value = values.get(day);
@@ -48,11 +49,23 @@ export function weekCount(
       }
     case "rating": {
       const rated = days.filter((day) => field(values.get(day), "rating") !== undefined).length;
+      // Rated monthly, the values given are the month's (`check-in.ts`).
       return config.cadence === "daily"
         ? { done: rated, target: 7, kind: "rated", unit: "days" }
-        : { done: Math.min(rated, 1), target: 1, kind: "rated", unit: "week" };
+        : { done: Math.min(rated, 1), target: 1, kind: "rated", unit: config.cadence === "weekly" ? "week" : "month" };
     }
   }
+}
+
+/**
+ * A number goal's target for the week: as before for one set as sessions a
+ * week; for one set by the day or the week (ADR-0028), what the week holds;
+ * for a month or a quarter, none, like a habit counted by the month.
+ */
+function weeklyTarget(config: ConcreteQualitativeConfig): number | null {
+  if (config.sessionsPerWeek !== undefined) return weeklyAmount(config);
+  const plan = concretePlan(config);
+  return plan.per === "week" ? plan.total : plan.per === "day" ? plan.total * 7 : null;
 }
 
 const n = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 1 });
@@ -62,6 +75,7 @@ export function formatWeekCount(count: WeekCount): string {
   const unit = count.unit ? ` ${count.unit}` : "";
   if (count.kind === "rated") {
     if (count.unit === "week") return count.done > 0 ? t("week-counts.rated-this-week") : t("week-counts.not-rated-this-week");
+    if (count.unit === "month") return count.done > 0 ? t("week-counts.rated-this-month") : t("week-counts.not-rated-this-month");
     return t("week-counts.rated-days", { done: count.done, target: String(count.target) });
   }
   if (count.kind === "limit") {
