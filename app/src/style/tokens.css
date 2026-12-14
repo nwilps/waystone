@@ -113,11 +113,10 @@
   /* A date's year, a shade dimmer than the day it ends. */
   --colour-date-year: #a39887;
   /*
-   * The LED gauge (ui/led-gauge.ts): lit bars glowing on a dark well, like an
+   * The LED gauge (ui/led-gauge.ts): lit bars with a faint glow, like an
    * audio level meter, red on the left through yellow to green. An unlit bar
    * is a dim version of its own colour, never grey.
    */
-  --colour-led-well: #2a251f;
   --colour-led-red: #f0583f;
   --colour-led-red-dim: #5e2c23;
   --colour-led-yellow: #f4c53a;
@@ -139,15 +138,23 @@
   --size-title: 27px;
   /* The reading face sits a touch larger: questions, memories, answers. */
   --size-reading: 17px;
-  /* The ASCII title: never larger than this, smaller to fit its lane. Before
-     the visual pass it was 16px at most, fitted to a 976px header: about 13.6px. */
-  --size-title-art-max: 18px;
+  /* The ASCII title: this size, smaller only where its lane is too narrow
+     for it (Noah, 2026-12-13: about two thirds of the 18px it had grown to). */
+  --size-title-art: 12px;
   /* A monospace glyph's width over its font size (about 0.6), with room spare. */
   --glyph-width: 0.62;
   --leading-body: 1.5;
   --leading-reading: 1.6;
   --leading-title: 1.2;
   --leading-title-art: 1.15;
+  /*
+   * Where the ASCII title's ink starts below its box's top, and how far it
+   * reaches past its bottom. ui/title.ts measures both for the face the
+   * system gives; these are the middle of common monospace faces, for until
+   * it has (the top line is all underscores, low in their line).
+   */
+  --title-art-ink-top: 1em;
+  --title-art-ink-bottom: -0.08em;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 650;
@@ -205,15 +212,16 @@
    * The dashboard's layout, for a window 1100px wide and more: the title's
    * lane across the top; Next meeting, the memory and Signals down the left
    * (Signals taking the height left over); Today in the middle; then Tasks
-   * and the quarter, each a full-height column. Pills along the bottom. Each
+   * and the quarter, each a full-height column, down to the window's bottom
+   * margin. The pills sit at the lane's right end, over the calendar. Each
    * card scrolls inside itself. Smaller windows below.
    */
   --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr) var(--width-dashboard-side) var(--width-dashboard-side);
-  --dashboard-rows: auto auto auto minmax(var(--height-panel-min), 1fr) auto;
-  --dashboard-areas: "brand brand brand brand" "meeting today tasks calendar" "memory today tasks calendar" "signals today tasks calendar" "pills pills pills pills";
+  --dashboard-rows: auto auto auto minmax(var(--height-panel-min), 1fr);
+  --dashboard-areas: "brand brand brand brand" "meeting today tasks calendar" "memory today tasks calendar" "signals today tasks calendar";
+  --dashboard-pills-area: brand;
   --dashboard-height: 100vh;
   --dashboard-panel-overflow: auto;
-  --pills-position: static;
   --height-panel-min: 120px;
 
   /* A meeting's slide: Back, the card, Continue, side by side. */
@@ -253,8 +261,9 @@
   --width-led: 5px;
   --height-led: 16px;
   --space-led: 3px;
-  --space-led-well: 4px;
-  --size-led-glow: 4px;
+  /* A lit bar's glow: small and faint, a hint of light rather than a halo. */
+  --size-led-glow: 2px;
+  --strength-led-glow: 35%;
   --width-led-number: 2ch;
   --size-felt-mark-dot: 8px;
 
@@ -293,7 +302,6 @@
   --colour-day-empty: #37312a;
   --colour-shade: #0b0a08b3;
   --colour-date-year: #6f6658;
-  --colour-led-well: #141210;
   --colour-led-red: #ff5f45;
   --colour-led-red-dim: #4a241d;
   --colour-led-yellow: #ffd04a;
@@ -310,7 +318,7 @@
  * Smaller windows. Under 1400px Today narrows: less room inside it, and a
  * smaller date. Medium: two columns, the calendar under the tasks. Narrow: one column.
  * Short: the cards keep their places but grow, and the dashboard scrolls.
- * Wherever the dashboard scrolls, the pills stay in reach at the bottom.
+ * Under 1100px the pills have a row of their own above the title, at its right.
  */
 @media (max-width: 1399px) {
   :root {
@@ -323,15 +331,15 @@
   :root {
     --dashboard-height: auto;
     --dashboard-panel-overflow: visible;
-    --pills-position: sticky;
   }
 }
 
 @media (max-width: 1099px) {
   :root {
     --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr);
-    --dashboard-rows: auto auto auto auto auto 1fr auto;
-    --dashboard-areas: "brand brand" "meeting today" "memory today" "signals today" "tasks today" "calendar today" "pills pills";
+    --dashboard-rows: auto auto auto auto auto auto 1fr;
+    --dashboard-areas: "pills pills" "brand brand" "meeting today" "memory today" "signals today" "tasks today" "calendar today";
+    --dashboard-pills-area: pills;
   }
 }
 
@@ -339,7 +347,7 @@
   :root {
     --dashboard-columns: minmax(0, 1fr);
     --dashboard-rows: auto;
-    --dashboard-areas: "brand" "meeting" "today" "memory" "signals" "tasks" "calendar" "pills";
+    --dashboard-areas: "pills" "brand" "meeting" "today" "memory" "signals" "tasks" "calendar";
     --slide-columns: 1fr 1fr;
     --slide-rows: minmax(0, 1fr) auto;
     --slide-areas: "panel panel" "back onward";

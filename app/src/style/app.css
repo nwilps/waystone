@@ -367,9 +367,9 @@ textarea.writing {
 /* The title: a placeholder for Noah's ASCII art (ui/title.ts). */
 
 /*
- * The title takes the header's full width, and its art is sized to fit it:
- * the container's width over the art's columns, each about one glyph wide.
- * `--title-columns` is set from the art itself in title.ts.
+ * The title is one fixed size, made smaller only where the header is too
+ * narrow for it: the container's width over the art's columns, each about one
+ * glyph wide. `--title-columns` is set from the art itself in title.ts.
  */
 .title-art {
   min-width: 0;
@@ -380,10 +380,13 @@ textarea.writing {
 .title-art-text {
   margin: 0;
   font-family: monospace;
-  font-size: min(var(--size-title-art-max), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
+  font-size: min(var(--size-title-art), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
   font-weight: var(--weight-regular);
   letter-spacing: normal;
   line-height: var(--leading-title-art);
+  /* The box hugs the ink, so the space around the art is the space you see:
+     pulled up to where the ink starts, and ending where it ends (ui/title.ts). */
+  margin-block: calc(-1 * var(--title-art-ink-top)) var(--title-art-ink-bottom);
   white-space: pre;
   color: var(--colour-title);
 }
@@ -436,13 +439,14 @@ textarea.writing {
   gap: var(--space-small);
 }
 
-/* The title's lane: the art at its full height, with nothing else in it. */
+/* The title's lane: the art at its full height, its ink as far from the
+   window's top as from the cards under it. */
 .brand {
   grid-area: brand;
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  padding: var(--space-small) var(--space-small) 0;
+  padding: 0 var(--space-small);
 }
 
 .meeting-panel,
@@ -457,6 +461,27 @@ textarea.writing {
 .meeting-panel {
   grid-area: meeting;
   align-self: start;
+}
+
+/*
+ * The narrow columns are exactly the calendar's width, and a scrollbar inside
+ * one would take its right-hand side: the card would look narrower than the
+ * rest. They scroll as the calendar does, by wheel, touch and keys, with none.
+ */
+.meeting-panel,
+.memory-panel,
+.signals-panel,
+.tasks-panel,
+.calendar {
+  scrollbar-width: none;
+}
+
+.meeting-panel::-webkit-scrollbar,
+.memory-panel::-webkit-scrollbar,
+.signals-panel::-webkit-scrollbar,
+.tasks-panel::-webkit-scrollbar,
+.calendar::-webkit-scrollbar {
+  display: none;
 }
 
 /* The lane and Next meeting never give up height to the cards under them. */
@@ -552,14 +577,18 @@ textarea.writing {
   color: var(--colour-muted);
 }
 
+/* Past and Settings, icons only, at the top right: over the calendar where
+   the title's lane is wide, on a row of their own where it isn't. */
 .pills {
-  grid-area: pills;
-  position: var(--pills-position);
-  bottom: var(--space-panels);
+  grid-area: var(--dashboard-pills-area);
+  justify-self: end;
+  align-self: start;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-gap);
+  gap: var(--space-small);
+}
+
+.pills .pill {
+  padding: var(--space-small);
 }
 
 .pills .dev-slot:empty {
@@ -653,12 +682,33 @@ textarea.writing {
   font-size: var(--size-small);
 }
 
-.session,
-.task {
+.session {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-small);
+}
+
+/* A task is its own words: press them to mark it done, struck through and
+   dimmed, and again to open it. */
+.task {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--colour-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: color var(--duration-hover) ease-out;
+}
+
+.task:hover {
+  color: var(--colour-accent);
+}
+
+.task[aria-checked="true"] {
+  color: var(--colour-faint);
+  text-decoration: line-through;
 }
 
 /* The check-in calendar: completeness only (ADR-0015). One tall card, the
@@ -667,17 +717,10 @@ textarea.writing {
 
 .calendar {
   grid-area: calendar;
-  /* Its column is exactly a week wide plus the card's padding: a scrollbar
-     would crowd the days, so the quarter scrolls without one. */
-  scrollbar-width: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-small);
-}
-
-.calendar::-webkit-scrollbar {
-  display: none;
 }
 
 .calendar-header {
@@ -1419,8 +1462,8 @@ button.day-future {
 }
 
 /*
- * The LED gauge (ui/led-gauge.ts): narrow rounded bars on a dark well, lit
- * up to the value with a soft glow; the rest dim in their own colour.
+ * The LED gauge (ui/led-gauge.ts): narrow rounded bars straight on the card,
+ * lit up to the value with a faint glow; the rest dim in their own colour.
  */
 .led-gauge {
   display: inline-flex;
@@ -1436,9 +1479,6 @@ button.day-future {
 .led-bars {
   display: flex;
   gap: var(--space-led);
-  padding: var(--space-led-well);
-  background: var(--colour-led-well);
-  border-radius: var(--radius);
 }
 
 .led {
@@ -1468,7 +1508,7 @@ button.day-future {
 
 .led.lit {
   background: var(--led-on);
-  box-shadow: 0 0 var(--size-led-glow) var(--led-on);
+  box-shadow: 0 0 var(--size-led-glow) color-mix(in srgb, var(--led-on) var(--strength-led-glow), transparent);
 }
 
 .led-number {

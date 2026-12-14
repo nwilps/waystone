@@ -10,7 +10,8 @@
 as the quarter's three months.*
 
 *Revised in place by Noah, 2026-12-13: the dashboard's columns, the panels' plus buttons, the Signals
-gauge and the way dates are written (below).*
+gauge and the way dates are written (below). Followed up the same day (round 3 follow-up): the title,
+the pills, tasks done by pressing their words, and the cards reaching the bottom.*
 
 **The dashboard is the home screen:** today's check-in, goals by category with this week's plain
 counts only (ADR-0010), Signals to rate, and a countdown to the next meeting. Fast and plain on
@@ -52,6 +53,22 @@ keys. The gauge (`app/src/ui/led-gauge.ts`) is made to be reused, for meetings' 
 **Dates (Noah, 2026-12-13).** Written in full as "Sunday, December 13th 2026", the year a shade
 dimmer where the date stands alone (Today's heading), and as "December 24th" without the year (the
 countdown, due dates). One helper writes them: `app/src/logic/dates-format.ts`.
+
+**Round 3 follow-up (Noah, 2026-12-13).**
+
+- **One width, seen as one.** The narrow cards (Next meeting, the memory, Signals, Tasks, the
+  calendar) scroll without a scrollbar, as the calendar already did: a scrollbar inside one took its
+  right-hand side, so it looked narrower than the rest.
+- **The title** is one fixed size (`--size-title-art`, 12px), smaller only where its lane is too
+  narrow. Its box is trimmed to its ink (`app/src/logic/title-ink.ts`), so the space above the art
+  is the page's margin, the same as the space below it.
+- **Past and Settings** are icons only (their words are the tooltip and the label), at the top
+  right of the title's lane, over the calendar. Under 1100px wide they have a row of their own
+  above the title.
+- **The cards reach the window's bottom margin,** now that nothing sits under them.
+- **Signals' gauge** sits straight on the card, with no well, and its lit bars glow faintly.
+- **A task is its words:** pressing them marks it done, struck through and dimmed, and moves it under
+  Completed at the bottom of Tasks; pressing again opens it. No checkbox.
 
 **Branding.** Noah will make an ASCII "WAYSTONE" title, as in Write-ist, and it should sit well in
 the layout.

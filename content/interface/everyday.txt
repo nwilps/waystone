@@ -103,6 +103,9 @@ No Signals yet.
 [check-in.no-tasks]
 No open tasks.
 
+[check-in.tasks-completed]
+Completed
+
 [check-in.amount]
 amount
 

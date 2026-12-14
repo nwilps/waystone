@@ -226,7 +226,7 @@ describe("the interface, end to end", () => {
     expect(days.some((d) => /day-(full|partial|empty)\b/.test(d.className))).toBe(false);
     expect(calls).not.toContain("list_check_ins");
     // The layout (docs/design/visual-pass.md): the title alone in its lane with no card of its own,
-    // no welcome line, the cards, the quarter's three months in one card, and the pills along the bottom.
+    // no welcome line, the cards, the quarter's three months in one card, and the pills at the top right, icons only.
     expect($(".brand .title-art")).not.toBeNull();
     expect($(".brand").children).toHaveLength(1);
     expect($(".brand").classList.contains("panel")).toBe(false);
@@ -240,7 +240,9 @@ describe("the interface, end to end", () => {
     expect($$(".calendar .weekday")).toHaveLength(7);
     expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["October 2026", "November 2026", "December 2026"]);
     expect($(".calendar-header h2").textContent).toBe("Q4 2026");
-    expect($$(".pills button").map((b) => b.textContent)).toEqual([everyday("dashboard.past"), everyday("dashboard.settings")]);
+    expect($$(".pills button").map((b) => b.getAttribute("aria-label"))).toEqual([everyday("dashboard.past"), everyday("dashboard.settings")]);
+    expect($$(".pills button").map((b) => [b.textContent, b.title, !!b.querySelector("svg")])).toEqual([["", everyday("dashboard.past"), true], ["", everyday("dashboard.settings"), true]]);
+    expect($(".dashboard > .brand").nextElementSibling!.classList.contains("pills")).toBe(true);
     expect($(".dashboard").classList.contains("opening")).toBe(true);
     await clickText(everyday("calendar.later"));
     expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["January 2027", "February 2027", "March 2027"]);
@@ -832,6 +834,27 @@ describe("the interface, end to end", () => {
     // It shows in the Tasks card, under its area, not in Today's.
     expect($(".tasks-panel .task").textContent).toBe("File the taxes");
     expect($(".today-panel .task")).toBeNull();
+    // A task is its words: pressing them marks it done, under Completed at the bottom; pressing again opens it.
+    const taskButton = () => $(".tasks-panel .task") as HTMLButtonElement;
+    expect(taskButton().tagName).toBe("BUTTON");
+    expect(taskButton().getAttribute("role")).toBe("checkbox");
+    expect(taskButton().getAttribute("aria-checked")).toBe("false");
+    expect($$(".tasks-panel input")).toHaveLength(0);
+    expect($(".tasks-panel .tasks-completed")).toBeNull();
+    taskButton().focus();
+    taskButton().click();
+    await tick();
+    expect(taxes().versions.at(-1)).toMatchObject({ status: "done", doneOn: "2027-01-05" });
+    expect(taskButton().getAttribute("aria-checked")).toBe("true");
+    expect(taskButton().closest(".tasks-completed")).not.toBeNull();
+    expect($(".tasks-completed h3").textContent).toBe(everyday("check-in.tasks-completed"));
+    expect($(".tasks-panel > .check-in > :first-child").textContent).toBe(everyday("check-in.no-tasks"));
+    expect(document.activeElement).toBe(taskButton());
+    taskButton().click();
+    await tick();
+    expect(taxes().versions.at(-1)).toMatchObject({ status: "open", doneOn: null });
+    expect(taskButton().getAttribute("aria-checked")).toBe("false");
+    expect($(".tasks-panel .tasks-completed")).toBeNull();
     // A memory added from the dashboard: no meeting, this year to start.
     await clickText(everyday("memories.add"));
     type($("dialog[open] textarea") as HTMLTextAreaElement, "First snow on the hills");

@@ -3,8 +3,8 @@
  * plain counts (ADR-0010), the countdown to the next meeting, a memory of
  * the day (ADR-0024), the day's Signals and tasks, and the check-in
  * calendar, each on a panel (docs/design/visual-pass.md). Settings and the
- * Past view open as dialogs; the plus on the memory, Signals and Tasks panels
- * opens the dialog that adds one.
+ * Past view open as dialogs, from two icons at the top right; the plus on the
+ * memory, Signals and Tasks panels opens the dialog that adds one.
  *
  * A fresh install opens here too (ADR-0017). Until the first meeting (the
  * onboarding, ADR-0012) is finished, the check-in, Signals, tasks
@@ -126,6 +126,14 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         backupProblem ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(backupProblem)) : null,
         import.meta.env.DEV ? previewNote(back) : null, // DEV-TOOLS (ADR-0031): temporary; nothing unless previewing.
       ),
+      // Past and Settings, icons only, at the top right.
+      h(
+        "nav",
+        { class: "pills" },
+        button(t("dashboard.past"), () => pastDialog(client), { icon: History, iconOnly: true, className: "pill" }),
+        button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, iconOnly: true, className: "pill" }),
+        devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
+      ),
       // Down the left: Next meeting, the memory, Signals. Then Today, Tasks and the quarter.
       panel(t("dashboard.next-meeting"), [h("div", { class: "meeting-call" }, call), problem.element], { className: "meeting-panel" }),
       // One memory a day, and a way to add one any time (ADR-0024).
@@ -146,13 +154,6 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         plus: adding ? { label: t("dashboard.add-task"), onClick: () => void addTaskDialog(client, today, refreshAll) } : null,
       }),
       calendar.element,
-      h(
-        "nav",
-        { class: "pills" },
-        button(t("dashboard.past"), () => pastDialog(client), { icon: History, className: "pill" }),
-        button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, className: "pill" }),
-        devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
-      ),
     ),
   );
 }

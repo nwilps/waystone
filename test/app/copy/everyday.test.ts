@@ -49,6 +49,7 @@ const PLAIN: readonly string[] = [
   "check-in.signal-explained",
   "check-in.signal-offer",
   "check-in.suggested-label",
+  "check-in.tasks-completed",
   "check-in.start-rating",
   "check-in.not-now",
   "week-counts.sessions",

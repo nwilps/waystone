@@ -7,7 +7,8 @@
  * Used for today on the dashboard (with this week's plain counts, ADR-0010)
  * and for any past day in the calendar's dialog (without them, ADR-0016).
  * On the dashboard the Signals and the tasks have panels of their own: with
- * `split`, they go in `signals` and `tasks` instead of under the goals.
+ * `split`, they go in `signals` and `tasks` instead of under the goals, the
+ * tasks done today together under Completed at the bottom.
  * Before the first meeting is finished there is nothing to log yet, so it
  * shows only that, and an empty Signals section.
  */
@@ -149,11 +150,12 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       return row;
     };
 
+    // A task is its words: pressing them marks it done, and pressing them again opens it.
     const taskRow = (task: Task) => {
       const version = task.versions.at(-1)!;
       const done = version.status === "done";
-      const box = h("input", { type: "checkbox", checked: done, "aria-label": version.title });
-      box.addEventListener("change", () =>
+      const toggle = h("button", { type: "button", class: "task", role: "checkbox", "aria-checked": String(done), "data-task": task.id }, version.title);
+      toggle.addEventListener("click", () =>
         changed(() =>
           client.saveTaskVersion({
             taskId: task.id,
@@ -162,22 +164,22 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
             priority: version.priority,
             quarter: version.quarter,
             dueOn: version.dueOn,
-            status: box.checked ? "done" : "open",
-            doneOn: box.checked ? day : null,
+            status: done ? "open" : "done",
+            doneOn: done ? null : day,
           }),
         ),
       );
-      return h("li", { class: done ? "entry logged" : "entry" }, h("label", { class: "task" }, box, h("span", {}, version.title)), version.dueOn ? h("span", { class: "entry-detail" }, t("check-in.due", { date: nearDate(version.dueOn, day) })) : null);
+      return h("li", { class: done ? "entry logged" : "entry" }, toggle, version.dueOn ? h("span", { class: "entry-detail" }, t("check-in.due", { date: nearDate(version.dueOn, day) })) : null);
     };
 
     const activeGoals = activeItems(goals, day);
     const dayTasks = tasksFor(tasks, day);
     // Each area's goals, and its tasks unless they have a panel of their own.
-    const byArea = (goalsToo: boolean, tasksToo: boolean) =>
+    const byArea = (goalsToo: boolean, areaTasks: typeof dayTasks) =>
       categories.flatMap((category) => {
         const name = activeOn(category, day)?.name ?? latest(category)?.name ?? "";
         const own = goalsToo ? activeGoals.filter((g) => g.version.categoryId === category.id) : [];
-        const ownTasks = tasksToo ? dayTasks.filter((t) => t.version.categoryId === category.id) : [];
+        const ownTasks = areaTasks.filter((t) => t.version.categoryId === category.id);
         if (own.length === 0 && ownTasks.length === 0) return [];
         return [
           h(
@@ -188,7 +190,7 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
           ),
         ];
       });
-    const sections = byArea(true, !options.split);
+    const sections = byArea(true, options.split ? [] : dayTasks);
     const rated = new Map(ratings.map((r) => [r.signalId, r.rating]));
     const signalRows = activeItems(signals, day).map(({ item, version }) => {
       const rating = rated.get(item.id) ?? undefined;
@@ -211,6 +213,8 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     const offer = options.showCounts && !settings.signalsOffered && activeItems(signals, day).length === 0 ? signalOffer(client, day, !options.split, () => void refresh()) : null;
     const nothing = sections.length === 0 && (options.split || signalRows.length === 0);
     const firstStart = goals.map((g) => g.versions[0]?.effectiveOn).filter((d): d is string => !!d && d > day).sort()[0];
+    // A task is drawn again once it is marked: the keyboard stays on it, wherever it moved to.
+    const focusedTask = [element, tasksElement].some((part) => part.contains(document.activeElement)) ? (document.activeElement as HTMLElement).dataset.task : undefined;
     fill(
       element,
       activeGoals.length === 0 && firstStart
@@ -224,13 +228,17 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       problem.element,
     );
     if (options.split) {
-      const taskSections = byArea(false, true);
+      // On the dashboard, the open tasks by area, then the ones done today together at the bottom.
+      const taskSections = byArea(false, dayTasks.filter((t) => t.version.status !== "done"));
+      const doneTasks = dayTasks.filter((t) => t.version.status === "done");
+      const completed = doneTasks.length > 0 ? h("section", { class: "area tasks-completed" }, h("h3", {}, t("check-in.tasks-completed")), h("ul", { class: "entries" }, doneTasks.map((t) => taskRow(t.task)))) : null;
       // A gauge is drawn again once its rating is saved: the keyboard stays on it.
       const focused = signalsElement.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.signal : undefined;
       fill(signalsElement, signalRows.length > 0 ? h("ul", { class: "entries" }, signalRows) : offer ?? h("p", { class: "quiet" }, t("check-in.no-signals")));
       if (focused) signalsElement.querySelector<HTMLElement>(`[data-signal="${focused}"]`)?.focus();
-      fill(tasksElement, taskSections.length > 0 ? taskSections : h("p", { class: "quiet" }, t("check-in.no-tasks")));
+      fill(tasksElement, taskSections.length > 0 ? taskSections : h("p", { class: "quiet" }, t("check-in.no-tasks")), completed);
     }
+    if (focusedTask) (element.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`) ?? tasksElement.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`))?.focus();
   };
 
   void refresh();
