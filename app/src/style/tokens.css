@@ -155,6 +155,9 @@
    */
   --title-art-ink-top: 1em;
   --title-art-ink-bottom: -0.08em;
+  /* The space you see above the art's ink, and the same below it, page margin
+     included (Noah, 2026-12-13: as much as round 3 had above it, about 40px). */
+  --space-title-art: 40px;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 650;
@@ -188,18 +191,17 @@
   --width-field: 220px;
   --width-wide: 420px;
   --width-label: 140px;
-  --size-day: 28px;
   --size-icon: 18px;
   --size-icon-button: 30px;
   --height-writing: 280px;
 
   /*
    * The dashboard's three narrow columns (the left one, Tasks and the
-   * calendar) share one width, set by the calendar: a week of day cells,
-   * with as much card on either side as the card has above it (Noah,
-   * 2026-12-13). 7 × 28 + 6 × 4 + 2 × 20 = 260px.
+   * calendar) share one width (Noah, 2026-12-13: a tenth wider than the
+   * 260px a week of 28px days made). The calendar's week fills it, with as
+   * much card on either side as the card has above it: its days grow to fit.
    */
-  --width-dashboard-side: calc(7 * var(--size-day) + 6 * var(--space-tight) + 2 * var(--space-card));
+  --width-dashboard-side: 286px;
   --width-dashboard-max: 1680px;
   /* The memory of the day: a small card, scrolling inside itself past this. */
   --height-memory-panel-max: 160px;
@@ -212,15 +214,15 @@
    * The dashboard's layout, for a window 1100px wide and more: the title's
    * lane across the top; Next meeting, the memory and Signals down the left
    * (Signals taking the height left over); Today in the middle; then Tasks
-   * and the quarter, each a full-height column, down to the window's bottom
-   * margin. The pills sit at the lane's right end, over the calendar. Each
-   * card scrolls inside itself. Smaller windows below.
+   * and the quarter, each a full-height column, ending above the pills'
+   * row at the bottom right. Each card scrolls inside itself. Smaller
+   * windows below.
    */
   --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr) var(--width-dashboard-side) var(--width-dashboard-side);
-  --dashboard-rows: auto auto auto minmax(var(--height-panel-min), 1fr);
-  --dashboard-areas: "brand brand brand brand" "meeting today tasks calendar" "memory today tasks calendar" "signals today tasks calendar";
-  --dashboard-pills-area: brand;
+  --dashboard-rows: auto auto auto minmax(var(--height-panel-min), 1fr) auto;
+  --dashboard-areas: "brand brand brand brand" "meeting today tasks calendar" "memory today tasks calendar" "signals today tasks calendar" "pills pills pills pills";
   --dashboard-height: 100vh;
+  --pills-position: static;
   --dashboard-panel-overflow: auto;
   --height-panel-min: 120px;
 
@@ -318,7 +320,7 @@
  * Smaller windows. Under 1400px Today narrows: less room inside it, and a
  * smaller date. Medium: two columns, the calendar under the tasks. Narrow: one column.
  * Short: the cards keep their places but grow, and the dashboard scrolls.
- * Under 1100px the pills have a row of their own above the title, at its right.
+ * Wherever the dashboard scrolls, the pills stay in reach at the bottom right.
  */
 @media (max-width: 1399px) {
   :root {
@@ -331,15 +333,15 @@
   :root {
     --dashboard-height: auto;
     --dashboard-panel-overflow: visible;
+    --pills-position: sticky;
   }
 }
 
 @media (max-width: 1099px) {
   :root {
     --dashboard-columns: var(--width-dashboard-side) minmax(0, 1fr);
-    --dashboard-rows: auto auto auto auto auto auto 1fr;
-    --dashboard-areas: "pills pills" "brand brand" "meeting today" "memory today" "signals today" "tasks today" "calendar today";
-    --dashboard-pills-area: pills;
+    --dashboard-rows: auto auto auto auto auto 1fr auto;
+    --dashboard-areas: "brand brand" "meeting today" "memory today" "signals today" "tasks today" "calendar today" "pills pills";
   }
 }
 
@@ -347,7 +349,7 @@
   :root {
     --dashboard-columns: minmax(0, 1fr);
     --dashboard-rows: auto;
-    --dashboard-areas: "pills" "brand" "meeting" "today" "memory" "signals" "tasks" "calendar";
+    --dashboard-areas: "brand" "meeting" "today" "memory" "signals" "tasks" "calendar" "pills";
     --slide-columns: 1fr 1fr;
     --slide-rows: minmax(0, 1fr) auto;
     --slide-areas: "panel panel" "back onward";

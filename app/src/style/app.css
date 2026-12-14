@@ -439,14 +439,15 @@ textarea.writing {
   gap: var(--space-small);
 }
 
-/* The title's lane: the art at its full height, its ink as far from the
-   window's top as from the cards under it. */
+/* The title's lane: the art at its full height, with room around it: its
+   ink as far from the window's top as from the cards under it, the page's
+   margin and the gap under the lane included. */
 .brand {
   grid-area: brand;
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  padding: 0 var(--space-small);
+  padding: calc(var(--space-title-art) - var(--space-panels)) var(--space-small);
 }
 
 .meeting-panel,
@@ -577,12 +578,13 @@ textarea.writing {
   color: var(--colour-muted);
 }
 
-/* Past and Settings, icons only, at the top right: over the calendar where
-   the title's lane is wide, on a row of their own where it isn't. */
+/* Past and Settings, icons only, on a row of their own at the bottom right,
+   under the cards. */
 .pills {
-  grid-area: var(--dashboard-pills-area);
+  grid-area: pills;
+  position: var(--pills-position);
+  bottom: var(--space-panels);
   justify-self: end;
-  align-self: start;
   display: flex;
   gap: var(--space-small);
 }
@@ -713,13 +715,13 @@ textarea.writing {
 
 /* The check-in calendar: completeness only (ADR-0015). One tall card, the
    quarter's months flowing one into the next under one row of weekdays,
-   each month's name a light divider. */
+   each month's name a light divider. A week fills the card's width, with
+   as much card on either side as above it. */
 
 .calendar {
   grid-area: calendar;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-small);
 }
 
@@ -734,19 +736,39 @@ textarea.writing {
   font-size: var(--size-heading);
 }
 
+/*
+ * The quarter fills the card to its bottom padding, never leaving an empty
+ * band under the last week: height to spare is shared out evenly, the same
+ * between every two weeks and above every month's name. Each month takes a
+ * share for each of its weeks (`--calendar-weeks`, set in calendar.ts): one
+ * above its name, the rest between its weeks. Where there is none to spare,
+ * the card scrolls.
+ */
 .calendar-months {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
 }
 
 .calendar-month {
+  flex-grow: var(--calendar-weeks);
   display: flex;
   flex-direction: column;
-  gap: var(--space-tight);
+}
+
+.calendar-month::before {
+  content: "";
+  flex-grow: 1;
+}
+
+.calendar-month > .calendar-grid {
+  flex-grow: calc(var(--calendar-weeks) - 1);
+  align-content: space-between;
 }
 
 .calendar-month-name {
+  margin-bottom: var(--space-tight);
   display: flex;
   align-items: center;
   gap: var(--space-small);
@@ -763,7 +785,7 @@ textarea.writing {
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, var(--size-day));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-tight);
 }
 
@@ -774,8 +796,8 @@ textarea.writing {
 }
 
 .day {
-  width: var(--size-day);
-  height: var(--size-day);
+  box-sizing: border-box;
+  aspect-ratio: 1;
   border-radius: var(--radius);
   border: var(--border-width) solid transparent;
   font-size: var(--size-small);

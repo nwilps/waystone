@@ -226,7 +226,7 @@ describe("the interface, end to end", () => {
     expect(days.some((d) => /day-(full|partial|empty)\b/.test(d.className))).toBe(false);
     expect(calls).not.toContain("list_check_ins");
     // The layout (docs/design/visual-pass.md): the title alone in its lane with no card of its own,
-    // no welcome line, the cards, the quarter's three months in one card, and the pills at the top right, icons only.
+    // no welcome line, the cards, the quarter's three months in one card, and the pills last, at the bottom right, icons only.
     expect($(".brand .title-art")).not.toBeNull();
     expect($(".brand").children).toHaveLength(1);
     expect($(".brand").classList.contains("panel")).toBe(false);
@@ -242,7 +242,9 @@ describe("the interface, end to end", () => {
     expect($(".calendar-header h2").textContent).toBe("Q4 2026");
     expect($$(".pills button").map((b) => b.getAttribute("aria-label"))).toEqual([everyday("dashboard.past"), everyday("dashboard.settings")]);
     expect($$(".pills button").map((b) => [b.textContent, b.title, !!b.querySelector("svg")])).toEqual([["", everyday("dashboard.past"), true], ["", everyday("dashboard.settings"), true]]);
-    expect($(".dashboard > .brand").nextElementSibling!.classList.contains("pills")).toBe(true);
+    expect($(".dashboard > .calendar").nextElementSibling!.classList.contains("pills")).toBe(true);
+    // Each month takes a share of the calendar's spare height for each of its weeks.
+    expect($$(".calendar .calendar-month").map((m) => (m as HTMLElement).style.getPropertyValue("--calendar-weeks"))).toEqual(["5", "6", "5"]);
     expect($(".dashboard").classList.contains("opening")).toBe(true);
     await clickText(everyday("calendar.later"));
     expect($$(".calendar .calendar-month h3").map((m) => m.textContent)).toEqual(["January 2027", "February 2027", "March 2027"]);

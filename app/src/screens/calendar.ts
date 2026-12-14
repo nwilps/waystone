@@ -78,14 +78,18 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
     fill(weekdays, [t("calendar.mon"), t("calendar.tue"), t("calendar.wed"), t("calendar.thu"), t("calendar.fri"), t("calendar.sat"), t("calendar.sun")].map((d) => h("span", { class: "weekday" }, d)));
     fill(
       months,
-      shown.map(([year, month]) =>
-        h(
+      shown.map(([year, month]) => {
+        const weeks = monthGrid(year, month);
+        const section = h(
           "section",
           { class: "calendar-month" },
           h("h3", { class: "calendar-month-name" }, `${monthName(month)} ${year}`),
-          h("div", { class: "calendar-grid", role: "grid" }, monthGrid(year, month).flat().map(cell)),
-        ),
-      ),
+          h("div", { class: "calendar-grid", role: "grid" }, weeks.flat().map(cell)),
+        );
+        // Its share of any height to spare: one for each week (app.css).
+        section.style.setProperty("--calendar-weeks", String(weeks.length));
+        return section;
+      }),
     );
   };
 

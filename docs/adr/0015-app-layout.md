@@ -61,14 +61,27 @@ countdown, due dates). One helper writes them: `app/src/logic/dates-format.ts`.
   right-hand side, so it looked narrower than the rest.
 - **The title** is one fixed size (`--size-title-art`, 12px), smaller only where its lane is too
   narrow. Its box is trimmed to its ink (`app/src/logic/title-ink.ts`), so the space above the art
-  is the page's margin, the same as the space below it.
+  is the page's margin, the same as the space below it. (More room in follow-up 2.)
 - **Past and Settings** are icons only (their words are the tooltip and the label), at the top
   right of the title's lane, over the calendar. Under 1100px wide they have a row of their own
-  above the title.
+  above the title. (Back at the bottom right in follow-up 2.)
 - **The cards reach the window's bottom margin,** now that nothing sits under them.
 - **Signals' gauge** sits straight on the card, with no well, and its lit bars glow faintly.
 - **A task is its words:** pressing them marks it done, struck through and dimmed, and moves it under
   Completed at the bottom of Tasks; pressing again opens it. No checkbox.
+
+**Round 3 follow-up 2 (Noah, 2026-12-13).**
+
+- **Past and Settings** (and Dev, in dev mode) are back at the bottom right, icons only, on a row
+  of their own under the cards, at every width; the cards end above it.
+- **The title** keeps its 12px, with room to breathe: 40px of space seen above its ink, as round 3
+  had, and the same below it (`--space-title-art`, the page margin included).
+- **The narrow columns** are a tenth wider, 286px (`--width-dashboard-side`); Today gives up the
+  room. The calendar's week fills the card's width, its days growing to fit, with as much card on
+  either side as above.
+- **The calendar never ends in an empty band.** Its days were a fixed size, so a column taller than
+  the quarter left the rest blank under it. Height to spare is now shared out evenly between every
+  two weeks and above every month's name; where there is none, the card scrolls.
 
 **Branding.** Noah will make an ASCII "WAYSTONE" title, as in Write-ist, and it should sit well in
 the layout.
