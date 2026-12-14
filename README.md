@@ -14,5 +14,7 @@ npm test           # the TypeScript tests
 npm run typecheck
 ```
 
+Building the `.deb` and the AppImage is in [`docs/BUILDING.md`](docs/BUILDING.md).
+
 The decisions behind the design are in [`docs/adr/`](docs/adr/). Agents start at
 [`AGENTS.md`](AGENTS.md).

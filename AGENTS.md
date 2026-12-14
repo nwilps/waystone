@@ -67,6 +67,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   meeting, wipe everything, the flow map, the wording editor (ADR-0027), Edit words (ADR-0029),
   Preview a date (ADR-0031).
   Don't build on them; they are to be deleted.
+- `npm run app:build:linux` — the `.deb` and the AppImage, the AppImage made to run on Wayland and
+  checked (`docs/BUILDING.md`).
 - `npm test` — every TypeScript test (`vitest run`).
 - `npm run typecheck` — `tsc --noEmit`.
 - `cd src-tauri && cargo test` — the shell: migrations, the data commands' logic, backups.
@@ -121,6 +123,9 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   the zip, `src/reports.rs` writes reports out safely (temp file and rename, never over a file).
 - `src-tauri/migrations/` — the schema, as numbered SQL files. Applied by Rust; the same files are
   tested from Node's built-in SQLite in `test/db/`.
+- `scripts/` — the Linux build (`build-linux.sh`) and the AppImage's change to the Tauri 2.13
+  bundler's tools in Waystone's own tools folder, and its check (`appimage-wayland.sh`,
+  `docs/BUILDING.md`).
 - `test/` — mirrors `src/` and `app/`.
 
 ## Rules
