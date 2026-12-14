@@ -221,15 +221,13 @@ function onboardingSection(preview: Preview): FlowSection {
   const script = parseScript(contentText(SCRIPT_PATHS.onboarding), fillFor("onboarding"));
   const steps = onboardingSteps(prompts.length, exampleSpots(prompts.length)).map((step): FlowStep => {
     const reflect = reflectIndex(step);
-    // The first reflection carries the reflect script; the review ends with the reveal's.
+    // A reflection has no script of its own; the review ends with the reveal's.
     const lines =
-      reflect === 0
-        ? script.get("reflect")
-        : reflect !== null
-          ? []
-          : step === "review"
-            ? [...(script.get("review") ?? []), ...(script.get("review-felt") ?? []), ...(script.get("reveal") ?? [])]
-            : script.get(sectionOf(step));
+      reflect !== null
+        ? []
+        : step === "review"
+          ? [...(script.get("review") ?? []), ...(script.get("review-felt") ?? []), ...(script.get("reveal") ?? [])]
+          : script.get(sectionOf(step));
     return {
       kind: "onboarding",
       step,

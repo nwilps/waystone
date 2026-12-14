@@ -32,13 +32,13 @@ A part of your life you want to look after, such as your health, your work or th
 How much an area matters to you right now. Core areas sit at the centre of your life and count the most toward your scores; Important ones count a fair amount; Light ones, the parts you simply keep an eye on, count a little. Life changes, so you can change an area's level at any meeting.
 
 [vision]
-Your picture of a good life thirty years from now. Rough is fine.
+Your picture of a good life 30 years from now. Rough is fine.
 
 [year mark]
-Where you would like to be at ten years, and at five: each one nearer and clearer than the last.
+Where you would like to be at 10 years, and at 5: each one nearer and clearer than the last.
 
 [stepping stone]
-One of the few big moments that must happen on the way to a mark: up to three from now to five years, and three from five to ten.
+One of the few big moments that must happen on the way to a mark: up to three from now to 5 years, and three from 5 to 10.
 
 [goal]
 Something you would like to do this year, clear enough to keep track of. It lives in an area and shapes that area's score.

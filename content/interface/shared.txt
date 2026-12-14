@@ -68,8 +68,6 @@ A milestone on the way
 [stones.say-why]
 Say why first, so the record shows it.
 
-[stones.today]
-Today
 
 [stones.why]
 Why

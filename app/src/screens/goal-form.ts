@@ -11,6 +11,7 @@ import { whatHundredMeans } from "../logic/guided-goals.ts";
 import { latest } from "../logic/versions.ts";
 import { choiceOf, defaultConfig, STYLE_CHOICES, type StyleChoice } from "../logic/styles.ts";
 import { button, h, note } from "../ui/dom.ts";
+import { dropdown } from "../ui/dropdown.ts";
 import { segmented } from "../ui/inputs.ts";
 
 const t = copyFrom("interface/shared.txt");
@@ -53,10 +54,12 @@ const number = (label: string, value: number, min: number, max: number | null, o
   });
 
 function select<V extends string>(label: string, options: readonly V[], value: V, onChange: (v: V) => void, words: (v: V) => string = (v) => v) {
-  return h(
-    "select",
-    { "aria-label": label, onchange: (e: Event) => onChange((e.target as HTMLSelectElement).value as V) },
-    options.map((o) => h("option", { value: o, selected: o === value }, words(o))),
+  return dropdown(
+    h(
+      "select",
+      { "aria-label": label, onchange: (e: Event) => onChange((e.target as HTMLSelectElement).value as V) },
+      options.map((o) => h("option", { value: o, selected: o === value }, words(o))),
+    ),
   );
 }
 
@@ -225,7 +228,7 @@ export function goalForm(options: {
     drawSettings();
   });
 
-  const categoryRow = h("label", { class: "field" }, `${t("goal-form.area")} `, category);
+  const categoryRow = h("label", { class: "field" }, `${t("goal-form.area")} `, dropdown(category));
   const priorityRow = h("div", { class: "field" }, `${t("goal-form.priority")} `, segmented(t("goal-form.priority"), PRIORITIES, priority, (p) => (priority = p)));
   const elevated = h("input", { type: "checkbox", "aria-label": t("goal-form.elevated"), checked: editing?.elevated ?? false });
   const elevatedRow = h("label", { class: "field check" }, elevated, ` ${t("goal-form.elevated-detail")}`);
@@ -236,7 +239,7 @@ export function goalForm(options: {
     "form",
     { class: "goal-form" },
     h("label", { class: "field" }, `${t("goal-form.name")} `, name),
-    h("label", { class: "field" }, `${t("goal-form.tracked-as")} `, styles),
+    h("label", { class: "field" }, `${t("goal-form.tracked-as")} `, dropdown(styles)),
     settings,
     options.showMeaning ? meaning : null,
     categoryRow,

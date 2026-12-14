@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { copyFrom } from "../../../app/src/logic/copy.ts";
-import { AREAS, AREA_RANGE, areaCountWords, commonAreas, suggestCategories, themeCounts } from "../../../app/src/logic/suggestions.ts";
+import { AREAS, commonAreas, suggestCategories, themeCounts } from "../../../app/src/logic/suggestions.ts";
 
-const t = copyFrom("interface/onboarding.txt");
 
 describe("area suggestions from the reflections (ADR-0012, ADR-0026)", () => {
   const writing = [
@@ -38,17 +36,5 @@ describe("area suggestions from the reflections (ADR-0012, ADR-0026)", () => {
     expect(suggestCategories(["I prayed at church most Sundays"], [], "faith").fromWriting).toEqual(["Faith"]);
     expect(suggestCategories(["I prayed at church most Sundays"], [], "none").fromWriting).toEqual([]);
     for (const name of commonAreas("faith")) expect(AREAS.some((a) => a.name === name)).toBe(true);
-  });
-
-  it("say four to six is a good start, and that areas can be split or combined", () => {
-    expect(AREA_RANGE).toEqual({ fewest: 4, most: 6 });
-    // Numbers in words, by their place in the list: the 4th is four.
-    const words = t("categories.number-words").split(" ");
-    const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
-    const range = t("categories.range", { fewest: capital(words[4]!), most: words[6]! });
-    expect(areaCountWords(0)).toBe(range);
-    expect(areaCountWords(1)).toBe(`${t("categories.so-far-one")} ${range}`);
-    expect(areaCountWords(5)).toBe(`${t("categories.so-far-many", { count: capital(words[5]!) })} ${range}`);
-    expect(areaCountWords(8)).toBe(`${t("categories.so-far-many", { count: capital(words[8]!) })} ${range} ${t("categories.combine-overlap")}`);
   });
 });

@@ -62,8 +62,6 @@ export interface Stepper {
    * to it. `goTo` leaves the page for any step, saving it first (an Edit link).
    */
   readonly pageFor: (step: string, arrived: boolean, goTo: (step: string) => Promise<void>) => Promise<Page>;
-  /** A small line above the heading ("Day one: looking back"). */
-  readonly label?: (step: string) => string | null;
   /** Leave for now: its words, said to a screen reader, and what it does. Everything is saved already. */
   readonly leave?: { readonly label: string; readonly run: () => void };
   /** The Waystone words that may be underlined on a step (ADR-0026): those already taught. */
@@ -152,14 +150,12 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
         moving = false;
       }
     }
-    const label = stepper.label?.(step) ?? null;
     const words = stepper.words?.(step) ?? [];
     const goBack = back ? () => void leave(back, false) : null;
     const goOn = () => void leave(next, true);
     const article = h(
       "article",
       { class: `step step-${step.replace(/:.*/, "")} panel` },
-      label ? h("p", { class: "step-day" }, label) : null,
       page.heading ? h("h1", {}, page.heading) : null,
       (page.lines ?? []).map((line) => h("p", { class: "script" }, linked(line, words))),
       page.body,
@@ -201,7 +197,7 @@ function keyTarget(target: EventTarget | null): KeyTarget {
   if (!(target instanceof HTMLElement)) return "other";
   if (target.isContentEditable || target.closest("textarea, select, [contenteditable]")) return "field";
   if (target instanceof HTMLInputElement) return ["checkbox", "radio", "button", "submit", "reset"].includes(target.type) ? "other" : "field";
-  if (target.closest("[role=slider], [role=radiogroup], [role=listbox], [role=menu], [role=grid]")) return "arrows";
+  if (target.closest("[role=slider], [role=radiogroup], [role=listbox], [role=combobox], [role=menu], [role=grid]")) return "arrows";
   return "other";
 }
 

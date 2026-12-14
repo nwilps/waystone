@@ -8,9 +8,7 @@
  * area names stay here, since a chosen one is saved as it is.
  */
 import type { Faith } from "../data/types.ts";
-import { copyFrom } from "./copy.ts";
 
-const t = copyFrom("interface/onboarding.txt");
 
 export const AREAS: readonly { readonly name: string; readonly words: readonly string[]; readonly faith?: boolean }[] = [
   { name: "Health", words: ["health", "healthy", "sleep", "gym", "run*", "workout", "exercise", "doctor", "diet", "walk", "sick", "body", "fit*", "active", "energy", "eat*", "swim*", "cycl*", "strong"] },
@@ -73,18 +71,3 @@ export function suggestCategories(writing: readonly string[], chosen: readonly s
   const common = offered.filter((name) => !taken.has(name.toLowerCase()) && !fromWriting.includes(name));
   return { fromWriting, common };
 }
-
-/** How many areas most people end up with. Guidance only: never a rule. */
-export const AREA_RANGE = { fewest: 4, most: 6 } as const;
-
-/** "Four to six is a good place to start.", with the count so far once there is one. */
-export function areaCountWords(count: number): string {
-  const words = t("categories.number-words").split(" ");
-  const range = t("categories.range", { fewest: capital(words[AREA_RANGE.fewest]!), most: words[AREA_RANGE.most]! });
-  if (count === 0) return range;
-  const so = count === 1 ? t("categories.so-far-one") : t("categories.so-far-many", { count: count < words.length ? capital(words[count]!) : count });
-  if (count > AREA_RANGE.most) return `${so} ${range} ${t("categories.combine-overlap")}`;
-  return `${so} ${range}`;
-}
-
-const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);

@@ -1,7 +1,7 @@
 /**
  * The faith and spirituality question (ADR-0021), as the first onboarding
  * screen and Settings both ask it. "Include faith and God" opens a second
- * question, which traditions to add, listing only the traditions the content
+ * question beside it, which traditions to add, listing only the traditions the content
  * has questions for. Tags never reach the screen: only these plain choices.
  */
 import type { FaithPreference } from "../data/types.ts";
@@ -33,16 +33,21 @@ export function faithPicker(current: FaithPreference | null, onPick: (preference
   };
   drawFollow();
   const question = faithQuestion();
+  // The tradition question opens to the right of the choices, so the card keeps its height (Noah, 2026-12-14).
   return h(
     "div",
     { class: "faith" },
     h("p", {}, question),
-    choices(question, FAITH_CHOICES, current?.faith, (faith) => {
-      if (preference?.faith === faith) return;
-      preference = { faith, tradition: null };
-      onPick(preference);
-      drawFollow();
-    }),
-    follow,
+    h(
+      "div",
+      { class: "faith-row" },
+      choices(question, FAITH_CHOICES, current?.faith, (faith) => {
+        if (preference?.faith === faith) return;
+        preference = { faith, tradition: null };
+        onPick(preference);
+        drawFollow();
+      }),
+      follow,
+    ),
   );
 }

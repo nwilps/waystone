@@ -52,8 +52,8 @@ const CHECKS: Readonly<Record<string, (example: string) => void>> = {
   },
   interface: (e) => {
     const sections = parseSections(e);
-    expect(sections.map((s) => s.name)).toEqual(["load.lighten", "goals.five-year-mark-for"]);
-    expect(fillPlaceholders(sections[1]!.lines[0]!, { area: "Health" })).toBe("Your 5-year mark for Health");
+    expect(sections.map((s) => s.name)).toEqual(["load.lighten", "area-goals.change"]);
+    expect(fillPlaceholders(sections[1]!.lines[0]!, { what: "Gym" })).toBe("Change Gym");
   },
   "change-list": (e) => {
     const list = parseChangeList(e);

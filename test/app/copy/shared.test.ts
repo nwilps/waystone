@@ -30,7 +30,6 @@ const WORDS: readonly Row[] = [
   ["stones.label", { number: 2 }],
   ["stones.placeholder", {}],
   ["stones.say-why", {}],
-  ["stones.today", {}],
   ["stones.why", {}],
   ["stones.none", {}],
   // stone

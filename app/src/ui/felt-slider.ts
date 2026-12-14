@@ -145,3 +145,12 @@ export function feltMark(score: number | null, label: string): HTMLElement {
     h("span", { class: "felt-mark-number" }, score === null ? "–" : String(score)),
   );
 }
+
+/** A felt score as its number alone, with no line or dot, so it doesn't look like something to move (a level's card). */
+export function feltNumber(score: number | null, label: string): HTMLElement {
+  return h(
+    "span",
+    { class: "felt-mark-number felt-number-alone", role: "img", "aria-label": score === null ? t("felt-slider.mark-unset", { label }) : t("felt-slider.mark", { label, word: feltWord(score), score }) },
+    score === null ? "–" : String(score),
+  );
+}

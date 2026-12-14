@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { copyFrom } from "../../../app/src/logic/copy.ts";
-import { AREA_RANGE } from "../../../app/src/logic/suggestions.ts";
 import { checkWords, type Row } from "./words.ts";
 
 /*
@@ -11,9 +9,6 @@ import { checkWords, type Row } from "./words.ts";
 
 const ROWS: readonly Row[] = [
   // on several steps
-  ["common.half-before", {}],
-  ["common.half-first", {}],
-  ["common.half-second", {}],
   ["common.leave-for-now", {}],
   ["common.area-progress", { number: 2, total: 5 }],
   ["common.how-felt", { name: "Health" }],
@@ -47,37 +42,24 @@ const ROWS: readonly Row[] = [
   ["profile.date-too-long-ago", {}],
   // faith, opening, reflect, felt, halfway
   ["faith.pick-one", {}],
-  ["opening.begin", {}],
   ["reflect.count", { number: 3, total: 9 }],
   ["felt.label", {}],
   ["felt.move-slider", {}],
-  ["halfway.so-far", { duration: "about 40 minutes" }],
   // categories
   ["categories.from-writing", {}],
-  ["categories.others", {}],
-  ["categories.some", {}],
   ["categories.new-area-label", {}],
   ["categories.new-area-placeholder", {}],
   ["categories.add-one", {}],
-  ["categories.number-words", {}],
-  ["categories.range", { fewest: "Four", most: "six" }],
-  ["categories.so-far-one", {}],
-  ["categories.so-far-many", { count: "Five" }],
-  ["categories.combine-overlap", {}],
   // category-felt
   ["category-felt.why-label", {}],
   ["category-felt.why-question", {}],
   ["category-felt.move-slider", {}],
   // levels
   ["levels.core", {}],
-  ["levels.core-detail", {}],
   ["levels.important", {}],
-  ["levels.important-detail", {}],
   ["levels.light", {}],
-  ["levels.light-detail", {}],
   ["levels.level-of", { area: "Health" }],
   // goals
-  ["goals.five-year-mark-for", { area: "Health" }],
   ["goals.nearest-stone", {}],
   ["goals.watching", {}],
   ["goals.hundred-task", { what: "Fix the gate", by: "the end of the quarter" }],
@@ -159,7 +141,6 @@ const ROWS: readonly Row[] = [
   ["review.stone-laid", {}],
   // round 2 (ADR-0028): new words, drafts for Noah's pass
   ["halfway.welcome-back", { name: "Sam" }],
-  ["halfway.begin", {}],
   ["toward-ten.none", {}],
   ["toward-five.none", {}],
   ["stones-near.example-1", {}],
@@ -227,11 +208,4 @@ const ROWS: readonly Row[] = [
 
 describe("the onboarding's words", () => {
   checkWords("interface/onboarding.txt", ROWS);
-
-  it("counts in words at least as far as the most areas suggested", () => {
-    // `areaCountWords` picks a number's word by its place in this list.
-    const words = copyFrom("interface/onboarding.txt")("categories.number-words").split(" ");
-    expect(words.length).toBeGreaterThan(AREA_RANGE.most);
-    for (const word of words) expect(word).not.toBe("");
-  });
 });

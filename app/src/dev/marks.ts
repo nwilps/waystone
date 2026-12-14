@@ -102,7 +102,6 @@ export function readMarks(text: string): { text: string; segments: Segment[] } {
 export const UNMARKED: ReadonlySet<string> = new Set([
   "interface/onboarding.txt|common.setup-removal",
   "interface/shared.txt|trajectory.area-line",
-  "interface/onboarding.txt|categories.number-words",
 ]);
 
 /** Whether a line's words are marked, or found by their words. */

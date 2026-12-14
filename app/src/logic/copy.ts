@@ -6,27 +6,12 @@
  *
  * Each file is in the content format (ADR-0004): a `[key]` line, then the
  * words on one line under it, `{placeholders}` filled in by the code. A key
- * names where the words are used: `levels.core-detail`, `common.continue`.
+ * names where the words are used: `levels.core`, `common.continue`.
  * Words are trimmed, so a space that joins two pieces stays in the code.
  * Pure: no DOM.
  */
 import { contentText } from "./content-files.ts";
 import { fillPlaceholders, parseSections } from "./content.ts";
-
-/**
- * Words that may be left empty (Noah, 2026-12-14): the small line above a
- * step's heading, which says where in the meeting it is. Emptied in the
- * wording editor, it isn't shown at all. Every other key needs words. As
- * `path|key`.
- */
-export const MAY_BE_EMPTY: ReadonlySet<string> = new Set([
-  "interface/onboarding.txt|common.half-before",
-  "interface/onboarding.txt|common.half-first",
-  "interface/onboarding.txt|common.half-second",
-  "interface/meetings.txt|common.meeting-label",
-  "interface/meetings.txt|common.first-half-label",
-  "interface/meetings.txt|common.second-half-label",
-]);
 
 const parsed = new Map<string, { text: string; words: Map<string, string> }>();
 

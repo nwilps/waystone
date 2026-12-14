@@ -111,11 +111,6 @@ export function halfOf(step: string): 0 | 1 | 2 {
   return (BEFORE as readonly string[]).slice(0, 3).includes(name) ? 0 : 1;
 }
 
-/** The small line above each step, from `content/interface/onboarding.txt`. */
-export function halfWords(half: 0 | 1 | 2): string {
-  return half === 0 ? t("common.half-before") : half === 1 ? t("common.half-first") : t("common.half-second");
-}
-
 /** Steps of the onboarding before a redesign, and where each one now carries on. */
 const RENAMED: Readonly<Record<string, string>> = {
   "send-off": "halfway",

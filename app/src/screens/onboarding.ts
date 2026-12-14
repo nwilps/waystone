@@ -25,7 +25,7 @@
  * the onboarding reopens at the exact step it was left on (ADR-0014). The
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
-import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Eye, Gauge, GripVertical, Hash, Pencil, Plus, Repeat, Stone, X } from "lucide";
+import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Ellipse, Eye, Gauge, GripVertical, Hash, Pencil, Plus, Repeat, Stone, X } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
@@ -39,19 +39,20 @@ import { taughtBefore } from "../logic/glossary.ts";
 import { CADENCES, CARD_PERIODS, GOAL_CARDS, SESSION_PERIODS, areaProgress, cardDefaults, cardGoal, cardOf, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
 import { areaCount, goalsAcross, loadCheck } from "../logic/load.ts";
 import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
-import { halfOf, halfWords, memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
+import { memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
 import { PRIORITY_ORDER, byPriority, elevatedOf, elevationChanges, shifted } from "../logic/order.ts";
 import { describeConfig } from "../logic/styles.ts";
-import { areaCountWords, suggestCategories } from "../logic/suggestions.ts";
+import { suggestCategories } from "../logic/suggestions.ts";
 import { activeMinutes, aboutDuration } from "../logic/time.ts";
 import { markText, nearestStone, stonesOf } from "../logic/trajectory.ts";
 import { currentDay, localDay } from "../logic/today.ts";
 import { latest } from "../logic/versions.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
-import { feltGauge, feltMark } from "../ui/felt-slider.ts";
+import { feltGauge, feltMark, feltNumber } from "../ui/felt-slider.ts";
 import { ledGauge } from "../ui/led-gauge.ts";
 import { choices } from "../ui/inputs.ts";
-import { cairn, cairnScene } from "../ui/cairn.ts";
+import { dropdown } from "../ui/dropdown.ts";
+import { cairnScene } from "../ui/cairn.ts";
 import { writingField } from "../ui/writing.ts";
 import { ALL_WORDS } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
@@ -66,11 +67,11 @@ import { runSteps, type Page } from "./stepper.ts";
 /** The onboarding's own words, in `content/interface/onboarding.txt` (ADR-0027). */
 const t = copyFrom("interface/onboarding.txt");
 
-/** The three levels, each with its one line (ADR-0026). */
-const levels = (): readonly { value: Level; text: string; detail: string }[] => [
-  { value: "Core", text: t("levels.core"), detail: t("levels.core-detail") },
-  { value: "Important", text: t("levels.important"), detail: t("levels.important-detail") },
-  { value: "Light", text: t("levels.light"), detail: t("levels.light-detail") },
+/** The three levels (ADR-0026), side by side on each area's card. */
+const levels = (): readonly { value: Level; text: string }[] => [
+  { value: "Core", text: t("levels.core") },
+  { value: "Important", text: t("levels.important") },
+  { value: "Light", text: t("levels.light") },
 ];
 /** The three priority groups' names, on Order what matters and the review. */
 const PRIORITY_WORDS = () => ({ High: t("order.high"), Medium: t("order.medium"), Low: t("order.low") }) as const;
@@ -150,7 +151,6 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
         const page = await pageFor(step, context, goTo, arrived);
         return context.returnToReview ? { ...page, nextStep: "review" } : page;
       },
-      label: (step) => halfWords(halfOf(step)),
       words: (step) => taughtBefore(context.steps, step, ALL_WORDS),
       // Everything is saved already: leaving only closes the screen.
       leave: { label: t("common.leave-for-now"), run: onDone },
@@ -206,7 +206,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
   const index = reflectIndex(step);
   if (index !== null) {
     const prompt = context.prompts[index]!;
-    return writingStep(client, meeting.id, prompt, t("reflect.count", { number: index + 1, total: context.prompts.length }), index === 0 ? script(context, "reflect") : [], fieldsFor(context, prompt));
+    return writingStep(client, meeting.id, prompt, t("reflect.count", { number: index + 1, total: context.prompts.length }), [], fieldsFor(context, prompt));
   }
   const spotAt = memoryIndex(step);
   if (spotAt !== null) {
@@ -223,7 +223,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
     case "cairn":
       return explain(context, "cairn", cairnScene());
     case "opening":
-      return { ...explain(context, "opening"), nextText: t("opening.begin") };
+      return explain(context, "opening");
     case "felt":
       return yearFeltPage(context);
     case "halfway":
@@ -235,8 +235,10 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
     case "toward-five":
       return towardPage(context, step);
     case "direction":
-    case "stones-intro":
       return explain(context, step);
+    case "stones-intro":
+      // Three stones at the card's foot (Noah, 2026-12-14).
+      return explain(context, step, h("div", { class: "stones-foot", "aria-hidden": "true" }, [0, 1, 2].map(() => icon(Ellipse))));
     case "categories":
       return categoriesPage(context);
     case "category-felt":
@@ -380,19 +382,17 @@ async function yearFeltPage(context: Context): Promise<Page> {
 
 /**
  * The halfway point (ADR-0028): the first half done, a word to step away for
- * a while, one line on what the second half holds, and one way on. Left
- * here, the onboarding reopens here, so coming back to it (not arriving
- * from the step before) also says welcome back.
+ * a while, one line on what the second half holds, the Cairn's picture, and
+ * the plain arrow on. Left here, the onboarding reopens here, so coming back
+ * to it (not arriving from the step before) also says welcome back.
  */
 function halfwayPage(context: Context, arrived: boolean): Page {
   const { heading, lines } = headed(script(context, "halfway"));
-  const minutes = activeMinutes(context.reached, "halfway");
   const name = context.profile.name?.trim();
   return {
     heading,
     lines: !arrived && name ? [t("halfway.welcome-back", { name }), ...lines] : lines,
-    body: [cairn(0), minutes === null ? null : h("p", { class: "duration" }, t("halfway.so-far", { duration: aboutDuration(minutes) }))],
-    nextText: t("halfway.begin"),
+    body: [cairnScene()],
   };
 }
 
@@ -456,8 +456,7 @@ async function categoriesPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
   const { heading, lines } = headed(script(context, "categories"));
   const [answers, memories] = await Promise.all([client.listAnswers(meeting.id), client.listMemories(meeting.id)]);
-  const listed = h("ul", { class: "chosen" });
-  const count = h("p", { class: "quiet area-count" });
+  const listed = h("ul", { class: "chips chosen" });
   const offers = h("div", { class: "suggestions" });
   const problem = note();
   const addCategory = async (name: string) => {
@@ -473,22 +472,21 @@ async function categoriesPage(context: Context): Promise<Page> {
         const v = latest(c)!;
         return h(
           "li",
-          {},
+          { class: "chip chosen-area" },
           h("span", {}, v.name),
           button(t("common.remove", { what: v.name }), async () => {
             await client.saveCategoryVersion({ categoryId: c.id, name: v.name, level: v.level, effectiveOn: context.today, retired: true, reason: setupRemoval() });
             await draw();
-          }, { icon: X, iconOnly: true, className: "icon-button" }),
+          }, { icon: X, iconOnly: true, className: "chip-remove" }),
         );
       }),
     );
-    count.textContent = areaCountWords(categories.length);
     const { fromWriting, common } = suggestCategories([...answers.map((a) => a.answer), ...memories.map((m) => m.text)], names, preferenceIn(context.profile).faith);
     const chip = (name: string) => button(name, () => void addCategory(name), { icon: Plus, className: "chip" });
     fill(
       offers,
       fromWriting.length > 0 ? h("div", { class: "chips chips-writing" }, h("span", { class: "chips-label" }, t("categories.from-writing")), fromWriting.map(chip)) : null,
-      common.length > 0 ? h("div", { class: "chips chips-common" }, h("span", { class: "chips-label" }, fromWriting.length > 0 ? t("categories.others") : t("categories.some")), common.map(chip)) : null,
+      common.length > 0 ? h("div", { class: "chips chips-common" }, common.map(chip)) : null,
     );
   };
 
@@ -509,12 +507,12 @@ async function categoriesPage(context: Context): Promise<Page> {
   return {
     heading,
     lines,
-    body: [listed, count, form, offers, problem.element],
+    body: [listed, form, offers, problem.element],
     ready: async () => (live(await client.listCategories()).length > 0 ? null : t("categories.add-one")),
   };
 }
 
-/** Each area as a card: its felt score as a small mark, and three larger choices for its level. */
+/** Each area as a card floating on the panel: its felt score as a still number in the corner, and its level as three choices in a row. */
 async function levelsPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
   const { heading, lines } = headed(script(context, "levels"));
@@ -533,7 +531,7 @@ async function levelsPage(context: Context): Promise<Page> {
           return h(
             "li",
             { class: "level-card" },
-            h("header", { class: "review-header" }, h("h3", {}, v.name), feltMark(feltOf(felt, meeting.id, c.id)?.score ?? null, t("common.how-felt", { name: v.name }))),
+            h("header", { class: "review-header" }, h("h3", {}, v.name), feltNumber(feltOf(felt, meeting.id, c.id)?.score ?? null, t("common.how-felt", { name: v.name }))),
             choices(t("levels.level-of", { area: v.name }), levels(), v.level, (level) =>
               void client.saveCategoryVersion({ categoryId: c.id, name: v.name, level, effectiveOn: context.today }).then(() => problem.say(null), (e) => problem.say(String(e))),
             ),
@@ -625,10 +623,12 @@ function cardBlanks(key: CardKey, start: CardValues, changed: () => void): { ele
     return input;
   };
   const period = (label: string, options: readonly { value: string; text: string }[] | readonly string[], value: string, onSet: (v: string) => void) =>
-    h(
-      "select",
-      { "aria-label": label, onchange: (e: Event) => onSet((e.target as HTMLSelectElement).value) },
-      options.map((o) => (typeof o === "string" ? { value: o, text: o } : o)).map((o) => h("option", { value: o.value, selected: o.value === value }, o.text)),
+    dropdown(
+      h(
+        "select",
+        { "aria-label": label, onchange: (e: Event) => onSet((e.target as HTMLSelectElement).value) },
+        options.map((o) => (typeof o === "string" ? { value: o, text: o } : o)).map((o) => h("option", { value: o.value, selected: o.value === value }, o.text)),
+      ),
     );
   const count = () => number(t("area-goals.count-label"), start.count, key === "less" ? 0 : 1, null, (i) => set({ count: typed(i) }));
   const sentence = (...parts: (Node | string)[]) => h("p", { class: "config" }, ...parts.flatMap((p, i) => (i === 0 ? [p] : [" ", p])));
@@ -715,7 +715,6 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
         ...liveGoals(goals).filter((g) => latest(g)!.categoryId === area.id).map((goal): Row => ({ kind: "goal", goal })),
         ...plannedTasks(tasks, meeting.id).filter((task) => task.versions.at(-1)!.categoryId === area.id).map((task): Row => ({ kind: "task", task })),
       ];
-      const fiveYear = markText(items, "five-year", area.id) || markText(items, "five-year");
       const stone = nearestStone(items);
 
       // The composer: the six cards; the open one holds the goal's name and its blanks.
@@ -813,12 +812,7 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
         body: [
           h("p", { class: "progress" }, areaProgress(index, areas.length)),
           h("h2", {}, name),
-          h(
-            "div",
-            { class: "quotes" },
-            fiveYear ? quoted(markText(items, "five-year", area.id) ? t("goals.five-year-mark-for", { area: name }) : MARK_WORDS["five-year"], fiveYear) : null,
-            stone ? quoted(t("goals.nearest-stone"), stone) : null,
-          ),
+          stone ? quoted(t("goals.nearest-stone"), stone) : null,
           rows.length > 0 ? h("ul", { class: "plan-list" }, rows.map(rowItem)) : null,
           slot,
         ],
@@ -953,7 +947,8 @@ async function elevatePage(context: Context): Promise<Page> {
     heading,
     lines,
     body: [
-      choices(t("elevate.label"), options, elevatedOf(flagged()) ?? "", (id) =>
+      // The goals side by side, three to a row (Noah, 2026-12-14, third round).
+      h("div", { class: "elevate-grid" }, choices(t("elevate.label"), options, elevatedOf(flagged()) ?? "", (id) =>
         void (async () => {
           try {
             for (const change of elevationChanges(flagged(), id || null)) {
@@ -965,7 +960,7 @@ async function elevatePage(context: Context): Promise<Page> {
             problem.say(String(error));
           }
         })(),
-      ),
+      )),
       problem.element,
     ],
   };

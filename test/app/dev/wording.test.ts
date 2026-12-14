@@ -102,29 +102,3 @@ describe("the wording editor's files", () => {
     expect(edit("brand/logo.txt", "x", [1, "y"]).problem).toBeDefined();
   });
 });
-
-describe("the line above a step's heading (2026-12-14)", () => {
-  // Invented words, under the real keys that may be emptied.
-  const PATH = "interface/onboarding.txt";
-  const COPY = ["# DRAFT", "", "[common.half-first]", "First stretch", "", "[common.leave-for-now]", "Off for now", ""].join("\n");
-  const line = (text: string, section: string) => entriesOf(PATH, text).find((e) => e.section === section)!;
-
-  it("may be emptied, and is then read as no words at all", () => {
-    const saved = edit(PATH, COPY, [line(COPY, "common.half-first").line, "  "]);
-    expect(saved.problem).toBeUndefined();
-    const words = new Map(parseSections(saved.text!).map((s) => [s.name, s.lines.join(" ")]));
-    expect(words.get("common.half-first")).toBe("");
-    expect(words.get("common.leave-for-now")).toBe("Off for now");
-  });
-
-  it("stays in the editor once emptied, on the same line, to be filled again", () => {
-    const at = line(COPY, "common.half-first").line;
-    const emptied = edit(PATH, COPY, [at, ""]).text!;
-    expect(line(emptied, "common.half-first")).toMatchObject({ line: at, words: "" });
-    expect(edit(PATH, emptied, [at, "First stretch"]).text).toBe(COPY);
-  });
-
-  it("is the only kind of line that may be: any other still needs words", () => {
-    expect(edit(PATH, COPY, [line(COPY, "common.leave-for-now").line, ""]).problem?.message).toMatch(/is empty/);
-  });
-});

@@ -94,9 +94,18 @@ ol {
   list-style: none;
 }
 
+/*
+ * No ring and no border show where the keyboard is (Noah, 2026-12-14, third
+ * round): what has focus takes the same soft fill as a hover, laid over its
+ * own colour, so a picked choice or a calendar day keeps it. A text field
+ * shows its cursor; a filled button, its brighter shade.
+ */
 :focus-visible {
-  outline: var(--focus-width) solid var(--colour-accent);
-  outline-offset: var(--focus-width);
+  outline: none;
+}
+
+:is(button, a, summary, [tabindex], [role="slider"], [role="option"]):focus-visible {
+  background-image: linear-gradient(var(--colour-hover-fill), var(--colour-hover-fill));
 }
 
 ::selection {
@@ -120,11 +129,7 @@ textarea {
   border: var(--border-width) solid var(--colour-border);
   border-radius: var(--radius);
   padding: var(--space-tight) var(--space-small);
-  transition: border-color var(--duration-hover) ease-out;
-}
-
-select:focus {
-  border-color: var(--colour-accent);
+  transition: background-color var(--duration-hover) ease-out;
 }
 
 /* A field being typed in shows no ring and no change of border: the cursor is enough (2026-12-14). */
@@ -196,7 +201,7 @@ textarea.writing {
   font-weight: var(--weight-bold);
 }
 
-.button:not(.quiet):not(:disabled):hover {
+.button:not(.quiet):not(:disabled):is(:hover, :focus-visible) {
   background: var(--colour-accent-hover);
   border-color: var(--colour-accent-hover);
 }
@@ -212,8 +217,7 @@ textarea.writing {
 }
 
 .pill:hover {
-  border-color: var(--colour-accent);
-  color: var(--colour-accent);
+  background: var(--colour-hover-fill);
 }
 
 .button.quiet,
@@ -243,10 +247,14 @@ textarea.writing {
   color: var(--colour-muted);
 }
 
+/* Hover is a soft fill, the same as a picked choice's; never a border (Noah, 2026-12-14, third round). */
 .icon-button:hover,
 .button.quiet:hover,
-.chip:hover {
-  border-color: var(--colour-faint);
+.chip:hover,
+.segment:not([aria-pressed="true"]):hover,
+.kind-card:hover,
+.dropdown-button:hover {
+  background-color: var(--colour-hover-fill);
   color: var(--colour-text);
 }
 
@@ -272,10 +280,6 @@ textarea.writing {
   padding: var(--space-tight) var(--space-small);
   background: transparent;
   border: var(--border-width) solid var(--colour-border);
-}
-
-.segment:hover {
-  border-color: var(--colour-faint);
 }
 
 .segment[aria-pressed="true"] {
@@ -374,44 +378,16 @@ textarea.writing {
   color: var(--colour-border);
 }
 
-/* The Cairn's picture (ui/cairn.ts): stones outlined in the scenes' line. */
+/* The Cairn's picture (ui/cairn.ts): heavy hand-drawn lines in one ink, no fill. */
 .cairn-scene {
   display: block;
   align-self: center;
   height: var(--height-cairn-scene);
-  stroke: var(--colour-stone-line);
-  stroke-width: var(--stroke-scene);
+  fill: none;
+  stroke: var(--colour-ink);
+  stroke-width: var(--stroke-cairn);
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.cairn-scene path {
-  vector-effect: non-scaling-stroke;
-}
-
-.cairn-grain {
-  fill: none;
-  opacity: var(--opacity-distant);
-}
-
-.tone-grey {
-  fill: var(--colour-stone-grey);
-}
-
-.tone-slate {
-  fill: var(--colour-stone-slate);
-}
-
-.tone-tan {
-  fill: var(--colour-stone-tan);
-}
-
-.tone-ochre {
-  fill: var(--colour-stone-ochre);
-}
-
-.tone-rust {
-  fill: var(--colour-stone-rust);
 }
 
 /* The title: a placeholder for Noah's ASCII art (ui/title.ts). */
@@ -1125,12 +1101,6 @@ button.day-future {
   font-size: var(--size-step-heading);
 }
 
-.step-day {
-  color: var(--colour-faint);
-  font-size: var(--size-small);
-  letter-spacing: var(--tracking-label);
-}
-
 .script {
   color: var(--colour-muted);
   font-size: var(--size-reading);
@@ -1138,7 +1108,6 @@ button.day-future {
 }
 
 .memories,
-.chosen,
 .stones,
 .felt-list,
 .levels {
@@ -1148,7 +1117,6 @@ button.day-future {
 }
 
 .memories li,
-.chosen li,
 .stones li,
 .felt-list li,
 .levels li {
@@ -1196,6 +1164,35 @@ button.day-future {
 .chips-label {
   color: var(--colour-faint);
   margin-right: var(--space-small);
+}
+
+/* The areas added (Noah, 2026-12-14, third round): chips side by side, each with its cross inside on the right. */
+.chip.chosen-area {
+  padding-right: var(--space-tight);
+  cursor: default;
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-chip-remove);
+  height: var(--size-chip-remove);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--colour-faint);
+  cursor: pointer;
+}
+
+.chip-remove .icon {
+  width: var(--size-chip-remove-icon);
+  height: var(--size-chip-remove-icon);
+}
+
+.chip-remove:hover {
+  color: var(--colour-text);
 }
 
 .above {
@@ -1260,15 +1257,18 @@ button.day-future {
   height: var(--size-step-arrow-icon);
 }
 
-.step-arrow.step-next {
-  background: var(--colour-accent);
-  border-color: var(--colour-accent);
+/* The way on (Noah, 2026-12-14, third round): a darker, quieter green at rest, the full green on hover or focus. */
+.step-arrow.step-next,
+.step-onward > .button:not(.quiet) {
+  background: var(--colour-next-rest);
+  border-color: transparent;
   color: var(--colour-on-accent);
 }
 
-.step-arrow.step-next:hover {
-  background: var(--colour-accent-hover);
-  border-color: var(--colour-accent-hover);
+.step-arrow.step-next:is(:hover, :focus-visible),
+.step-onward > .button:not(.quiet):not(:disabled):is(:hover, :focus-visible) {
+  background: var(--colour-accent);
+  border-color: transparent;
   color: var(--colour-on-accent);
 }
 
@@ -1408,6 +1408,13 @@ button.day-future {
   gap: var(--space-small);
 }
 
+/* The tradition question beside the choices, not under them, so the card keeps its height. */
+.faith-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-large);
+}
+
 /* Every set of choices (the faith question, the levels, the focus): compact
    rows as wide as the widest, the chosen one a soft wash of the accent. */
 .choices {
@@ -1470,11 +1477,6 @@ button.day-future {
   border-bottom: var(--border-width) solid var(--colour-border);
   cursor: pointer;
   touch-action: none;
-}
-
-.felt-track:focus-visible {
-  outline: var(--focus-width) solid var(--colour-accent);
-  outline-offset: var(--space-tight);
 }
 
 .felt-detent {
@@ -1571,10 +1573,6 @@ button.day-future {
   text-decoration: underline dotted var(--colour-faint);
   text-underline-offset: var(--space-tight);
   cursor: help;
-}
-
-.term:focus-visible {
-  outline: var(--focus-width) solid var(--colour-accent);
 }
 
 .term::after {
@@ -1703,31 +1701,28 @@ button.day-future {
   cursor: default;
 }
 
-/* The marks' pictures (ui/scenes.ts): plain lines at the foot of the card. */
+/* The marks' pictures (ui/scenes.ts): heavy hand-drawn lines across the foot of the card. */
 .scene {
   display: block;
   width: 100%;
-  height: var(--height-scene);
+  height: auto;
+  max-height: var(--height-scene);
   margin-top: auto;
   fill: none;
-  stroke: var(--colour-faint);
+  stroke: var(--colour-ink);
   stroke-width: var(--stroke-scene);
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.scene path {
-  vector-effect: non-scaling-stroke;
 }
 
 .scene .scene-far {
   opacity: var(--opacity-distant);
 }
 
-/* Memories: one sentence, in a field just big enough for it, the count dim in its corner. */
+/* Memories: one sentence, in a field as wide as the card, the count dim and clear of its corner. */
 .memory-box {
   position: relative;
-  width: min(var(--width-memory), 100%);
+  width: 100%;
 }
 
 textarea.memory-field {
@@ -1739,9 +1734,10 @@ textarea.memory-field {
 
 .memory-count {
   position: absolute;
-  right: var(--space-small);
-  bottom: var(--space-tight);
+  right: var(--space-gap);
+  bottom: var(--space-small);
   color: var(--colour-faint);
+  opacity: var(--opacity-count);
   font-size: var(--size-small);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -1812,13 +1808,65 @@ textarea.memory-field {
   gap: var(--space-gap);
 }
 
+/* Each area's card floats on the panel, filled, with a soft shadow; its three levels in one row (Noah, 2026-12-14, third round). */
 .level-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  padding: var(--space-gap);
-  border: var(--border-width) solid var(--colour-border);
-  border-radius: var(--radius);
+  padding: var(--space-gap) var(--space-card);
+  border-radius: var(--radius-card);
+  background: var(--colour-card-on-panel);
+  box-shadow: var(--shadow-float);
+}
+
+.level-card .choices {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: none;
+}
+
+.level-card .choice {
+  flex: 1;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-small);
+}
+
+/* Elevate a goal: the goals side by side, three to a row. */
+.elevate-grid .choices {
+  display: grid;
+  grid-template-columns: repeat(var(--elevate-columns), minmax(0, 1fr));
+  width: 100%;
+  max-width: none;
+}
+
+.elevate-grid .choice {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-small);
+}
+
+/* Where a reflection is among them, at the card's foot. */
+.progress-foot {
+  margin-top: auto;
+  text-align: center;
+}
+
+/* The stepping stones' screen: three stones at the card's foot. */
+.stones-foot {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-gap);
+  margin-top: auto;
+  color: var(--colour-ink);
+}
+
+.stones-foot .icon {
+  width: var(--size-stones-foot);
+  height: var(--size-stones-foot);
+  stroke-width: var(--stroke-stones-foot);
 }
 
 /*
@@ -1836,22 +1884,19 @@ textarea.memory-field {
   align-items: center;
   gap: var(--space-small);
   width: 100%;
-  padding: var(--space-tight) var(--space-gap);
+  min-height: var(--height-kind-card);
+  padding: var(--space-small) var(--space-gap);
   border: var(--border-width) solid var(--colour-border);
   border-radius: var(--radius);
   background: none;
   color: var(--colour-text);
   text-align: start;
   cursor: pointer;
+  transition: background-color var(--duration-hover) ease-out;
 }
 
 .kind-card .choice-text {
   flex: 1;
-}
-
-.kind-card:hover,
-.kind-card:focus-visible {
-  border-color: var(--colour-accent);
 }
 
 .kind-card .choice-detail {
@@ -1861,7 +1906,7 @@ textarea.memory-field {
 
 .kind-card[aria-pressed="true"],
 .kind-card[aria-expanded="true"] {
-  border-color: var(--colour-accent);
+  background-color: var(--colour-hover-fill);
 }
 
 .kind-card-open {
@@ -1912,10 +1957,10 @@ textarea.memory-field {
   display: none;
 }
 
-/* Order what matters (ADR-0028): three groups a goal can be dragged between. */
+/* Order what matters (ADR-0028): three groups a goal can be dragged between, High at the top, Low at the foot. */
 .priority-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--width-field), 1fr));
+  display: flex;
+  flex-direction: column;
   gap: var(--space-gap);
 }
 
@@ -1923,14 +1968,15 @@ textarea.memory-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  min-height: var(--size-stone-large);
+  min-height: var(--height-priority-group);
   padding: var(--space-gap);
   border: var(--border-width) solid var(--colour-border);
   border-radius: var(--radius);
+  transition: background-color var(--duration-hover) ease-out;
 }
 
 .priority-group.drop-here {
-  border-color: var(--colour-accent);
+  background-color: var(--colour-hover-fill);
 }
 
 .priority-group h3 {
@@ -2002,6 +2048,93 @@ textarea.memory-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
+}
+
+/*
+ * Every dropdown (ui/dropdown.ts, Noah 2026-12-14, third round): Waystone's
+ * own button, a Lucide chevron, and a list on a raised card; the line under
+ * the pointer or the keys takes the soft fill.
+ */
+.dropdown {
+  display: inline-flex;
+}
+
+.dropdown-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  min-width: var(--width-dropdown-min);
+  padding: var(--space-tight) var(--space-small);
+  border: var(--border-width) solid var(--colour-border);
+  border-radius: var(--radius);
+  background: var(--colour-sunken);
+  color: var(--colour-text);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--duration-hover) ease-out;
+}
+
+.dropdown-button[aria-expanded="true"] {
+  background-color: var(--colour-hover-fill);
+}
+
+.dropdown-button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.dropdown-chevron {
+  color: var(--colour-faint);
+  transition: transform var(--duration-hover) ease-out;
+}
+
+.dropdown-button[aria-expanded="true"] .dropdown-chevron {
+  transform: scaleY(-1);
+}
+
+.dropdown-list {
+  position: fixed;
+  z-index: var(--layer-menu);
+  left: var(--dropdown-left);
+  top: var(--dropdown-top);
+  min-width: var(--dropdown-min-width);
+  max-height: var(--height-dropdown-max);
+  overflow-y: auto;
+  box-sizing: border-box;
+  margin: var(--space-tight) 0 0;
+  padding: var(--space-tight);
+  border-radius: var(--radius);
+  background: var(--colour-raised);
+  box-shadow: var(--shadow-pill);
+}
+
+.dropdown-list.dropdown-above {
+  top: auto;
+  bottom: var(--dropdown-bottom);
+  margin: 0 0 var(--space-tight);
+}
+
+.dropdown-list[hidden] {
+  display: none;
+}
+
+.dropdown-list:focus-visible {
+  background-image: none;
+}
+
+.dropdown-option {
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.dropdown-option.dropdown-active {
+  background-color: var(--colour-hover-fill);
+}
+
+.dropdown-option[aria-selected="true"] {
+  font-weight: var(--weight-medium);
 }
 
 /* Reduce motion turns it all off: the lengths are nothing in tokens.css, and nothing animates. */

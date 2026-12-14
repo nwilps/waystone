@@ -1,42 +1,116 @@
 /**
- * The three marks' small pictures, a set (Noah, 2026-12-14; first try): at
- * the foot of the vision's screen the far horizon with the sun on it, at the
- * 10-year mark a mountain range, at the 5-year mark a ridge just ahead. Each
- * nearer than the last, and in each a path leading to it. Drawn as plain
- * lines, like the Lucide icons and the cairn, in the theme's own colours
- * (`.scene` in app.css), so they sit right in light and dark.
+ * The three marks' pictures, a set (Noah, 2026-12-14; redrawn in the third
+ * round): at the foot of the vision's screen the far horizon, gently curved,
+ * with a large sun on it; at the 10-year mark a range of real mountains, each
+ * slope its own; at the 5-year mark rolling hills, a few further off and one
+ * close by that you will climb. Each nearer than the last, and in each a path
+ * winding toward it. Drawn by hand (ui/sketch.ts) in heavy, unsteady lines of
+ * one ink (`.scene` in app.css), as wide as the card, so they sit right in
+ * light and dark.
  */
 import type { Mark } from "../logic/trajectory.ts";
+import { seeded, sketch, windingPath, type Point } from "./sketch.ts";
 
-/** Each scene's lines; a `far` one is drawn fainter. On a 640 by 160 field. */
-const SCENES: Readonly<Record<Mark, readonly { d: string; far?: boolean }[]>> = {
-  vision: [
-    { d: "M20 110 H620" },
-    { d: "M398 110 A22 22 0 0 1 442 110" },
-    { d: "M448 100 L458 96 M437 85 L443 77 M420 80 V70 M403 85 L397 77 M392 100 L382 96" },
-    { d: "M40 110 Q120 100 200 110 M480 110 Q560 102 610 110", far: true },
-    { d: "M290 160 L326 112 M370 160 L334 112", far: true },
-  ],
-  "ten-year": [
-    { d: "M20 130 H620" },
-    { d: "M40 130 L120 70 L170 100 L250 40 L320 105 L380 60 L450 115 L520 75 L600 130" },
-    { d: "M231 54 L241 60 L250 53 L258 60 L265 54 M368 69 L375 74 L382 68 L389 73" },
-    { d: "M290 160 L314 130 M350 160 L326 130", far: true },
-  ],
-  "five-year": [
-    { d: "M20 140 C120 140 170 72 280 64 C380 56 450 100 620 96" },
-    { d: "M200 98 l6 -8 M232 82 l5 -7 M420 72 l6 -7 M470 84 l5 -6" },
-    { d: "M250 160 C276 130 292 100 296 66 M350 160 C334 130 318 100 310 65", far: true },
-    { d: "M480 44 H620 M20 52 H110", far: true },
-  ],
+/** A line of a picture; a `far` one is drawn fainter. On a 640 by 240 field. */
+type Line = { readonly d: string; readonly far?: boolean };
+
+/** A sun's rim above the horizon, a little uneven, from left to right. */
+function sunRim(centre: Point, radius: number, seed: number): Point[] {
+  const random = seeded(seed);
+  return Array.from({ length: 15 }, (_, i): Point => {
+    const angle = Math.PI + (Math.PI * i) / 14;
+    const r = radius + (random() - 0.5) * 3;
+    return [centre[0] + Math.cos(angle) * r, Math.min(centre[1], centre[1] + Math.sin(angle) * r)];
+  });
+}
+
+/** The sun's rays: short strokes of uneven lengths, each bending a touch. */
+function rays(centre: Point, radius: number, seed: number): Line[] {
+  const random = seeded(seed);
+  return Array.from({ length: 7 }, (_, i): Line => {
+    const angle = Math.PI + (Math.PI * (i + 0.5)) / 7 + (random() - 0.5) * 0.12;
+    const from = radius + 10 + random() * 4;
+    const to = from + 14 + random() * 12;
+    const at = (r: number, bend: number): Point => [centre[0] + Math.cos(angle + bend) * r, centre[1] + Math.sin(angle + bend) * r];
+    return { d: sketch([at(from, 0), at((from + to) / 2, 0.02), at(to, -0.01)], { wobble: 0.6, step: 8, seed: seed + i }) };
+  });
+}
+
+const vision = (): Line[] => {
+  const sun: Point = [452, 150];
+  const [left, right] = windingPath([292, 246], [336, 150], 150, 6, 64, { wobble: 1.6, step: 16, seed: 41 });
+  return [
+    // The horizon, curving away a little at either end.
+    { d: sketch([[14, 160], [120, 152], [240, 147], [360, 146], [480, 148], [626, 158]], { wobble: 1.6, step: 22, seed: 11 }) },
+    { d: sketch(sunRim(sun, 50, 5), { wobble: 1.2, step: 10, seed: 12 }) },
+    ...rays(sun, 50, 30),
+    { d: left },
+    { d: right },
+    // Low hills, far off on the horizon, and two birds.
+    { d: sketch([[40, 155], [78, 144], [122, 141], [168, 150]], { wobble: 1, step: 14, seed: 13 }), far: true },
+    { d: sketch([[540, 152], [572, 143], [604, 146], [622, 156]], { wobble: 1, step: 14, seed: 14 }), far: true },
+    { d: sketch([[150, 74], [160, 68], [168, 75], [176, 68], [186, 73]], { wobble: 0.5, step: 6, seed: 15 }), far: true },
+    { d: sketch([[208, 96], [215, 91], [221, 96], [227, 91], [234, 95]], { wobble: 0.5, step: 6, seed: 16 }), far: true },
+  ];
 };
+
+const tenYear = (): Line[] => {
+  const [left, right] = windingPath([288, 246], [330, 202], 140, 10, 46, { wobble: 1.4, step: 12, seed: 51 });
+  return [
+    // The ground, rising and falling a little.
+    { d: sketch([[14, 204], [110, 199], [210, 205], [320, 200], [430, 205], [530, 199], [626, 203]], { wobble: 1.6, step: 20, seed: 21 }) },
+    // The range: long and short slopes, shoulders, two high peaks.
+    {
+      d: sketch(
+        [
+          [22, 202], [58, 168], [80, 172], [122, 120], [140, 128], [166, 102], [196, 134], [224, 98], [256, 44], [272, 58], [290, 50],
+          [330, 112], [350, 102], [382, 72], [404, 88], [440, 140], [468, 124], [510, 92], [532, 106], [574, 152], [618, 202],
+        ],
+        { wobble: 1.8, step: 14, seed: 22 },
+      ),
+    },
+    // Snow on the two high peaks.
+    { d: sketch([[238, 72], [250, 80], [261, 70], [274, 81], [288, 70], [302, 78]], { wobble: 0.8, step: 8, seed: 23 }) },
+    { d: sketch([[367, 87], [377, 95], [387, 86], [398, 93]], { wobble: 0.6, step: 7, seed: 24 }) },
+    // A few lines down the slopes, and the path.
+    { d: sketch([[158, 112], [150, 134]], { wobble: 0.6, step: 8, seed: 25 }), far: true },
+    { d: sketch([[300, 66], [314, 102], [318, 126]], { wobble: 0.8, step: 10, seed: 26 }), far: true },
+    { d: sketch([[500, 104], [494, 130]], { wobble: 0.6, step: 8, seed: 27 }), far: true },
+    { d: left },
+    { d: right },
+  ];
+};
+
+/** A tuft of grass: three blades. */
+const tuft = ([x, y]: Point, seed: number): Line => ({ d: sketch([[x - 7, y], [x - 4, y - 9], [x, y], [x + 2, y - 11], [x + 5, y], [x + 8, y - 7]], { wobble: 0.3, step: 4, seed }) });
+
+const fiveYear = (): Line[] => {
+  const [left, right] = windingPath([392, 246], [452, 98], 150, 8, 30, { wobble: 1.6, step: 14, seed: 61 });
+  return [
+    // Hills further off, drawn fainter, behind the near one.
+    { d: sketch([[14, 142], [66, 120], [128, 108], [192, 116], [252, 130], [300, 138]], { wobble: 1.4, step: 16, seed: 31 }), far: true },
+    { d: sketch([[476, 76], [520, 58], [570, 54], [626, 66]], { wobble: 1.2, step: 16, seed: 32 }), far: true },
+    // The near hill, the one you will climb.
+    { d: sketch([[14, 206], [110, 200], [210, 186], [290, 148], [352, 106], [424, 80], [490, 84], [560, 102], [626, 118]], { wobble: 1.8, step: 18, seed: 33 }) },
+    // Tufts of grass on its face.
+    tuft([536, 142], 34),
+    tuft([588, 160], 35),
+    tuft([150, 226], 36),
+    tuft([226, 204], 37),
+    { d: left },
+    { d: right },
+  ];
+};
+
+/** Each scene's lines, worked out once. */
+const SCENES: Readonly<Record<Mark, readonly Line[]>> = { vision: vision(), "ten-year": tenYear(), "five-year": fiveYear() };
 
 const SVG = "http://www.w3.org/2000/svg";
 
 export function markScene(kind: Mark): SVGElement {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("class", `scene scene-${kind}`);
-  svg.setAttribute("viewBox", "0 0 640 160");
+  svg.setAttribute("viewBox", "0 0 640 240");
   svg.setAttribute("preserveAspectRatio", "xMidYMax meet");
   svg.setAttribute("aria-hidden", "true");
   for (const line of SCENES[kind]) {

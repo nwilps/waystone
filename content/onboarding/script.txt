@@ -28,9 +28,6 @@ Each of those questions is a reflection: something to answer slowly, in writing.
 Then you look ahead: what matters to you, where you would like to be, and the first few steps toward it.
 Halfway there is a natural place to rest, if you would like to split it over two days. This meeting lays the first stone on your cairn.
 
-[reflect]
-Take your time. Write as much or as little as you like.
-
 [memory]
 Describe one memory from {year} in a single sentence.
 
@@ -69,48 +66,48 @@ Give each area a level. Areas you mark as more important count more toward your 
 [direction]
 = Direction
 Now that you have named the areas of your life, it is time to think about direction.
-Picture a long walk. Far off is the horizon: your vision, thirty years from now. Nearer are mountains you can already see: your mark at ten years. Just ahead is a ridge: your mark at five years. Between here and there lie stepping stones.
+Picture a long walk. Far off is the horizon: your vision, 30 years from now. Nearer are mountains you can already see: your mark at 10 years. Just ahead is a ridge: your mark at 5 years. Between here and there lie stepping stones.
 Thinking this far ahead can feel strange. It isn't about predicting your life. It gives today's small steps something to point at, so the goals you set for {next-year} lead somewhere you chose.
 You will start at the far horizon and work back toward today.
 
 [vision]
 = Your 30-year vision
-Picture yourself thirty years from now. What does a good life look like?
+Picture yourself 30 years from now. What does a good life look like?
 It is fine to be vague. It is fine to get it wrong, and fine not to cover everything. Thinking this far ahead is a skill, and it gets easier every December.
 
 [toward-ten]
-= Toward ten years
-Ten years is far away, but you can see it, the way you can see mountains in the distance.
-Read your vision again, then ask: for that life to be well on its way, what would be true ten years from now? Where would you live, what would fill your days, who would be around you?
+= Toward 10 years
+10 years is far away, but you can see it, the way you can see mountains in the distance.
+Read your vision again, then ask: for that life to be well on its way, what would be true 10 years from now? Where would you live, what would fill your days, who would be around you?
 Dream big and aim high. Be as specific as you can; it does not need to be right.
 
 [ten-year]
 = Your 10-year mark
-Ten years from now: where would you like to be, for that vision to be well on its way?
+10 years from now: where would you like to be, for that vision to be well on its way?
 
 [toward-five]
-= Toward five years
-Five years is close enough to plan for, and far enough to change a great deal.
-Read your 10-year mark again, then ask: what would I need to have done by five years to be halfway there? Think of things you could point to: a skill learned, a move made, a habit that stuck.
+= Toward 5 years
+5 years is close enough to plan for, and far enough to change a great deal.
+Read your 10-year mark again, then ask: what would I need to have done by 5 years to be halfway there? Think of things you could point to: a skill learned, a move made, a habit that stuck.
 Picture something you could really reach, if you stretched. Be as precise as you can.
 
 [five-year]
 = Your 5-year mark
-Five years from now: what would you like to be true?
+5 years from now: what would you like to be true?
 
 [stones-intro]
 = Stepping stones
-You have pictured where you would like to be in five years, and in ten. Between here and there runs a path.
+You have pictured where you would like to be in 5 years, and in 10. Between here and there runs a path.
 Stepping stones are the few big moments that must happen on the way. Not habits or daily tasks, but milestones you would be glad to reach: a qualification finished, a move made, a debt paid off.
-For example, someone pictures running a small bakery of their own in ten years. Two stones on the way might be "Finish a baking course and work a year in a real kitchen", then "Save enough to rent a small shop".
-You will set up to three from now to five years, then up to three from five to ten. Fewer is fine. Think first of the areas that matter most to you right now.
+For example, someone pictures running a small bakery of their own in 10 years. Two stones on the way might be "Finish a baking course and work a year in a real kitchen", then "Save enough to rent a small shop".
+You will set up to three from now to 5 years, then up to three from 5 to 10. Fewer is fine. Think first of the areas that matter most to you right now.
 
 [stones-near]
-= Now to five years
+= Now to 5 years
 The stepping stones that carry you from today to your 5-year mark.
 
 [stones-far]
-= Five to ten years
+= 5 to 10 years
 The stepping stones that carry you from your 5-year mark to your 10-year mark.
 
 [goals-intro]
@@ -149,5 +146,5 @@ Here is everything on one paper. Change anything that doesn't sit right, then la
 Your felt scores settle when the stone is laid.
 
 [reveal]
-Here is your path, from now to thirty years out.
+Here is your path, from now to 30 years out.
 The first stone is set.

@@ -78,14 +78,15 @@ export async function writingStep(client: Client, meetingId: string, prompt: Pro
   return {
     heading: prompt.text,
     lines,
-    body: [h("p", { class: "progress" }, progress), h("div", { class: "fields" }, boxes)],
+    // Where it is among the questions, at the foot of the card (Noah, 2026-12-14).
+    body: [h("div", { class: "fields" }, boxes), h("p", { class: "progress progress-foot" }, progress)],
     save: async () => void (await Promise.all(savers.map((s) => s.flush()))),
   };
 }
 
 /**
- * A memory prompt (ADR-0024): one sentence, in a small field with its count
- * in the corner. What is written is kept as the prompt's memory; left empty,
+ * A memory prompt (ADR-0024): one sentence, in a field as wide as the card,
+ * with its count dim in the corner. What is written is kept as the prompt's memory; left empty,
  * or emptied, there is none, so going on with nothing written passes it by.
  */
 export async function memoryStep(client: Client, meetingId: string, spot: MemorySpot, heading: string | undefined, lines: readonly string[]): Promise<Page> {
@@ -207,7 +208,8 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
     return { input, example, run };
   });
   items = await client.listTrajectory();
-  const endQuote = (mark: Mark | null) => (mark ? quoted(MARK_WORDS[mark], markText(items, mark)) ?? h("p", { class: "quiet path-end" }, MARK_WORDS[mark]) : h("p", { class: "quiet path-end" }, t("stones.today")));
+  // The path's near end, today, isn't named: the nearest stone is just above where it begins.
+  const endQuote = (mark: Mark | null) => (mark ? quoted(MARK_WORDS[mark], markText(items, mark)) ?? h("p", { class: "quiet path-end" }, MARK_WORDS[mark]) : null);
   // The mark the stones lead to, unwritten: said plainly at the top, not just named.
   const topQuote = (mark: Mark | null) => (mark && !markText(items, mark) ? h("p", { class: "quiet path-end" }, t("stones.mark-missing", { mark: MARK_WORDS[mark] })) : endQuote(mark));
   return {

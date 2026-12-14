@@ -31,7 +31,7 @@ import { nearDate } from "../logic/dates-format.ts";
 import { headed, parseScript, type Prompt } from "../logic/content.ts";
 import { DRAW, drawQuestions } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
-import { meetingDayOf, meetingSteps, questionIndex, quarterLabel, resumeMeeting, slotOf, type MeetingKind, type MeetingSlot } from "../logic/meetings.ts";
+import { meetingSteps, questionIndex, quarterLabel, resumeMeeting, slotOf, type MeetingKind, type MeetingSlot } from "../logic/meetings.ts";
 import { drawMemorySpots, nudgeWords, spotsFor } from "../logic/memories.ts";
 import { memoryIndex, nextStep } from "../logic/onboarding.ts";
 import { aboutDuration, activeMinutes } from "../logic/time.ts";
@@ -123,11 +123,6 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
       steps,
       reached: context.reached,
       pageFor: (step, _arrived, goTo) => pageFor(step, context, goTo),
-      label: (step) => {
-        const day = meetingDayOf(meeting.kind, step);
-        if (day === null) return t("common.meeting-label", { label: slot.label });
-        return day === 1 ? t("common.first-half-label", { label: slot.label }) : t("common.second-half-label", { label: slot.label });
-      },
       // Every Waystone word was taught at the onboarding (ADR-0026).
       words: () => ALL_WORDS,
       // Everything is saved already: leaving only closes the screen.
