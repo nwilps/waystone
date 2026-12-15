@@ -56,3 +56,34 @@ photograph Noah sent: ten irregular stones hand-balanced on a boulder, wide and 
 pointed pebble on top, a few slabs with their grain, outlined in the marks' pictures' line and filled
 in earthy tokens for light and dark (`cairnScene` in `ui/cairn.ts`). The cairn of laid stones in the
 meetings is unchanged.
+
+## Note, 2026-12-14: the third round (fills, not rings; drawn by hand; Waystone's own dropdowns)
+
+From Noah's third set of notes on the onboarding; the shared pieces change every meeting too.
+
+- **Hover and focus are a soft fill, never a border or ring.** Every button, chip, choice, card and
+  dropdown takes the same soft tint on hover (`--colour-hover-fill`, the picked choice's wash), and
+  keyboard focus shows the same tint (`:focus-visible` in `app.css`), so it stays visible. A picked
+  choice keeps its accent border: that is the choice, not the hover. Continue is a darker, muted
+  green at rest (`--colour-next-rest`) and the full green on hover or focus. It is an arrow alone,
+  the opening's and the halfway point's included.
+- **No small line above a step's heading** (no "First half: looking back", in the onboarding or the
+  yearly and quarterly meetings). Its keys are gone, so ADR-0027's note on emptying them no longer
+  applies.
+- **Drawn by hand** (`ui/sketch.ts`): the Cairn's picture and the three marks' pictures are line
+  drawings in one ink (`--colour-ink`), heavy and a little unsteady, with no colour or fill. The
+  Cairn is nine flat, rough-edged slabs on a wide flat boulder, each slab a little off the one below,
+  and it is shown at the halfway point too (replacing the small icon cairn and the time so far).
+  This replaces the coloured cairn of the note above. The marks' pictures span the card: the far
+  horizon, gently curved, with a large sun; real mountains, each slope its own; rolling hills with
+  a near one to climb. Each has a winding path. Stepping stones show three Lucide ellipses at the
+  card's foot.
+- **Dropdowns are Waystone's own** (`ui/dropdown.ts`): a button with a Lucide chevron and a styled
+  list, with the `<select>` hidden underneath holding the value. Arrows, Home, End, a letter,
+  Enter, Space, Escape and Tab work. The dev tools keep the system's.
+- **Layouts:** the tradition question opens beside the faith choices, so the card doesn't change
+  height. A reflection's "n of 13" is at the card's foot. A memory's field is as wide as the card,
+  with its count dim and clear of the corner. Added areas are chips with their cross inside. Each
+  area's level card floats with a soft shadow, with its three levels in one row and its felt score as
+  a plain number. Order what matters stacks High, Medium and Low, each as wide as the card. Elevate
+  puts the goals three to a row. The goal cards are a little taller.

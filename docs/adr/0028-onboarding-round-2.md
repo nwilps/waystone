@@ -7,7 +7,7 @@ step) and ADR-0009 (a 1–10 goal keeps its starting rating). The Areas screen's
 the wording are deferred (the end of this ADR).*
 
 *Noted 2026-12-14: the goals screen reworked from Noah's notes, and a visual round on the rest of
-the meeting. See the notes at the end.*
+the meeting. See the notes at the end, and ADR-0030's third-round note.*
 
 **Six goal cards, always in this order.** Each has a plain name, one example and a Lucide icon, and
 sets one tracking style; no style's own name is shown. Do it often (frequency), "Gym 3 times a
@@ -160,3 +160,12 @@ quarter's focus are left as they were, for later.
 - **Direction and Stepping stones:** no picture. **The two stages of stones:** no stone icons.
 - **The vision and the 10-year and 5-year marks:** one field each, with a picture at the foot
   (ADR-0025's note).
+
+## Note, 2026-12-14: the third round
+
+From Noah's third set of notes; the look is in ADR-0030's note of the same day. In this meeting:
+no "Take your time" line on the first reflection; the halfway point has no time so far, the Cairn's
+picture, and the plain arrow on; Your areas has no count of areas ("four to six is a good place to
+start") and no label over the suggestions; the levels have no line under each; the goals screen
+quotes the nearest stepping stone but no longer the 5-year mark, which made it too busy; "Today" is
+gone from the foot of Now to 5 years. The marks and stones are written in digits ("5", "10", "30").

@@ -5,9 +5,6 @@
  */
 import { addDays, quarterOf, type Day } from "../../../src/scoring/days.ts";
 import type { StepReached } from "../data/types.ts";
-import { copyFrom } from "./copy.ts";
-
-const t = copyFrom("interface/onboarding.txt");
 
 /** Before the looking back: who you are, the faith question, the cairn, the opening (ADR-0026). */
 export const BEFORE = ["profile", "faith", "cairn", "opening"] as const;

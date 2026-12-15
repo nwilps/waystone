@@ -17,7 +17,8 @@ stages (ADR-0025), and its second round (ADR-0028): six goal cards on one screen
 goal's target from where you start with a quarterly check, optional screens to order the goals and
 elevate one, and merged screens; and the first visual pass (ADR-0030, spec in
 `docs/design/visual-pass.md`): light and dark, the two bundled faces, cards on a topographic map, the
-dashboard as cards, meeting slides with arrow keys, gentle motion. The Past view lists the stones and the memories and can write a report again;
+dashboard as cards, meeting slides with arrow keys, gentle motion, and its later rounds (hover and focus as a soft fill,
+never a ring; hand-drawn pictures in `ui/sketch.ts`; Waystone's own dropdowns in `ui/dropdown.ts`). The Past view lists the stones and the memories and can write a report again;
 charts, the cairn history, Signals notes and time capsules are not started.
 Don't build ahead of the design.
 
@@ -94,7 +95,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     can page within itself (`advance`/`retreat`, one area a page, in `paged.ts`) and jump to another
     (`goTo`, the review's Edit buttons). The felt-score slider is `ui/felt-slider.ts`, used
     everywhere a felt score is set, but the onboarding's, on its hundred-bar `feltGauge` (colours in
-    `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`. Every dashboard card is made by `ui/panel.ts`, its plus too. The LED gauge (Signals) is `ui/led-gauge.ts`. The marks' pictures are `ui/scenes.ts`. Enter in a field is `enterMove` in `logic/keys.ts`. Every date shown is written by `logic/dates-format.ts`. `questions.ts` holds every shipped question, filtered by the faith
+    `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`. Every dashboard card is made by `ui/panel.ts`, its plus too. The LED gauge (Signals) is `ui/led-gauge.ts`. Every dropdown is `ui/dropdown.ts`, wrapping a hidden `<select>`; the pictures are drawn by
+    hand with `ui/sketch.ts` (`ui/cairn.ts`, `ui/scenes.ts`). The marks' pictures are `ui/scenes.ts`. Enter in a field is `enterMove` in `logic/keys.ts`. Every date shown is written by `logic/dates-format.ts`. `questions.ts` holds every shipped question, filtered by the faith
     preference; `faith-picker.ts` asks it, on the first screen and in Settings.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
     enforced by `test/app/no-styling-literals.test.ts`. That includes the layout at each window size

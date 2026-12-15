@@ -31,7 +31,7 @@ import { nearDate } from "../logic/dates-format.ts";
 import { headed, parseScript, type Prompt } from "../logic/content.ts";
 import { DRAW, drawQuestions } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
-import { meetingSteps, questionIndex, quarterLabel, resumeMeeting, slotOf, type MeetingKind, type MeetingSlot } from "../logic/meetings.ts";
+import { meetingSteps, questionIndex, quarterLabel, resumeMeeting, slotOf, type MeetingSlot } from "../logic/meetings.ts";
 import { drawMemorySpots, nudgeWords, spotsFor } from "../logic/memories.ts";
 import { memoryIndex, nextStep } from "../logic/onboarding.ts";
 import { aboutDuration, activeMinutes } from "../logic/time.ts";
