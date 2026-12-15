@@ -31,8 +31,8 @@ import { nearDate } from "../logic/dates-format.ts";
 import { headed, parseScript, type Prompt } from "../logic/content.ts";
 import { DRAW, drawQuestions } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
-import { meetingDayOf, meetingSteps, questionIndex, quarterLabel, resumeMeeting, slotOf, type MeetingKind, type MeetingSlot } from "../logic/meetings.ts";
-import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
+import { meetingSteps, questionIndex, quarterLabel, resumeMeeting, slotOf, type MeetingSlot } from "../logic/meetings.ts";
+import { drawMemorySpots, nudgeWords, spotsFor } from "../logic/memories.ts";
 import { memoryIndex, nextStep } from "../logic/onboarding.ts";
 import { aboutDuration, activeMinutes } from "../logic/time.ts";
 import { reviewedAreas, type ReviewedArea } from "../logic/period-scores.ts";
@@ -54,6 +54,7 @@ import { NUDGES, asInContent, meetingQuestions, preferenceIn } from "./questions
 import { memoryStep, stonesStep, trajectoryStep, writingStep, type AreaLine } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
+import { writingField } from "../ui/writing.ts";
 
 const t = copyFrom("interface/meetings.txt");
 
@@ -122,15 +123,10 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
       steps,
       reached: context.reached,
       pageFor: (step, _arrived, goTo) => pageFor(step, context, goTo),
-      label: (step) => {
-        const day = meetingDayOf(meeting.kind, step);
-        if (day === null) return t("common.meeting-label", { label: slot.label });
-        return day === 1 ? t("common.first-half-label", { label: slot.label }) : t("common.second-half-label", { label: slot.label });
-      },
       // Every Waystone word was taught at the onboarding (ADR-0026).
       words: () => ALL_WORDS,
       // Everything is saved already: leaving only closes the screen.
-      corner: () => h("div", { class: "corner" }, button(t("common.leave"),() => onDone(), { icon: Pause, className: "button quiet" })),
+      leave: { label: t("common.leave"), run: onDone },
     },
     context.reached.length === 0 ? steps[0]! : resumeMeeting(steps, context.reached),
   );
@@ -159,7 +155,8 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
   const spotAt = memoryIndex(step);
   if (spotAt !== null) {
     const { heading, lines } = headed(script(context, "memory"));
-    return memoryStep(client, meeting.id, context.spots.find((s) => s.position === spotAt)!, heading, lines);
+    const spot = context.spots.find((s) => s.position === spotAt)!;
+    return memoryStep(client, meeting.id, spot, heading, [...lines, nudgeWords(spot.nudge)].filter(Boolean));
   }
   const where = { effectiveOn: slot.planStart, meetingId: meeting.id };
   const onward = (name: string) => () => goTo(nextStep(context.steps, name) ?? name);
@@ -249,7 +246,7 @@ function feltField(context: Context, state: Awaited<ReturnType<typeof feltState>
   const set = setFor(state.set, scope, id);
   const draft = state.drafts.get(key);
   let score = set?.score ?? draft?.score ?? null;
-  const why = withWhy ? h("textarea", { class: "writing short", rows: 2, "aria-label": t("felt-categories.why-label", { name: label }), placeholder: t("felt-categories.why-placeholder"), value: set?.note ?? draft?.note ?? "", disabled: !!set }) : null;
+  const why = withWhy ? writingField({ "aria-label": t("felt-categories.why-label", { name: label }), placeholder: t("felt-categories.why-placeholder"), value: set?.note ?? draft?.note ?? "", disabled: !!set }) : null;
   const save = autosave(() => (score === null || set ? Promise.resolve() : context.client.saveDraft(key, feltDraftText({ score, note: why?.value.trim() || null }))));
   const slider = feltSlider({ label, value: score, fixed: !!set, onChange: (s) => ((score = s), save.change(undefined)) });
   why?.addEventListener("input", () => save.change(undefined));

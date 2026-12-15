@@ -25,51 +25,54 @@
  * the onboarding reopens at the exact step it was left on (ADR-0014). The
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
-import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Eye, Gauge, GripVertical, Hash, Merge, Pause, Pencil, Plus, Repeat, Stone, X } from "lucide";
+import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Ellipse, Gauge, GripVertical, Hash, Pencil, Plus, Repeat, X } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
-import { birthDateParts, parseBirthDate } from "../logic/birth-date.ts";
+import { birthDateParts, parseBirthDate, parseDueDate } from "../logic/birth-date.ts";
 import { contentText } from "../logic/content-files.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { fieldsOf, headed, parseScript, type Prompt } from "../logic/content.ts";
 import { drawFields } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
 import { taughtBefore } from "../logic/glossary.ts";
-import { AREA_BUCKET, CARD_PERIODS, GOAL_CARDS, areaProgress, areaPrompt, cardDefaults, cardGoal, cardOf, goalCountWords, targetWords, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
-import { areaCount, goalsAcross, loadCheck } from "../logic/load.ts";
+import { CADENCES, CARD_PERIODS, GOAL_CARDS, SESSION_PERIODS, areaProgress, cardDefaults, cardGoal, cardOf, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
+import { areaCount, loadCheck } from "../logic/load.ts";
 import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
-import { mergedName, planMerge } from "../logic/merge.ts";
-import { halfOf, halfWords, memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
+import { memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
 import { PRIORITY_ORDER, byPriority, elevatedOf, elevationChanges, shifted } from "../logic/order.ts";
 import { describeConfig } from "../logic/styles.ts";
-import { areaCountWords, suggestCategories } from "../logic/suggestions.ts";
+import { suggestCategories } from "../logic/suggestions.ts";
 import { activeMinutes, aboutDuration } from "../logic/time.ts";
 import { markText, nearestStone, stonesOf } from "../logic/trajectory.ts";
 import { currentDay, localDay } from "../logic/today.ts";
 import { latest } from "../logic/versions.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
-import { feltMark, feltSlider } from "../ui/felt-slider.ts";
-import { choices, segmented } from "../ui/inputs.ts";
-import { cairn } from "../ui/cairn.ts";
+import { feltGauge, feltMark, feltNumber } from "../ui/felt-slider.ts";
+import { ledGauge } from "../ui/led-gauge.ts";
+import { choices } from "../ui/inputs.ts";
+import { dropdown } from "../ui/dropdown.ts";
+import { cairnScene } from "../ui/cairn.ts";
+import { writingField } from "../ui/writing.ts";
 import { ALL_WORDS } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
 import { taskQuarter } from "./check-in.ts";
 import { NUDGES, onboardingPrompts, preferenceIn } from "./questions.ts";
 import { pagedStep } from "./paged.ts";
 import { finishWithReport } from "./report-writer.ts";
-import { MARK_WORDS, memoryStep, pathDiagram, quoted, stoneList, stonesStep, trajectoryStep, writingStep, type AreaLine, type Mark } from "./shared-steps.ts";
+import { MARK_WORDS, memoryStep, quoted, stoneList, stonesStep, trajectoryStep, writingStep, type AreaLine, type Mark } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
 /** The onboarding's own words, in `content/interface/onboarding.txt` (ADR-0027). */
 const t = copyFrom("interface/onboarding.txt");
 
-/** The three levels, each with its one line (ADR-0026). */
-const levels = (): readonly { value: Level; text: string; detail: string }[] => [
-  { value: "Core", text: t("levels.core"), detail: t("levels.core-detail") },
-  { value: "Important", text: t("levels.important"), detail: t("levels.important-detail") },
-  { value: "Light", text: t("levels.light"), detail: t("levels.light-detail") },
+/** The three levels (ADR-0026), side by side on each area's card. */
+/** Growing left to right, Light to Core (Noah, fourth round). */
+const levels = (): readonly { value: Level; text: string }[] => [
+  { value: "Light", text: t("levels.light") },
+  { value: "Important", text: t("levels.important") },
+  { value: "Core", text: t("levels.core") },
 ];
 /** The three priority groups' names, on Order what matters and the review. */
 const PRIORITY_WORDS = () => ({ High: t("order.high"), Medium: t("order.medium"), Low: t("order.low") }) as const;
@@ -149,10 +152,9 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
         const page = await pageFor(step, context, goTo, arrived);
         return context.returnToReview ? { ...page, nextStep: "review" } : page;
       },
-      label: (step) => halfWords(halfOf(step)),
       words: (step) => taughtBefore(context.steps, step, ALL_WORDS),
       // Everything is saved already: leaving only closes the screen.
-      corner: () => h("div", { class: "corner" }, button(t("common.leave-for-now"), () => onDone(), { icon: Pause, className: "button quiet" })),
+      leave: { label: t("common.leave-for-now"), run: onDone },
     },
     context.reached.length === 0 ? context.steps[0]! : resumeStep(context.steps, context.reached),
   );
@@ -205,7 +207,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
   const index = reflectIndex(step);
   if (index !== null) {
     const prompt = context.prompts[index]!;
-    return writingStep(client, meeting.id, prompt, t("reflect.count", { number: index + 1, total: context.prompts.length }), index === 0 ? script(context, "reflect") : [], fieldsFor(context, prompt));
+    return writingStep(client, meeting.id, prompt, t("reflect.count", { number: index + 1, total: context.prompts.length }), [], fieldsFor(context, prompt));
   }
   const spotAt = memoryIndex(step);
   if (spotAt !== null) {
@@ -220,9 +222,9 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
     case "faith":
       return faithPage(context);
     case "cairn":
-      return explain(context, "cairn", cairn(0));
+      return explain(context, "cairn", cairnScene());
     case "opening":
-      return { ...explain(context, "opening"), nextText: t("opening.begin") };
+      return explain(context, "opening");
     case "felt":
       return yearFeltPage(context);
     case "halfway":
@@ -234,8 +236,10 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
     case "toward-five":
       return towardPage(context, step);
     case "direction":
+      return explain(context, step);
     case "stones-intro":
-      return explain(context, step, pathDiagram());
+      // Three stones at the card's foot (Noah, 2026-12-14).
+      return explain(context, step, h("div", { class: "stones-foot", "aria-hidden": "true" }, [0, 1, 2].map(() => icon(Ellipse))));
     case "categories":
       return categoriesPage(context);
     case "category-felt":
@@ -278,29 +282,17 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
 function profilePage(context: Context): Page {
   const { heading } = headed(script(context, "profile"));
   const name = h("input", { type: "text", class: "wide", "aria-label": t("profile.name-label"), value: context.profile.name ?? "", autofocus: true });
-  const parts = birthDateParts(context.profile.birthday);
-  const part = (label: string, placeholder: string, length: number, value: string) =>
-    h("input", { type: "text", inputMode: "numeric", class: `date-part date-part-${length}`, "aria-label": label, placeholder, maxLength: length, value });
-  const day = part(t("profile.day-label"), t("profile.day-placeholder"), 2, parts.day);
-  const month = part(t("profile.month-label"), t("profile.month-placeholder"), 2, parts.month);
-  const year = part(t("profile.year-label"), t("profile.year-placeholder"), 4, parts.year);
   const dateProblem = note();
-  const check = () => parseBirthDate(day.value, month.value, year.value, context.today);
-  // Typing moves on to the next box by itself, and anything but digits is let go quietly.
-  for (const [box, onward] of [[day, month], [month, year], [year, null]] as const) {
-    box.addEventListener("input", () => {
-      box.value = box.value.replace(/\D/g, "");
-      if (onward && box.value.length === box.maxLength) onward.focus();
-      const whole = day.value && month.value && year.value.length === 4;
-      const parsed = check();
-      dateProblem.say(whole && "problem" in parsed ? parsed.problem : null);
-    });
-  }
+  const born = dateBoxes(t("profile.date-label"), context.profile.birthday, () => {
+    const parsed = check();
+    dateProblem.say(born.whole() && "problem" in parsed ? parsed.problem : null);
+  });
+  const check = () => parseBirthDate(...born.parts(), context.today);
   return {
     heading,
     body: [
       h("label", { class: "field stacked" }, h("span", {}, t("profile.name-question")), name),
-      h("div", { class: "field stacked" }, h("span", {}, t("profile.born-question")), h("div", { class: "date-parts", role: "group", "aria-label": t("profile.date-label") }, day, h("span", { class: "quiet" }, "/"), month, h("span", { class: "quiet" }, "/"), year), dateProblem.element),
+      h("div", { class: "field stacked" }, h("span", {}, t("profile.born-question")), born.element, dateProblem.element),
     ],
     ready: async () => {
       if (!name.value.trim()) return t("profile.name-missing");
@@ -309,6 +301,33 @@ function profilePage(context: Context): Page {
       context.profile = await context.client.setProfile(name.value, parsed.day);
       return null;
     },
+  };
+}
+
+/**
+ * A date typed as DD/MM/YYYY in three boxes, with no picker (ADR-0026): the
+ * birth date, and a one-off's due date (ADR-0028). Typing moves on to the
+ * next box by itself, and anything but digits is let go quietly.
+ */
+function dateBoxes(label: string, value: string | null, onInput: () => void): { element: HTMLElement; parts: () => [string, string, string]; whole: () => boolean; empty: () => boolean } {
+  const start = birthDateParts(value);
+  const part = (label: string, placeholder: string, length: number, value: string) =>
+    h("input", { type: "text", inputMode: "numeric", class: `date-part date-part-${length}`, "aria-label": label, placeholder, maxLength: length, value });
+  const day = part(t("profile.day-label"), t("profile.day-placeholder"), 2, start.day);
+  const month = part(t("profile.month-label"), t("profile.month-placeholder"), 2, start.month);
+  const year = part(t("profile.year-label"), t("profile.year-placeholder"), 4, start.year);
+  for (const [box, onward] of [[day, month], [month, year], [year, null]] as const) {
+    box.addEventListener("input", () => {
+      box.value = box.value.replace(/\D/g, "");
+      if (onward && box.value.length === box.maxLength) onward.focus();
+      onInput();
+    });
+  }
+  return {
+    element: h("div", { class: "date-parts", role: "group", "aria-label": label }, day, h("span", { class: "quiet" }, "/"), month, h("span", { class: "quiet" }, "/"), year),
+    parts: () => [day.value, month.value, year.value],
+    whole: () => Boolean(day.value && month.value && year.value.length === 4),
+    empty: () => !day.value && !month.value && !year.value,
   };
 }
 
@@ -352,31 +371,29 @@ async function yearFeltPage(context: Context): Promise<Page> {
   const { heading, lines } = headed(script(context, "felt"));
   const now = feltOf(await feltState(context), meeting.id, null);
   const save = autosave((score: number) => client.saveDraft(feltKey(meeting.id, "overall"), feltDraftText({ score, note: null })));
-  const slider = feltSlider({ label: heading ?? t("felt.label"), value: now?.score ?? null, fixed: now?.fixed, onChange: (score) => save.change(score) });
+  const slider = feltGauge({ label: heading ?? t("felt.label"), value: now?.score ?? null, fixed: now?.fixed, onChange: (score) => save.change(score) });
   return {
     heading,
     lines,
     body: [slider.element],
-    save: save.flush,
+    save: async () => (slider.flush(), save.flush()),
     ready: async () => (slider.value() === null ? t("felt.move-slider") : null),
   };
 }
 
 /**
  * The halfway point (ADR-0028): the first half done, a word to step away for
- * a while, one line on what the second half holds, and one way on. Left
- * here, the onboarding reopens here, so coming back to it (not arriving
- * from the step before) also says welcome back.
+ * a while, one line on what the second half holds, the Cairn's picture, and
+ * the plain arrow on. Left here, the onboarding reopens here, so coming back
+ * to it (not arriving from the step before) also says welcome back.
  */
 function halfwayPage(context: Context, arrived: boolean): Page {
   const { heading, lines } = headed(script(context, "halfway"));
-  const minutes = activeMinutes(context.reached, "halfway");
   const name = context.profile.name?.trim();
   return {
     heading,
     lines: !arrived && name ? [t("halfway.welcome-back", { name }), ...lines] : lines,
-    body: [cairn(0), minutes === null ? null : h("p", { class: "duration" }, t("halfway.so-far", { duration: aboutDuration(minutes) }))],
-    nextText: t("halfway.begin"),
+    body: [cairnScene()],
   };
 }
 
@@ -413,10 +430,10 @@ async function areaFeltPage(context: Context, goTo: (step: string) => Promise<vo
       const name = latest(area)!.name;
       const now = feltOf(await feltState(context), meeting.id, area.id);
       let score = now?.score ?? null;
-      const why = h("textarea", { class: "writing short", rows: 3, "aria-label": t("category-felt.why-label"), value: now?.note ?? "", disabled: now?.fixed });
+      const why = writingField({ "aria-label": t("category-felt.why-label"), value: now?.note ?? "", disabled: now?.fixed });
       const key = feltKey(meeting.id, "category", area.id);
       const save = autosave(() => (score === null ? Promise.resolve() : client.saveDraft(key, feltDraftText({ score, note: why.value.trim() || null }))));
-      const slider = feltSlider({ label: t("common.how-felt", { name }), value: score, fixed: now?.fixed, onChange: (s) => ((score = s), save.change(undefined)) });
+      const slider = feltGauge({ label: t("common.how-felt", { name }), value: score, fixed: now?.fixed, onChange: (s) => ((score = s), save.change(undefined)) });
       why.addEventListener("input", () => save.change(undefined));
       return {
         body: [
@@ -425,7 +442,7 @@ async function areaFeltPage(context: Context, goTo: (step: string) => Promise<vo
           slider.element,
           h("label", { class: "field stacked" }, h("span", {}, t("category-felt.why-question")), why),
         ],
-        save: save.flush,
+        save: async () => (slider.flush(), save.flush()),
         ready: async () => (slider.value() === null ? t("category-felt.move-slider") : null),
       };
     },
@@ -440,11 +457,8 @@ async function categoriesPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
   const { heading, lines } = headed(script(context, "categories"));
   const [answers, memories] = await Promise.all([client.listAnswers(meeting.id), client.listMemories(meeting.id)]);
-  const listed = h("ul", { class: "chosen" });
-  const count = h("p", { class: "quiet area-count" });
+  const listed = h("ul", { class: "chips chosen" });
   const offers = h("div", { class: "suggestions" });
-  const combine = h("div", { class: "actions" });
-  const mergeSlot = h("div", { class: "form-slot" });
   const problem = note();
   const addCategory = async (name: string) => {
     await client.saveCategoryVersion({ categoryId: null, name, level: "Important", effectiveOn: context.today });
@@ -459,89 +473,26 @@ async function categoriesPage(context: Context): Promise<Page> {
         const v = latest(c)!;
         return h(
           "li",
-          {},
+          { class: "chip chosen-area" },
           h("span", {}, v.name),
           button(t("common.remove", { what: v.name }), async () => {
             await client.saveCategoryVersion({ categoryId: c.id, name: v.name, level: v.level, effectiveOn: context.today, retired: true, reason: setupRemoval() });
             await draw();
-          }, { icon: X, iconOnly: true, className: "icon-button" }),
+          }, { icon: X, iconOnly: true, className: "chip-remove" }),
         );
       }),
     );
-    count.textContent = areaCountWords(categories.length);
-    fill(combine, categories.length > 1 ? button(t("categories.combine-two"), () => void openMerge(categories), { icon: Merge, className: "button quiet" }) : null);
     const { fromWriting, common } = suggestCategories([...answers.map((a) => a.answer), ...memories.map((m) => m.text)], names, preferenceIn(context.profile).faith);
     const chip = (name: string) => button(name, () => void addCategory(name), { icon: Plus, className: "chip" });
     fill(
       offers,
       fromWriting.length > 0 ? h("div", { class: "chips chips-writing" }, h("span", { class: "chips-label" }, t("categories.from-writing")), fromWriting.map(chip)) : null,
-      common.length > 0 ? h("div", { class: "chips chips-common" }, h("span", { class: "chips-label" }, fromWriting.length > 0 ? t("categories.others") : t("categories.some")), common.map(chip)) : null,
+      common.length > 0 ? h("div", { class: "chips chips-common" }, common.map(chip)) : null,
     );
-  };
-
-  /** Combining two areas into one (ADR-0018). Setup, so no reason is asked for. */
-  const openMerge = async (categories: readonly Category[]) => {
-    const felt = await feltState(context);
-    const scoreOf = (c: Category) => feltOf(felt, meeting.id, c.id)?.score ?? null;
-    const mergeProblem = note();
-    const pick = (label: string, selected: number) =>
-      h("select", { "aria-label": label }, categories.map((c, i) => h("option", { value: c.id, selected: i === selected }, latest(c)!.name)));
-    const one = pick(t("categories.pick-first-label"), 0);
-    const other = pick(t("categories.pick-second-label"), 1);
-    const byId = (id: string) => categories.find((c) => c.id === id)!;
-    const name = h("input", { type: "text", class: "wide", "aria-label": t("categories.merged-name-label"), value: mergedName(latest(categories[0]!)!.name, latest(categories[1]!)!.name) });
-    let named = false;
-    name.addEventListener("input", () => (named = true));
-    let keepFelt: string | undefined;
-    const feltSlot = h("div", { class: "field" });
-    const drawFelt = () => {
-      keepFelt = undefined;
-      const [a, b] = [byId(one.value), byId(other.value)];
-      const [fa, fb] = [scoreOf(a), scoreOf(b)];
-      fill(
-        feltSlot,
-        fa !== null && fb !== null && a !== b
-          ? [`${t("categories.keep-which-felt")} `, segmented(t("categories.felt-to-keep-label"), [{ value: a.id, text: `${latest(a)!.name}: ${fa}` }, { value: b.id, text: `${latest(b)!.name}: ${fb}` }], undefined, (id) => (keepFelt = id))]
-          : null,
-      );
-    };
-    const changed = () => {
-      if (!named) name.value = mergedName(latest(byId(one.value))!.name, latest(byId(other.value))!.name);
-      drawFelt();
-    };
-    one.addEventListener("change", changed);
-    other.addEventListener("change", changed);
-    drawFelt();
-    const form = h(
-      "form",
-      { class: "goal-form merge-form" },
-      h("p", {}, `${t("categories.combine-lead")} `, one, ` ${t("categories.combine-with")} `, other),
-      h("label", { class: "field" }, `${t("categories.call-it")} `, name),
-      feltSlot,
-      h("div", { class: "actions" }, button(t("categories.cancel"), () => mergeSlot.replaceChildren(), { className: "button quiet" }), button(t("categories.combine-button"), () => undefined, { icon: Merge, type: "submit" })),
-      mergeProblem.element,
-    );
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const [a, b] = [byId(one.value), byId(other.value)];
-      if (a === b) return mergeProblem.say(t("categories.pick-two-different"));
-      const side = (c: Category) => ({ id: c.id, name: latest(c)!.name, level: latest(c)!.level, felt: scoreOf(c) });
-      const plan = planMerge(side(a), side(b), name.value, keepFelt);
-      if (plan.needs) return mergeProblem.say(t("categories.pick-felt"));
-      try {
-        await mergeAreas(context, plan.keep, plan.retire, plan.name, plan.level);
-        mergeSlot.replaceChildren();
-        await draw();
-      } catch (error) {
-        mergeProblem.say(String(error));
-      }
-    });
-    mergeSlot.replaceChildren(form);
-    name.focus();
   };
 
   const name = h("input", { type: "text", "aria-label": t("categories.new-area-label"), placeholder: t("categories.new-area-placeholder"), autofocus: true });
-  const form = h("form", { class: "inline-form" }, name, button(t("common.add"), () => undefined, { icon: Plus, type: "submit" }));
+  const form = h("form", { class: "inline-form" }, name, button(t("common.add"), () => undefined, { icon: Plus, iconOnly: true, type: "submit", className: "icon-button" }));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!name.value.trim()) return;
@@ -557,36 +508,12 @@ async function categoriesPage(context: Context): Promise<Page> {
   return {
     heading,
     lines,
-    body: [listed, count, form, offers, h("p", { class: "quiet" }, t("categories.split-or-combine")), combine, mergeSlot, problem.element],
+    body: [listed, form, offers, problem.element],
     ready: async () => (live(await client.listCategories()).length > 0 ? null : t("categories.add-one")),
   };
 }
 
-/** One area carries on under the combined name; the other is retired, and its goals, tasks and felt draft go with it. */
-async function mergeAreas(context: Context, keep: string, retire: string, name: string, level: Level): Promise<void> {
-  const { client, meeting, years } = context;
-  const [categories, goals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks()]);
-  const gone = latest(categories.find((c) => c.id === retire)!)!;
-  const reason = t("common.setup-combined", { name });
-  await client.saveCategoryVersion({ categoryId: keep, name, level, effectiveOn: context.today });
-  await client.saveCategoryVersion({ categoryId: retire, name: gone.name, level: gone.level, effectiveOn: context.today, retired: true, reason });
-  // The kept area holds the felt score to keep (`planMerge` chose it so); the other's draft is let go.
-  await client.saveDraft(feltKey(meeting.id, "category", retire), null);
-  for (const g of goals) {
-    const v = latest(g);
-    if (v && !v.retired && v.categoryId === retire) {
-      await client.saveGoalVersion({ ...v, goalId: g.id, categoryId: keep, effectiveOn: years.planStart, reason, meetingId: null });
-    }
-  }
-  for (const t of tasks) {
-    const v = t.versions.at(-1)!;
-    if (t.plannedAt === meeting.id && v.status === "open" && v.categoryId === retire) {
-      await client.saveTaskVersion({ ...v, taskId: t.id, categoryId: keep, reason, meetingId: null });
-    }
-  }
-}
-
-/** Each area as a card: its felt score as a small mark, and three larger choices for its level. */
+/** Each area as a card floating on the panel: its felt score as a still number in the corner, and its level as three choices in a row. */
 async function levelsPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
   const { heading, lines } = headed(script(context, "levels"));
@@ -605,7 +532,7 @@ async function levelsPage(context: Context): Promise<Page> {
           return h(
             "li",
             { class: "level-card" },
-            h("header", { class: "review-header" }, h("h3", {}, v.name), feltMark(feltOf(felt, meeting.id, c.id)?.score ?? null, t("common.how-felt", { name: v.name }))),
+            h("header", { class: "review-header" }, h("h3", {}, v.name), feltNumber(feltOf(felt, meeting.id, c.id)?.score ?? null, t("common.how-felt", { name: v.name }))),
             choices(t("levels.level-of", { area: v.name }), levels(), v.level, (level) =>
               void client.saveCategoryVersion({ categoryId: c.id, name: v.name, level, effectiveOn: context.today }).then(() => problem.say(null), (e) => problem.say(String(e))),
             ),
@@ -683,80 +610,98 @@ async function saveFromCard(context: Context, areaId: string, name: string, made
 const typed = (input: HTMLInputElement) => (input.value.trim() === "" ? Number.NaN : Number(input.value));
 
 /**
- * The fill-in sentence for one card (ADR-0028): only its one or two blanks,
- * each starting at its default, read back through `values()`. "Rate how I
- * did" also asks where the user would put themselves now, and says the
- * target it makes.
+ * The fill-in sentence for one card (ADR-0028): only its blanks, each
+ * starting at its default, read back through `values()`. A blank that can't
+ * be read yet (a due date half typed) is said by `problem()`.
  */
-function cardBlanks(key: CardKey, start: CardValues, changed: () => void): { element: HTMLElement; values: () => CardValues } {
+function cardBlanks(key: CardKey, start: CardValues, changed: () => void): { element: HTMLElement; values: () => CardValues; problem: () => string | null } {
   let values = start;
+  let problem: () => string | null = () => null;
   const set = (next: Partial<CardValues>) => ((values = { ...values, ...next }), changed());
   const number = (label: string, value: number | null, min: number, max: number | null, onSet: (input: HTMLInputElement) => void) => {
     const input = h("input", { type: "number", class: "number", "aria-label": label, value: value === null ? "" : String(value), min: String(min), max: max === null ? null : String(max), step: "1" });
     input.addEventListener("input", () => onSet(input));
     return input;
   };
-  const period = (label: string, options: readonly string[], value: string, onSet: (v: string) => void) =>
-    h("select", { "aria-label": label, onchange: (e: Event) => onSet((e.target as HTMLSelectElement).value) }, options.map((o) => h("option", { value: o, selected: o === value }, o)));
+  const period = (label: string, options: readonly { value: string; text: string }[] | readonly string[], value: string, onSet: (v: string) => void) =>
+    dropdown(
+      h(
+        "select",
+        { "aria-label": label, onchange: (e: Event) => onSet((e.target as HTMLSelectElement).value) },
+        options.map((o) => (typeof o === "string" ? { value: o, text: o } : o)).map((o) => h("option", { value: o.value, selected: o.value === value }, o.text)),
+      ),
+    );
   const count = () => number(t("area-goals.count-label"), start.count, key === "less" ? 0 : 1, null, (i) => set({ count: typed(i) }));
   const sentence = (...parts: (Node | string)[]) => h("p", { class: "config" }, ...parts.flatMap((p, i) => (i === 0 ? [p] : [" ", p])));
-  const extra: (Node | null)[] = [];
-  let line: HTMLElement;
+  const lines: HTMLElement[] = [];
   switch (key) {
     case "often":
-      line = sentence(count(), t("area-goals.often-times"), period(t("area-goals.per-label"), CARD_PERIODS.often!, start.per, (per) => set({ per })));
+      lines.push(sentence(count(), t("area-goals.often-times"), period(t("area-goals.per-label"), CARD_PERIODS.often!, start.per, (per) => set({ per }))));
       break;
     case "less":
-      line = sentence(t("area-goals.less-lead"), count(), t("area-goals.less-per"), period(t("area-goals.per-label"), CARD_PERIODS.less!, start.per, (per) => set({ per })));
+      lines.push(sentence(t("area-goals.less-lead"), count(), t("area-goals.less-per"), period(t("area-goals.per-label"), CARD_PERIODS.less!, start.per, (per) => set({ per }))));
       break;
     case "number": {
+      // "[500] [words] per [session]", and per session only, "[4] [sessions] a [week]" (ADR-0028, 2026-12-14).
       const unit = h("input", { type: "text", class: "unit", "aria-label": t("area-goals.number-unit-label"), placeholder: t("area-goals.number-unit-placeholder"), value: start.unit });
       unit.addEventListener("input", () => set({ unit: unit.value }));
-      line = sentence(count(), unit, t("area-goals.number-per-session"), number(t("area-goals.number-sessions-label"), start.sessions, 1, 7, (i) => set({ sessions: typed(i) })), t("area-goals.number-days"));
+      const label = h("input", { type: "text", class: "unit", "aria-label": t("area-goals.number-sessions-name-label"), placeholder: t("area-goals.number-sessions-default"), value: start.sessionsLabel });
+      label.addEventListener("input", () => set({ sessionsLabel: label.value }));
+      const perSession = sentence(
+        number(t("area-goals.number-sessions-label"), start.sessions, 1, null, (i) => set({ sessions: typed(i) })),
+        label,
+        t("area-goals.number-sessions-per"),
+        period(t("area-goals.number-sessions-per-label"), SESSION_PERIODS, start.sessionsPer, (sessionsPer) => set({ sessionsPer })),
+      );
+      perSession.hidden = start.per !== "session";
+      lines.push(
+        sentence(count(), unit, t("area-goals.number-per"), period(t("area-goals.number-per-label"), CARD_PERIODS.number!, start.per, (per) => ((perSession.hidden = per !== "session"), set({ per })))),
+        perSession,
+      );
       break;
     }
     case "show-up":
-      line = sentence(number(t("area-goals.count-label"), start.count, 1, 7, (i) => set({ count: typed(i) })), t("area-goals.show-up-rest"));
+      lines.push(sentence(number(t("area-goals.count-label"), start.count, 1, 7, (i) => set({ count: typed(i) })), t("area-goals.show-up-rest")));
       break;
     case "rate": {
-      const target = h("p", { class: "quiet", "aria-live": "polite" }, targetWords(start.start));
-      const now = number(t("area-goals.rate-start-label"), start.start, 1, 10, (i) => {
-        set({ start: i.value.trim() === "" ? null : typed(i) });
-        target.textContent = targetWords(values.start);
-      });
-      const cadences = [
-        { value: "daily", text: t("area-goals.rate-daily") },
-        { value: "weekly", text: t("area-goals.rate-weekly") },
-      ];
-      line = sentence(
-        t("area-goals.rate-cadence"),
-        h("select", { "aria-label": t("area-goals.rate-cadence-label"), onchange: (e: Event) => set({ cadence: (e.target as HTMLSelectElement).value as CardValues["cadence"] }) }, cadences.map((c) => h("option", { value: c.value, selected: c.value === start.cadence }, c.text))),
+      // Where you are now, on the Signals' gauge; the target is two above, quietly (ADR-0028, 2026-12-14).
+      const cadences = CADENCES.map((value) => ({ value, text: { daily: t("area-goals.rate-daily"), weekly: t("area-goals.rate-weekly"), monthly: t("area-goals.rate-monthly") }[value] }));
+      const now = ledGauge({ label: t("area-goals.rate-start-label"), value: start.start, onChange: (rating) => set({ start: rating }) });
+      lines.push(
+        sentence(period(t("area-goals.rate-cadence-label"), cadences, start.cadence, (cadence) => set({ cadence: cadence as CardValues["cadence"] }))),
+        h("div", { class: "config" }, h("span", {}, t("area-goals.rate-start-label")), now.element),
       );
-      extra.push(h("label", { class: "field stacked" }, h("span", {}, t("area-goals.rate-start-question")), now, h("span", { class: "quiet" }, t("area-goals.rate-start-hint"))), target);
       break;
     }
     case "done": {
-      const due = h("input", { type: "date", "aria-label": t("area-goals.done-label"), value: start.dueOn ?? "" });
-      due.addEventListener("change", () => set({ dueOn: due.value || null }));
-      line = sentence(t("area-goals.done-by"), due);
-      extra.push(h("p", { class: "quiet" }, t("area-goals.done-hint")));
+      const fallback = h("p", { class: "quiet" }, t("area-goals.done-default"));
+      const due = dateBoxes(t("area-goals.done-label"), start.dueOn, () => {
+        fallback.hidden = !due.empty();
+        const parsed = parseDueDate(...due.parts());
+        if ("day" in parsed) set({ dueOn: parsed.day });
+      });
+      fallback.hidden = !due.empty();
+      problem = () => {
+        const parsed = parseDueDate(...due.parts());
+        return "problem" in parsed ? parsed.problem : null;
+      };
+      lines.push(sentence(t("area-goals.done-by"), due.element), fallback);
       break;
     }
   }
-  return { element: h("div", { class: "fill-in" }, line, ...extra), values: () => values };
+  return { element: h("div", { class: "fill-in" }, ...lines), values: () => values, problem: () => problem() };
 }
 
 /**
- * The goals, one area a screen (ADR-0028). At the top, one small optional
- * field picturing the area; below, its goals as small rows, each changed or
- * removed in place. A goal is added in one composer: one sentence, then one
- * of six cards, and only that card's blanks slide in as a fill-in sentence
- * with defaults. No priority and no Elevate here: they have their own
- * optional screens after the focus. An area left with none is watched
- * (ADR-0020).
+ * The goals, one area a screen (ADR-0028): its goals as small rows, each
+ * changed or removed in place, and below, the six cards in one column, one
+ * short row each. Opening a card shows the goal's name and only that card's
+ * blanks, with defaults; one card is open at a time. No priority and no
+ * Elevate here: they have their own optional screens after the focus. An
+ * area left with none is watched (ADR-0020).
  */
 async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {
-  const { client, meeting, years } = context;
+  const { client, meeting } = context;
   let areas = live(await client.listCategories());
   const page = await paged(
     context,
@@ -766,73 +711,71 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
       const area = areas[index];
       if (!area) return { body: [] };
       const name = latest(area)!.name;
-      const prompt = areaPrompt(name, years.planYear);
-      const [answers, goals, tasks, items] = await Promise.all([client.listAnswers(meeting.id), client.listGoals(), client.listTasks(), client.listTrajectory()]);
-      const description = h("textarea", { class: "writing short", rows: 2, "aria-label": prompt, value: answers.find((a) => a.prompt === prompt)?.answer ?? "" });
-      const saveDescription = autosave((value: string) => client.saveAnswer(meeting.id, AREA_BUCKET, prompt, value));
-      description.addEventListener("input", () => saveDescription.change(description.value));
+      const [goals, tasks, items] = await Promise.all([client.listGoals(), client.listTasks(), client.listTrajectory()]);
       const rows: Row[] = [
         ...liveGoals(goals).filter((g) => latest(g)!.categoryId === area.id).map((goal): Row => ({ kind: "goal", goal })),
         ...plannedTasks(tasks, meeting.id).filter((task) => task.versions.at(-1)!.categoryId === area.id).map((task): Row => ({ kind: "task", task })),
       ];
-      const fiveYear = markText(items, "five-year", area.id) || markText(items, "five-year");
       const stone = nearestStone(items);
 
-      // The composer: one sentence, a card, then that card's blanks.
+      // The composer: the six cards; the open one holds the goal's name and its blanks.
       const slot = h("div", { class: "form-slot" });
-      let open: { sentence: HTMLInputElement } | null = null;
+      let open: { name: HTMLInputElement } | null = null;
       const openComposer = (editing: Row | null) => {
         const was = editing ? (editing.kind === "goal" ? { name: latest(editing.goal)!.name, ...cardOf({ config: latest(editing.goal)!.config }) } : { name: editing.task.versions.at(-1)!.title, ...cardOf({ task: { dueOn: editing.task.versions.at(-1)!.dueOn } }) }) : null;
-        let key: CardKey | null = was?.key ?? null;
+        let key: CardKey | null = null;
         let blanks: ReturnType<typeof cardBlanks> | null = null;
         const problem = note();
-        const sentence = h("input", { type: "text", class: "wide", "aria-label": t("area-goals.sentence-label"), placeholder: t("area-goals.sentence-placeholder"), value: was?.name ?? "" });
-        const blanksSlot = h("div", {});
-        const meaning = h("p", { class: "meaning", "aria-live": "polite" });
-        const drawMeaning = () => (meaning.textContent = key && blanks ? whatHundredMeans(sentence.value, cardGoal(key, blanks.values())) : "");
+        // One name field, carried into whichever card is open, so switching cards keeps what was typed.
+        const goalName = h("input", { type: "text", class: "wide", "aria-label": t("area-goals.name-label"), placeholder: t("area-goals.name-placeholder"), value: was?.name ?? "" });
         const cards = h("div", { class: "kind-cards", role: "group", "aria-label": t("area-goals.cards-label") });
         const drawCards = () =>
           fill(
             cards,
-            GOAL_CARDS.map((c) =>
-              h(
+            GOAL_CARDS.map((c) => {
+              const isOpen = c.key === key;
+              const row = h(
                 "button",
-                { type: "button", class: "kind-card", "aria-pressed": String(c.key === key), onclick: () => pick(c.key) },
+                { type: "button", class: "kind-card", "aria-expanded": String(isOpen), onclick: () => (isOpen ? close() : pick(c.key)) },
                 icon(CARD_ICONS[c.key]),
-                h("span", { class: "choice-text" }, c.name),
-                h("span", { class: "choice-detail" }, `“${c.example}”`),
-              ),
-            ),
+                h("span", { class: "kind-card-words" }, h("span", { class: "choice-text" }, c.name), h("span", { class: "kind-card-example" }, c.example)),
+                icon(isOpen ? ChevronUp : ChevronDown),
+              );
+              if (!isOpen || !blanks) return row;
+              // The plus right beside the name it keeps (fourth round).
+              const section = h(
+                "div",
+                { class: "kind-card-section" },
+                h("div", { class: "goal-name-row" }, goalName, button(t("area-goals.save"), () => undefined, { icon: Plus, iconOnly: true, type: "submit", className: "icon-button" })),
+                blanks.element,
+                problem.element,
+              );
+              return h("div", { class: "kind-card-open" }, row, section);
+            }),
           );
         const pick = (picked: CardKey, start: CardValues = cardDefaults(picked)) => {
           key = picked;
-          blanks = cardBlanks(picked, start, drawMeaning);
-          blanksSlot.replaceChildren(blanks.element);
-          drawCards();
-          drawMeaning();
+          blanks = cardBlanks(picked, start, () => problem.say(null));
           problem.say(null);
+          drawCards();
+          queueMicrotask(() => goalName.focus());
         };
-        sentence.addEventListener("input", drawMeaning);
-        const form = h(
-          "form",
-          { class: "goal-composer" },
-          h("label", { class: "field stacked" }, h("span", {}, t("area-goals.sentence-label")), sentence),
-          h("div", { class: "field stacked" }, h("span", {}, t("area-goals.cards-label")), cards),
-          blanksSlot,
-          meaning,
-          h(
-            "div",
-            { class: "actions" },
-            rows.length > 0 || editing ? button(t("area-goals.cancel"), () => (slot.replaceChildren(addButton()), (open = null)), { className: "button quiet" }) : null,
-            button(t("area-goals.save"), () => undefined, { icon: Plus, type: "submit" }),
-          ),
-          problem.element,
-        );
+        // Closing the open card with goals already here (or while changing one) puts the composer away, as there is no Never mind.
+        const close = () => {
+          if (rows.length > 0 || editing) return (slot.replaceChildren(addButton()), (open = null));
+          key = null;
+          blanks = null;
+          problem.say(null);
+          drawCards();
+        };
+        const form = h("form", { class: "goal-composer" }, cards);
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
-          const words = sentence.value.trim();
+          if (!key || !blanks) return;
+          const words = goalName.value.trim();
           if (!words) return problem.say(t("area-goals.write-it"));
-          if (!key || !blanks) return problem.say(t("area-goals.pick-card"));
+          const issue = blanks.problem();
+          if (issue) return problem.say(issue);
           try {
             await saveFromCard(context, area.id, words, cardGoal(key, blanks.values()), editing);
             open = null;
@@ -844,20 +787,19 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
         if (was) pick(was.key, was.values);
         else drawCards();
         slot.replaceChildren(form);
-        open = { sentence };
-        if (editing || rows.length > 0) queueMicrotask(() => sentence.focus());
+        open = { name: goalName };
       };
       const addButton = () => button(rows.length > 0 ? t("area-goals.add-another") : t("area-goals.add-goal"), () => openComposer(null), { icon: Plus, className: "button quiet" });
 
       const rowItem = (row: Row) => {
-        const [label, detail, meaning, remove] =
+        const [label, detail, remove] =
           row.kind === "goal"
-            ? [latest(row.goal)!.name, describeConfig(latest(row.goal)!.config), whatHundredMeans(latest(row.goal)!.name, { config: latest(row.goal)!.config }), () => removeGoal(context, row.goal)]
-            : [row.task.versions.at(-1)!.title, t("common.one-off"), whatHundredMeans(row.task.versions.at(-1)!.title, { task: { dueOn: row.task.versions.at(-1)!.dueOn } }), () => removeTask(context, row.task)];
+            ? [latest(row.goal)!.name, describeConfig(latest(row.goal)!.config), () => removeGoal(context, row.goal)]
+            : [row.task.versions.at(-1)!.title, t("common.one-off"), () => removeTask(context, row.task)];
         return h(
           "li",
           { class: "plan-item" },
-          h("span", {}, label, h("span", { class: "entry-detail" }, ` ${detail}`), h("span", { class: "meaning" }, meaning)),
+          h("span", {}, label, h("span", { class: "entry-detail" }, ` ${detail}`)),
           button(t("area-goals.change", { what: label }), () => openComposer(row), { icon: Pencil, iconOnly: true, className: "icon-button" }),
           button(t("common.remove", { what: label }), async () => (await remove(), redraw()), { icon: X, iconOnly: true, className: "icon-button" }),
         );
@@ -868,21 +810,12 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
         body: [
           h("p", { class: "progress" }, areaProgress(index, areas.length)),
           h("h2", {}, name),
-          h("label", { class: "field stacked" }, h("span", {}, prompt), description, h("span", { class: "quiet" }, t("area-goals.description-hint"))),
-          h(
-            "div",
-            { class: "quotes" },
-            fiveYear ? quoted(markText(items, "five-year", area.id) ? t("goals.five-year-mark-for", { area: name }) : MARK_WORDS["five-year"], fiveYear) : null,
-            stone ? quoted(t("goals.nearest-stone"), stone) : null,
-          ),
-          h("p", { class: "script" }, script(context, "area-goals")[0] ?? ""),
+          stone ? quoted(t("goals.nearest-stone"), stone) : null,
           rows.length > 0 ? h("ul", { class: "plan-list" }, rows.map(rowItem)) : null,
-          rows.length > 0 ? h("p", { class: "quiet goal-count" }, goalCountWords(rows.length)) : null,
           slot,
         ],
-        save: saveDescription.flush,
-        // A sentence typed and not kept would be lost on the way: said, not dropped.
-        ready: async () => (open && open.sentence.value.trim() ? t("area-goals.unsaved") : null),
+        // A name typed and not kept would be lost on the way: said, not dropped.
+        ready: async () => (open && open.name.value.trim() ? t("area-goals.unsaved") : null),
       };
     },
     goTo,
@@ -905,10 +838,15 @@ async function focusPage(context: Context): Promise<Page> {
     heading,
     lines,
     body: [
-      choices(t("common.first-quarter-focus"), options, picked, (id) => {
-        picked = id;
-        void client.chooseFocus(years.firstQuarter, id || null, null, meeting.id).then(() => problem.say(null), (e) => problem.say(String(e)));
-      }),
+      // The same grid as Elevate a goal: three to a row, then wrapping (fourth round).
+      h(
+        "div",
+        { class: "choice-grid" },
+        choices(t("common.first-quarter-focus"), options, picked, (id) => {
+          picked = id;
+          void client.chooseFocus(years.firstQuarter, id || null, null, meeting.id).then(() => problem.say(null), (e) => problem.say(String(e)));
+        }),
+      ),
       problem.element,
     ],
     // Left as it was offered, no focus is the choice.
@@ -1012,7 +950,8 @@ async function elevatePage(context: Context): Promise<Page> {
     heading,
     lines,
     body: [
-      choices(t("elevate.label"), options, elevatedOf(flagged()) ?? "", (id) =>
+      // The goals side by side, three to a row (Noah, 2026-12-14, third round).
+      h("div", { class: "choice-grid" }, choices(t("elevate.label"), options, elevatedOf(flagged()) ?? "", (id) =>
         void (async () => {
           try {
             for (const change of elevationChanges(flagged(), id || null)) {
@@ -1024,94 +963,68 @@ async function elevatePage(context: Context): Promise<Page> {
             problem.say(String(error));
           }
         })(),
-      ),
+      )),
       problem.element,
     ],
   };
 }
 
 /**
- * The load check as a card (ADR-0018, ADR-0026): each area with its level
- * as a stone and its goals as dots, the total at the foot, and one question
- * under it. The notes and the trimming wait behind "Let me lighten it"; it
- * never blocks (ADR-0020).
+ * Quick overview (ADR-0018, ADR-0026; simplified in the fourth round): a
+ * glance at the plan. The table is the slide: each area, its level, its
+ * tasks' pips and then its goals' pips, under a faint header. Under it the
+ * totals as chips, and one sentence: go on to the report, or back to adjust.
+ * It never blocks (ADR-0020).
  */
 async function loadPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
   const { heading, lines } = headed(script(context, "load"));
-  const card = h("div", { class: "load-check" });
-  const lighten = h("div", { class: "lighten", hidden: true });
-  const draw = async () => {
-    const [categories, goals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks()]);
-    const areas = live(categories);
-    const rows = areas.map((c) => {
-      const v = latest(c)!;
-      const own = liveGoals(goals).filter((g) => latest(g)!.categoryId === c.id);
-      const ownTasks = plannedTasks(tasks, meeting.id).filter((t) => t.versions.at(-1)!.categoryId === c.id);
-      return { c, v, own, ownTasks };
-    });
-    const check = loadCheck(rows.map((r) => ({ name: r.v.name, level: r.v.level, goals: r.own.length, tasks: r.ownTasks.length })));
-    const dots = (n: number, className: string) => Array.from({ length: n }, () => h("span", { class: className }));
-    fill(
-      card,
-      h(
-        "table",
-        { class: "load-card" },
+  const [categories, goals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks()]);
+  const rows = live(categories).map((c) => {
+    const v = latest(c)!;
+    const own = liveGoals(goals).filter((g) => latest(g)!.categoryId === c.id).length;
+    const ownTasks = plannedTasks(tasks, meeting.id).filter((task) => task.versions.at(-1)!.categoryId === c.id).length;
+    return { v, own, ownTasks };
+  });
+  const check = loadCheck(rows.map((r) => ({ name: r.v.name, level: r.v.level, goals: r.own, tasks: r.ownTasks })));
+  const pips = (n: number, label: string) => h("td", { class: "load-pips", "aria-label": label }, Array.from({ length: n }, () => h("span", { class: "dot" })));
+  const areasCount = (count: number) => (count === 1 ? t("load.chip-areas-one", { count }) : t("load.chip-areas-many", { count }));
+  const tasksCount = (count: number) => (count === 1 ? t("load.chip-tasks-one", { count }) : t("load.chip-tasks-many", { count }));
+  const goalsCount = (count: number) => (count === 1 ? t("load.chip-goals-one", { count }) : t("load.chip-goals-many", { count }));
+  const table = h(
+    "table",
+    { class: "load-card" },
+    h("thead", {}, h("tr", {}, [t("load.column-area"), t("load.column-weight"), t("load.column-tasks"), t("load.column-goals")].map((column) => h("th", { scope: "col" }, column)))),
+    h(
+      "tbody",
+      {},
+      rows.map((r) =>
         h(
-          "tbody",
+          "tr",
           {},
-          rows.map((r) =>
-            h(
-              "tr",
-              {},
-              h("th", { scope: "row" }, r.v.name),
-              h("td", { class: "load-level" }, icon(Stone, `icon stone-level stone-level-${r.v.level.toLowerCase()}`), h("span", { class: "entry-detail" }, r.v.level)),
-              h(
-                "td",
-                { class: "load-goals", "aria-label": `${r.own.length === 1 ? t("common.goals-one", { count: r.own.length }) : t("common.goals-many", { count: r.own.length })}${r.ownTasks.length ? `, ${t("load.one-off-count", { count: r.ownTasks.length })}` : ""}` },
-                r.own.length + r.ownTasks.length === 0 ? [icon(Eye), h("span", { class: "entry-detail" }, t("goals.watching").toLowerCase())] : [...dots(r.own.length, "dot"), ...dots(r.ownTasks.length, "dot hollow")],
-              ),
-            ),
-          ),
+          h("th", { scope: "row" }, r.v.name),
+          h("td", { class: "load-level" }, levels().find((l) => l.value === r.v.level)?.text ?? r.v.level),
+          pips(r.ownTasks, tasksCount(r.ownTasks)),
+          pips(r.own, goalsCount(r.own)),
         ),
-        h("tfoot", {}, h("tr", {}, h("td", { colspan: 3 }, `${goalsAcross(check.goals, check.tasks, check.areas)}.`))),
       ),
-      check.heavy ? h("p", { class: "quiet load-headline" }, check.headline) : null,
-    );
-    const trim = (what: string, remove: () => Promise<unknown>) => button(t("load.trim", { what }), async () => (await remove(), draw()), { icon: X, iconOnly: true, className: "icon-button" });
-    fill(
-      lighten,
-      check.notes.map((n) => h("p", { class: "quiet" }, n)),
-      h("p", { class: "quiet" }, t("load.keep-few")),
-      rows
-        .filter((r) => r.own.length + r.ownTasks.length > 0)
-        .map((r) =>
-          h(
-            "section",
-            { class: "area" },
-            h("h3", {}, r.v.name),
-            h(
-              "ul",
-              { class: "plan-list" },
-              r.own.map((g) => h("li", { class: "plan-item" }, h("span", {}, latest(g)!.name), trim(latest(g)!.name, () => removeGoal(context, g)))),
-              r.ownTasks.map((task) => h("li", { class: "plan-item" }, h("span", {}, task.versions.at(-1)!.title, h("span", { class: "entry-detail" }, ` ${t("common.one-off")}`)), trim(task.versions.at(-1)!.title, () => removeTask(context, task)))),
-            ),
-          ),
-        ),
-    );
-  };
-  await draw();
-  const ask = lines.slice(1);
+    ),
+  );
+  const chip = (text: string) => h("span", { class: "chip load-total" }, text);
   return {
     heading,
-    lines: lines.slice(0, 1),
-    body: [card, ...ask.map((line) => h("p", { class: "script" }, line)), lighten],
-    nextText: t("load.feels-right"),
-    quietNext: true,
-    aside: button(t("load.lighten"), () => {
-      lighten.hidden = false;
-      lighten.scrollIntoView?.({ block: "nearest" });
-    }, { className: "button quiet" }),
+    lines,
+    body: [
+      table,
+      h(
+        "div",
+        { class: "chips load-totals" },
+        chip(areasCount(check.areas)),
+        chip(tasksCount(check.tasks)),
+        chip(goalsCount(check.goals)),
+      ),
+      h("p", { class: "load-onward" }, t("load.onward")),
+    ],
   };
 }
 

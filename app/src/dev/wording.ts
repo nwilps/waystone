@@ -198,7 +198,7 @@ function lineProblem(entry: Entry, words: string, kind: FileKind): string | null
 }
 
 /** How a file is read, as the real parsers read it: what an edit must not change. */
-function shape(kind: FileKind, text: string): string {
+function shape(kind: FileKind, text: string, path: string): string {
   const sections = parseSections(text).map((s) => [s.name, s.tags, s.draw ?? null, s.lines.length]);
   const extra =
     kind === "prompts"
@@ -254,7 +254,7 @@ export function applyEdits(path: string, text: string, edits: ReadonlyMap<number
   // Measured against the file with the same quiet corrections, which may rightly change how it reads.
   const before = splitDoc(text);
   correct(kind, before);
-  if (shape(kind, out) !== shape(kind, joinDoc(before))) {
+  if (shape(kind, out, path) !== shape(kind, joinDoc(before), path)) {
     const line = lines[0] ?? 0;
     return { problem: { path, line, message: `Line ${line} changes how the file is read, not just its words. Put it back the way it was, or flag the screen for Claude.` } };
   }

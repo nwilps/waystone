@@ -158,7 +158,7 @@ one from a rainy day
 
 ## The interface's words
 
-Each interface file holds the words of one part of the app: a `[key]` line, then the words on one line. The key says where they are used: `levels.core-detail` is on the Levels step, `common.` words on several.
+Each interface file holds the words of one part of the app: a `[key]` line, then the words on one line. The key says where they are used: `levels.core` is on the Levels step, `common.` words on several.
 
 Spaces at either end are trimmed, so a space that joins two pieces stays in the code. Never rename a key: the app asks for it by name.
 
@@ -166,8 +166,8 @@ Spaces at either end are trimmed, so a space that joins two pieces stays in the 
 [load.lighten]
 Let me lighten it
 
-[goals.five-year-mark-for]
-Your 5-year mark for {area}
+[area-goals.change]
+Change {what}
 ```
 
 ## The change list: editor-changes.md

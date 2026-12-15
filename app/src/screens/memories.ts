@@ -1,17 +1,17 @@
 /**
  * Memories outside a meeting (ADR-0024): the dashboard's memory of the day,
  * the same all day; adding one from the dashboard at any time (the memory
- * panel's plus), with its year; and the pool of every memory, in Past. Any
- * memory can be kept off the dashboard, in Past or as it is added, so a hard
- * one is still kept without appearing uninvited.
+ * panel's plus), with its year; and the pool of every memory, in Past. Every
+ * memory can be the memory of the day (Noah, 2026-12-14).
  */
-import { Eye, EyeOff, Pencil, Plus } from "lucide";
+import { Pencil, Plus } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Meeting, Memory } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
-import { MEMORY, memoryCount, memoryOfTheDay, memoryText, memoryYear } from "../logic/memories.ts";
+import { memoryOfTheDay, memoryText, memoryYear } from "../logic/memories.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
+import { memoryField } from "../ui/writing.ts";
 import { stoneName } from "./past.ts";
 
 const t = copyFrom("interface/everyday.txt");
@@ -32,19 +32,6 @@ export function memoryOfTheDayCard(client: Client, today: string): { element: HT
   return { element: card, refresh: draw };
 }
 
-/** A sentence-sized field with its quiet count near the end of its room. */
-function sentenceField(value = ""): { field: HTMLTextAreaElement; count: HTMLElement } {
-  const field = h("textarea", { class: "writing memory-field", rows: 3, maxLength: MEMORY.maxLength, "aria-label": t("memories.field-label"), value });
-  const count = h("p", { class: "quiet memory-count", "aria-live": "polite" });
-  const show = () => (count.textContent = memoryCount(field.value.length) ?? "");
-  field.addEventListener("input", () => {
-    if (/\n/.test(field.value)) field.value = field.value.replace(/\s*\n\s*/g, " ");
-    show();
-  });
-  show();
-  return { field, count };
-}
-
 /**
  * Adding a memory from the dashboard: one sentence, and the year it belongs
  * to, this year to start. With `editing`, changing one added that way: its
@@ -53,18 +40,15 @@ function sentenceField(value = ""): { field: HTMLTextAreaElement; count: HTMLEle
 export function addMemoryDialog(client: Client, today: string, onAdded: () => void, editing?: Memory): void {
   const dialog = openDialog(t("memories.a-memory"));
   const thisYear = Number(today.slice(0, 4));
-  const { field, count } = sentenceField(editing?.text);
+  const { element, field } = memoryField(t("memories.field-label"), editing?.text ?? "");
   const year = h("input", { type: "text", inputMode: "numeric", class: "number", maxLength: 4, "aria-label": t("memories.year-label"), value: String(editing?.year ?? thisYear) });
-  const hidden = h("input", { type: "checkbox", checked: editing ? !editing.onDashboard : false });
   const problem = note();
   const form = h(
     "form",
     { class: "goal-form memory-form" },
     h("p", { class: "script" }, t("memories.describe")),
-    field,
-    count,
+    element,
     h("label", { class: "field" }, t("memories.from") + " ", year),
-    h("label", { class: "field check quiet" }, hidden, " " + t("memories.off-dashboard")),
     h("div", { class: "actions" }, button(editing ? t("memories.keep-change") : t("memories.keep"), () => undefined, { icon: editing ? Pencil : Plus, type: "submit" })),
     problem.element,
   );
@@ -73,10 +57,8 @@ export function addMemoryDialog(client: Client, today: string, onAdded: () => vo
     const text = memoryText(field.value);
     if (!text) return problem.say(t("memories.needs-words"));
     try {
-      if (editing) {
-        await client.editMemory(editing.id, text, memoryYear(year.value, thisYear));
-        if (editing.onDashboard === hidden.checked) await client.setMemoryOnDashboard(editing.id, !hidden.checked);
-      } else await client.addMemory({ text, year: memoryYear(year.value, thisYear), onDashboard: !hidden.checked });
+      if (editing) await client.editMemory(editing.id, text, memoryYear(year.value, thisYear));
+      else await client.addMemory({ text, year: memoryYear(year.value, thisYear) });
       dialog.close();
       onAdded();
     } catch (error) {
@@ -108,11 +90,8 @@ export async function memoriesPool(client: Client, today: string): Promise<HTMLE
             h(
               "li",
               { class: "plan-item" },
-              h("span", {}, m.text, h("span", { class: "entry-detail" }, ` ${m.year} · ${sourceOf(m, meetings)}${m.onDashboard ? "" : ` · ${t("memories.not-on-dashboard")}`}`)),
+              h("span", {}, m.text, h("span", { class: "entry-detail" }, ` ${m.year} · ${sourceOf(m, meetings)}`)),
               m.meetingId === null ? button(t("memories.change", { memory: m.text }), () => addMemoryDialog(client, today, () => void draw(), m), { icon: Pencil, iconOnly: true, className: "icon-button" }) : null,
-              m.onDashboard
-                ? button(t("memories.off-dashboard"), async () => (await client.setMemoryOnDashboard(m.id, false), draw()), { icon: EyeOff, iconOnly: true, className: "icon-button" })
-                : button(t("memories.back-on-dashboard"), async () => (await client.setMemoryOnDashboard(m.id, true), draw()), { icon: Eye, iconOnly: true, className: "icon-button" }),
             ),
           ),
     );

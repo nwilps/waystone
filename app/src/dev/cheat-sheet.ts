@@ -144,10 +144,10 @@ export const SYNTAX: readonly SyntaxRule[] = [
     id: "interface",
     title: "The interface's words",
     says: [
-      "Each interface file holds the words of one part of the app: a `[key]` line, then the words on one line. The key says where they are used: `levels.core-detail` is on the Levels step, `common.` words on several.",
+      "Each interface file holds the words of one part of the app: a `[key]` line, then the words on one line. The key says where they are used: `levels.core` is on the Levels step, `common.` words on several.",
       "Spaces at either end are trimmed, so a space that joins two pieces stays in the code. Never rename a key: the app asks for it by name.",
     ],
-    example: "[load.lighten]\nLet me lighten it\n\n[goals.five-year-mark-for]\nYour 5-year mark for {area}",
+    example: "[load.lighten]\nLet me lighten it\n\n[area-goals.change]\nChange {what}",
     file: "interface/onboarding.txt",
   },
   {

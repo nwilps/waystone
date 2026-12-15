@@ -6,9 +6,13 @@
 
 use serde_json::Value;
 
-const FREQUENCY_PERIODS: &[&str] = &["day", "week", "month"];
+const FREQUENCY_PERIODS: &[&str] = &["day", "week", "month", "quarter"];
 const LIMIT_PERIODS: &[&str] = &["day", "week", "month", "quarter"];
+/// A concrete goal set as sessions a week (every goal before ADR-0028's note of 2026-12-14).
 const TARGET_PERIODS: &[&str] = &["session", "week", "month", "year"];
+/// A concrete goal's sessions, or its total, from 2026-12-14 (ADR-0028).
+const CONCRETE_PERIODS: &[&str] = &["day", "week", "month", "quarter"];
+const CADENCES: &[&str] = &["daily", "weekly", "monthly"];
 
 fn number(value: &Value, key: &str) -> Option<f64> {
     value.get(key)?.as_f64().filter(|n| n.is_finite())
@@ -44,16 +48,30 @@ pub fn check_config(style: &str, config: &Value) -> Result<(), String> {
                 Some("vague") => sessions,
                 Some("concrete") => {
                     let target = config.get("target").unwrap_or(&Value::Null);
-                    sessions
-                        && number(target, "amount").is_some_and(|n| n > 0.0)
-                        && one_of(target, "per", TARGET_PERIODS)
+                    let amount = number(target, "amount").is_some_and(|n| n > 0.0);
+                    // Three shapes (ADR-0028): sessions a week, as before; an amount
+                    // per session with sessions per period; or a total for a period.
+                    match (config.get("sessionsPerWeek"), config.get("sessions")) {
+                        (Some(_), None) => {
+                            sessions && amount && one_of(target, "per", TARGET_PERIODS)
+                        }
+                        (None, Some(per)) => {
+                            amount
+                                && one_of(target, "per", &["session"])
+                                && number(per, "count").is_some_and(|n| n > 0.0)
+                                && one_of(per, "per", CONCRETE_PERIODS)
+                                && per.get("label").map_or(true, Value::is_string)
+                        }
+                        (None, None) => amount && one_of(target, "per", CONCRETE_PERIODS),
+                        (Some(_), Some(_)) => false,
+                    }
                 }
                 _ => false,
             }
         }
         // The starting rating (ADR-0028) is optional: goals set before it have none.
         "rating" => {
-            one_of(config, "cadence", &["daily", "weekly"])
+            one_of(config, "cadence", CADENCES)
                 && number(config, "target").is_some_and(is_rating)
                 && config
                     .get("start")
@@ -132,6 +150,41 @@ mod tests {
         for (style, config) in good {
             assert_eq!(check_config(style, &config), Ok(()), "{config}");
         }
+    }
+
+    #[test]
+    fn accepts_the_onboarding_shapes_of_2026_12_14() {
+        let good = [
+            json!({"style": "frequency", "per": "quarter", "times": 10}),
+            json!({"style": "rating", "cadence": "monthly", "target": 8, "start": 6}),
+        ];
+        for config in good {
+            let style = config["style"].as_str().unwrap().to_string();
+            assert_eq!(check_config(&style, &config), Ok(()), "{config}");
+        }
+        let concrete = [
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 5, "per": "session"}, "sessions": {"count": 6, "per": "month", "label": "runs"}, "unit": "miles"}),
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 500, "per": "session"}, "sessions": {"count": 4, "per": "week"}}),
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 100, "per": "day"}, "unit": "pushups"}),
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 500, "per": "quarter"}}),
+        ];
+        for config in concrete {
+            assert_eq!(check_config("qualitative", &config), Ok(()), "{config}");
+        }
+        let bad = [
+            // Sessions per period need a target per session, and a total needs a period.
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 5, "per": "month"}, "sessions": {"count": 6, "per": "month"}}),
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 5, "per": "session"}}),
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 5, "per": "year"}}),
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 5, "per": "session"}, "sessions": {"count": 0, "per": "week"}}),
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 5, "per": "session"}, "sessions": {"count": 2, "per": "fortnight"}}),
+            // Not both ways at once.
+            json!({"style": "qualitative", "kind": "concrete", "target": {"amount": 5, "per": "session"}, "sessionsPerWeek": 3, "sessions": {"count": 2, "per": "week"}}),
+        ];
+        for config in bad {
+            assert!(check_config("qualitative", &config).is_err(), "{config}");
+        }
+        assert!(check_config("rating", &json!({"style": "rating", "cadence": "yearly", "target": 8})).is_err());
     }
 
     #[test]

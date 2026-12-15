@@ -9,9 +9,6 @@ import { checkWords, type Row } from "./words.ts";
  */
 
 const CASES: readonly Row[] = [
-  ["common.meeting-label", { label: "Q2 2031" }],
-  ["common.first-half-label", { label: "2031" }],
-  ["common.second-half-label", { label: "2031" }],
   ["common.leave", {}],
   ["common.no-slot", {}],
   ["common.begin", {}],
@@ -92,7 +89,7 @@ const CASES: readonly Row[] = [
   ["plan.area-name", {}],
   ["plan.name", {}],
   ["plan.level", {}],
-  ["plan.tasks-weigh", {}],
+  ["plan.tasks-matter", {}],
   ["plan.tasks-priority", {}],
   ["plan.from", {}],
   ["plan.why-optional", {}],

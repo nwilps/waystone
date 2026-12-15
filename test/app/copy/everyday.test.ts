@@ -40,6 +40,7 @@ const PLAIN: readonly string[] = [
   "check-in.session-done",
   "check-in.session-not-done",
   "check-in.this-week",
+  "check-in.this-month",
   "check-in.clear-entry",
   "check-in.nothing-today",
   "check-in.clear-rating",
@@ -55,6 +56,8 @@ const PLAIN: readonly string[] = [
   "week-counts.sessions",
   "week-counts.rated-this-week",
   "week-counts.not-rated-this-week",
+  "week-counts.rated-this-month",
+  "week-counts.not-rated-this-month",
   "calendar.label",
   "calendar.full",
   "calendar.partial",
@@ -117,7 +120,6 @@ const PLAIN: readonly string[] = [
   "memories.a-memory",
   "memories.add",
   "memories.gather",
-  "memories.off-dashboard",
   "memories.field-label",
   "memories.year-label",
   "memories.describe",
@@ -128,8 +130,6 @@ const PLAIN: readonly string[] = [
   "memories.from-dashboard",
   "memories.from-a-meeting",
   "memories.none",
-  "memories.not-on-dashboard",
-  "memories.back-on-dashboard",
   "dialog.close",
 ];
 

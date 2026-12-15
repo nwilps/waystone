@@ -127,6 +127,9 @@ How {goal} went
 [check-in.this-week]
 this week
 
+[check-in.this-month]
+this month
+
 [check-in.clear-entry]
 Clear this entry
 
@@ -176,6 +179,12 @@ rated this week
 
 [week-counts.not-rated-this-week]
 not rated yet this week
+
+[week-counts.rated-this-month]
+rated this month
+
+[week-counts.not-rated-this-month]
+not rated yet this month
 
 [week-counts.rated-days]
 rated {done} of {target} days
@@ -427,9 +436,6 @@ Add a memory
 [memories.gather]
 Your memories gather here, one a day.
 
-[memories.off-dashboard]
-Not on the dashboard
-
 [memories.field-label]
 One memory, in a sentence
 
@@ -463,14 +469,8 @@ From {meeting}
 [memories.none]
 No memories yet. Each meeting asks for a few, and you can add one from the dashboard any time.
 
-[memories.not-on-dashboard]
-not on the dashboard
-
 [memories.change]
 Change "{memory}"
-
-[memories.back-on-dashboard]
-Back on the dashboard
 
 # ---- dialogs
 

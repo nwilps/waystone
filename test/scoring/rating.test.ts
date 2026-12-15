@@ -36,6 +36,16 @@ describe("1–10 goals (ADR-0009)", () => {
     expect(result.missingDays[0]).toBe("2027-04-05");
   });
 
+  it("rated monthly (ADR-0028), flags a month with no rating, and scores the months rated", () => {
+    const monthly: RatingConfig = { style: "rating", cadence: "monthly", target: 8 };
+    // April by the Thursday rule is the five weeks to Sun May 2; May begins Mon May 3.
+    const sixWeeks = { start: Q2.start, end: "2027-05-09" };
+    const result = scoreRating(monthly, context(sixWeeks, ratings(undefined, undefined, 6)));
+    expect(result.score).toBe(75);
+    expect(result.missingDays).toHaveLength(7);
+    expect(result.missingDays[0]).toBe("2027-05-03");
+  });
+
   it("scores against the target, never on improvement from the starting rating (ADR-0028)", () => {
     // The same ratings against the same target score the same, wherever the user started.
     const same = ratings(6, 6, 6, 6, 6, 6, 6);

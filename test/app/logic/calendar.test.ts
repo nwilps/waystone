@@ -36,6 +36,14 @@ describe("the check-in calendar's days (ADR-0015)", () => {
     expect(dayState("2027-01-03", today, [mood], [], log)).toBe("empty");
   });
 
+  it("count a monthly rating on every day of its month (ADR-0028)", () => {
+    // January 2027 by the Thursday rule: Mon Jan 4 to Sun Jan 31.
+    const monthly: Goal = { id: "mood", createdAt: T, versions: [version({ style: "rating", cadence: "monthly", target: 7 }, "2027-01-01")] };
+    const log = logged([check("mood", "2027-01-05", { rating: 6 })], []);
+    expect(dayState("2027-01-29", "2027-01-30", [monthly], [], log)).toBe("full");
+    expect(dayState("2027-01-03", "2027-01-30", [monthly], [], log)).toBe("empty");
+  });
+
   it("have nothing to log before the goals start or after they retire, and are future after today", () => {
     const retired: Goal = {
       ...workouts,

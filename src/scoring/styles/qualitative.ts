@@ -7,37 +7,67 @@ import {
   VAGUE_SESSIONS_SHARE,
   WEEKS_PER_YEAR,
 } from "../constants.ts";
-import type { ConcreteQualitativeConfig, VagueQualitativeConfig } from "../types.ts";
+import type { ConcretePeriod, ConcreteQualitativeConfig, VagueQualitativeConfig } from "../types.ts";
 import { field, mean, missing, periodsOf, winBack, type StretchContext, type StyleScore } from "./shared.ts";
 
 /**
  * The weekly and per-session targets a concrete goal implies (ADR-0008):
  * 100,000 words a year at 4 sessions a week is about 1,923 a week and 481 a
- * session.
+ * session. For a goal set as sessions a day, month or quarter, or as a total
+ * (ADR-0028), the week is the period's share of a 52-week year: a guide for
+ * display, never what it is scored on (`concretePlan`).
  */
 export function concreteTargets(config: ConcreteQualitativeConfig): { weekly: number; perSession: number } {
-  const { amount, per } = config.target;
-  const sessions = config.sessionsPerWeek;
-  const weekly =
-    per === "session" ? amount * sessions
-    : per === "week" ? amount
-    : per === "month" ? (amount * 12) / WEEKS_PER_YEAR
-    : amount / WEEKS_PER_YEAR;
-  return { weekly, perSession: weekly / sessions };
+  const plan = concretePlan(config);
+  const weekly = plan.per === "week" ? plan.total : (plan.total * WEEKS_IN[plan.per]) / WEEKS_PER_YEAR;
+  return { weekly, perSession: plan.sessions === null ? weekly : plan.perSession };
 }
 
-/** One week of a concrete goal, given each known day's amount (0 = no session) and the share of the week known. */
+/** How many of each period fit in a 52-week year, for a weekly guide. */
+const WEEKS_IN: Readonly<Record<ConcretePeriod, number>> = { day: WEEKS_PER_YEAR * 7, week: WEEKS_PER_YEAR, month: 12, quarter: 4 };
+
+/**
+ * What a concrete goal is scored on, whichever shape it was saved in: the
+ * period each score covers, the total that period aims for, and with
+ * sessions, how many and how much each. A goal set as sessions a week is
+ * scored by the week exactly as before ADR-0028.
+ */
+export function concretePlan(config: ConcreteQualitativeConfig): { per: ConcretePeriod; total: number; sessions: number | null; perSession: number } {
+  const { amount, per } = config.target;
+  if (config.sessionsPerWeek !== undefined) {
+    const sessions = config.sessionsPerWeek;
+    const weekly =
+      per === "session" ? amount * sessions
+      : per === "week" ? amount
+      : per === "month" ? (amount * 12) / WEEKS_PER_YEAR
+      : per === "year" ? amount / WEEKS_PER_YEAR
+      : (amount * WEEKS_IN[per]) / WEEKS_PER_YEAR;
+    return { per: "week", total: weekly, sessions, perSession: weekly / sessions };
+  }
+  if (config.sessions) return { per: config.sessions.per, total: amount * config.sessions.count, sessions: config.sessions.count, perSession: amount };
+  // A total: the amount for its period, in any number of sessions.
+  const period: ConcretePeriod = per === "session" || per === "year" ? "week" : per;
+  return { per: period, total: amount, sessions: null, perSession: amount };
+}
+
+/**
+ * One period of a concrete goal (a week, for goals set as sessions a week),
+ * given each known day's amount (0 = no session) and the share of the period
+ * known. With sessions, 25% per-session consistency and 75% the pooled total;
+ * a total is the pooled amount alone.
+ */
 export function concreteWeek(
   amounts: readonly number[],
   config: ConcreteQualitativeConfig,
   share = 1,
 ): { score: number; actual: number; sessions: number; pooled: number } {
-  const { weekly, perSession } = concreteTargets(config);
-  // Each session earns up to one session's credit: 300 of 500 is 0.6.
-  const credit = amounts.filter((a) => a > 0).reduce((sum, a) => sum + Math.min(a / perSession, 1), 0);
-  const sessions = Math.min((100 * credit) / (config.sessionsPerWeek * share), ROLLUP_CAP);
-  const rawPooled = (100 * amounts.reduce((a, b) => a + b, 0)) / (weekly * share);
+  const plan = concretePlan(config);
+  const rawPooled = (100 * amounts.reduce((a, b) => a + b, 0)) / (plan.total * share);
   const pooled = Math.min(rawPooled, ROLLUP_CAP);
+  if (plan.sessions === null) return { score: pooled, actual: rawPooled, sessions: pooled, pooled };
+  // Each session earns up to one session's credit: 300 of 500 is 0.6.
+  const credit = amounts.filter((a) => a > 0).reduce((sum, a) => sum + Math.min(a / plan.perSession, 1), 0);
+  const sessions = Math.min((100 * credit) / (plan.sessions * share), ROLLUP_CAP);
   return {
     score: CONCRETE_CONSISTENCY_SHARE * sessions + CONCRETE_POOLED_SHARE * pooled,
     actual: CONCRETE_CONSISTENCY_SHARE * sessions + CONCRETE_POOLED_SHARE * rawPooled,
@@ -47,29 +77,30 @@ export function concreteWeek(
 }
 
 /**
- * Qualitative, concrete (ADR-0008): each week is 25% per-session consistency
- * and 75% the pooled weekly total, capped at 100; nothing carries past the
- * week. Consistency is the weeks' average; volume is the stretch's total
- * against its target, and wins back half the gap.
+ * Qualitative, concrete (ADR-0008): each period (the week, for goals set as
+ * sessions a week) is 25% per-session consistency and 75% the pooled total,
+ * capped at 100, or for a total (ADR-0028) the pooled amount alone; nothing
+ * carries past the period. Consistency is the periods' average; volume is
+ * the stretch's total against its target, and wins back half the gap.
  */
 export function scoreConcrete(config: ConcreteQualitativeConfig, { days, values, quarter }: StretchContext): StyleScore {
   const amount = (day: string) => field(values.get(day), "amount");
   const missingDays = missing(days, (day) => amount(day) !== undefined);
-  const { weekly } = concreteTargets(config);
+  const plan = concretePlan(config);
 
   const scores: number[] = [];
   const actuals: number[] = [];
   let total = 0;
   let target = 0;
-  for (const week of periodsOf(days, "week", quarter)) {
-    const known = week.days.map(amount).filter((a): a is number => a !== undefined);
+  for (const period of periodsOf(days, plan.per, quarter)) {
+    const known = period.days.map(amount).filter((a): a is number => a !== undefined);
     if (known.length === 0) continue;
-    const share = known.length / week.length;
+    const share = known.length / period.length;
     const result = concreteWeek(known, config, share);
     scores.push(result.score);
     actuals.push(result.actual);
     total += known.reduce((a, b) => a + b, 0);
-    target += weekly * share;
+    target += plan.total * share;
   }
 
   const consistency = mean(scores);

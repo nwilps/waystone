@@ -6,14 +6,17 @@
  * Each step is one large card in the middle of the window, with Back and
  * Continue beside it, outside the card, so they stay where they are however
  * far the card scrolls. The left and right arrow keys do the same as Back and
- * Continue when nothing is being typed (logic/keys.ts). A new step slides in
- * softly from the side it was travelled to (ui/motion.ts).
+ * Continue when nothing is being typed, and Enter in a one-line field goes
+ * on to the next empty field, or Continues (logic/keys.ts). Back and
+ * Continue are arrows only, and Leave for now an icon in the screen's top
+ * left corner, outside the card. A new step slides in softly from the side
+ * it was travelled to (ui/motion.ts).
  */
-import { ArrowLeft, ArrowRight } from "lucide";
+import { ArrowLeft, ArrowRight, SquareArrowLeftExit } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { StepReached } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
-import { arrowMove, type KeyTarget } from "../logic/keys.ts";
+import { arrowMove, enterMove, plainEnter, type KeyTarget } from "../logic/keys.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { slideIn, type Travel } from "../ui/motion.ts";
 import { linked } from "../ui/term.ts";
@@ -40,8 +43,6 @@ export interface Page {
   readonly advance?: () => Promise<boolean>;
   /** Moves back inside the page; true if it did. */
   readonly retreat?: () => Promise<boolean>;
-  /** A quiet way past the step without answering it ("Skip this one"): runs, then moves on. */
-  readonly skip?: { readonly text: string; readonly run?: () => Promise<void> };
   /** Something quiet beside the footer's buttons (a line, or a second way on). */
   readonly aside?: Node | null;
   /** Continue as a quiet button, of equal weight with what sits beside it. */
@@ -61,10 +62,8 @@ export interface Stepper {
    * to it. `goTo` leaves the page for any step, saving it first (an Edit link).
    */
   readonly pageFor: (step: string, arrived: boolean, goTo: (step: string) => Promise<void>) => Promise<Page>;
-  /** A small line above the heading ("Day one: looking back"). */
-  readonly label?: (step: string) => string | null;
-  /** Extra controls in the corner (Leave for now). */
-  readonly corner?: () => Node | null;
+  /** Leave for now: its words, said to a screen reader, and what it does. Everything is saved already. */
+  readonly leave?: { readonly label: string; readonly run: () => void };
   /** The Waystone words that may be underlined on a step (ADR-0026): those already taught. */
   readonly words?: (step: string) => readonly string[];
 }
@@ -88,6 +87,7 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     if (!screen.isConnected) return window.removeEventListener("keydown", onKey);
     // Only while the step's card is on screen: not on what a finished meeting shows next.
     if (!keys?.article.isConnected || moving || document.querySelector("dialog[open]")) return;
+    if (plainEnter(event)) return onEnter(event);
     const move = arrowMove(event, keyTarget(event.target));
     const run = move === "back" ? keys.back : move === "next" ? keys.next : null;
     if (!run) return;
@@ -95,6 +95,24 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     run();
   };
   window.addEventListener("keydown", onKey);
+
+  /**
+   * Enter in a one-line field on the step: on to the next empty field, or
+   * Continue. A form's field with words in it keeps its own Enter (an area
+   * added, a goal kept); empty, it goes on like any other.
+   */
+  const onEnter = (event: KeyboardEvent) => {
+    const target = event.target;
+    if (!keys || !(target instanceof HTMLInputElement) || !isTextField(target) || !keys.article.contains(target)) return;
+    if (target.form && target.value.trim()) return;
+    const fields = textFields(keys.article);
+    const at = fields.indexOf(target);
+    if (at < 0) return;
+    event.preventDefault();
+    const move = enterMove(fields.map((f) => f.value.trim() !== ""), at);
+    if (move === "next") keys.next();
+    else fields[move]!.focus();
+  };
 
   const go = async (step: string) => {
     stepper.reached.push(await client.reachStep(meetingId, step));
@@ -110,17 +128,11 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     const index = steps.indexOf(step);
     const back = index > 0 ? steps[index - 1]! : null;
     const next = page.nextStep ?? (index >= 0 && index + 1 < steps.length ? steps[index + 1]! : null);
-    async function leave(target: string | null, check: boolean, jump = false, skipping = false): Promise<void> {
-      travel = check || skipping || jump ? "forward" : "back";
+    async function leave(target: string | null, check: boolean, jump = false): Promise<void> {
+      travel = check || jump ? "forward" : "back";
       moving = true;
       try {
-        if (skipping) await page.skip?.run?.();
         await page.save?.();
-        if (skipping) {
-          if (await page.advance?.()) return problem.say(null);
-          if (target === null) return void (await page.finish?.());
-          return await go(target);
-        }
         if (!jump && !check && (await page.retreat?.())) return problem.say(null);
         if (check) {
           const missing = (await page.ready?.()) ?? null;
@@ -138,31 +150,32 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
         moving = false;
       }
     }
-    const label = stepper.label?.(step) ?? null;
     const words = stepper.words?.(step) ?? [];
     const goBack = back ? () => void leave(back, false) : null;
     const goOn = () => void leave(next, true);
     const article = h(
       "article",
       { class: `step step-${step.replace(/:.*/, "")} panel` },
-      stepper.corner?.() ?? null,
-      label ? h("p", { class: "step-day" }, label) : null,
       page.heading ? h("h1", {}, page.heading) : null,
       (page.lines ?? []).map((line) => h("p", { class: "script" }, linked(line, words))),
       page.body,
       problem.element,
     );
     // Back and Continue sit outside the card, so they never scroll away with it.
+    // Plain, they are arrows only; a Continue with its own words keeps them.
+    const onward = page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : null);
     const frame = h(
       "div",
       { class: "slide-frame" },
-      h("div", { class: "slide-side slide-side-back" }, goBack ? button(t("stepper.back"), goBack, { icon: ArrowLeft, className: "button quiet" }) : null),
+      stepper.leave ? h("div", { class: "leave-corner" }, button(stepper.leave.label, stepper.leave.run, { icon: SquareArrowLeftExit, iconOnly: true, className: "icon-button" })) : null,
+      h("div", { class: "slide-side slide-side-back" }, goBack ? button(t("stepper.back"), goBack, { icon: ArrowLeft, iconOnly: true, className: "icon-button step-arrow" }) : null),
       article,
       h(
         "div",
         { class: "slide-side step-onward" },
-        button(page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : t("stepper.continue")), goOn, { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" }),
-        page.skip ? button(page.skip.text, () => void leave(next, false, false, true), { className: "button quiet" }) : null,
+        onward
+          ? button(onward, goOn, { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" })
+          : button(t("stepper.continue"), goOn, { icon: ArrowRight, iconOnly: true, className: "icon-button step-arrow step-next" }),
         page.aside ?? null,
       ),
     );
@@ -184,6 +197,20 @@ function keyTarget(target: EventTarget | null): KeyTarget {
   if (!(target instanceof HTMLElement)) return "other";
   if (target.isContentEditable || target.closest("textarea, select, [contenteditable]")) return "field";
   if (target instanceof HTMLInputElement) return ["checkbox", "radio", "button", "submit", "reset"].includes(target.type) ? "other" : "field";
-  if (target.closest("[role=slider], [role=radiogroup], [role=listbox], [role=menu], [role=grid]")) return "arrows";
+  if (target.closest("[role=slider], [role=radiogroup], [role=listbox], [role=combobox], [role=menu], [role=grid]")) return "arrows";
   return "other";
+}
+
+const TEXT_TYPES = new Set(["text", "number", "search", "email", "url", "tel"]);
+
+/** A field words are typed into, on one line: not a checkbox, a date, a button. */
+function isTextField(input: HTMLInputElement): boolean {
+  return TEXT_TYPES.has(input.type) && !input.disabled && !input.readOnly;
+}
+
+/** The text fields on a step, one line or several, in the order they sit: what Enter moves between. */
+function textFields(article: HTMLElement): (HTMLInputElement | HTMLTextAreaElement)[] {
+  return [...article.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")].filter(
+    (f) => (f instanceof HTMLTextAreaElement ? !f.disabled && !f.readOnly : isTextField(f)) && !f.closest("[hidden]"),
+  );
 }

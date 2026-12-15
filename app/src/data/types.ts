@@ -65,7 +65,7 @@ export interface Memory {
   readonly spotId: string | null;
   readonly text: string;
   readonly year: number;
-  /** False when it is kept out of the dashboard's memory of the day. */
+  /** False when it was kept out of the memory of the day. No longer read: every memory can be shown (2026-12-14). */
   readonly onDashboard: boolean;
   readonly createdAt: string;
 }

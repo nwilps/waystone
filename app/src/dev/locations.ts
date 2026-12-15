@@ -160,7 +160,7 @@ export function locationOf(entry: Entry, uses: Uses): string {
   const kind = kindOf(entry.path);
   if (kind === "copy") {
     const base = entry.section.split(".")[0]!;
-    if (UNMARKED.has(`${entry.path}|${entry.section}`) && entry.section !== "categories.number-words") return `${placeOf(entry.path, base)}, saved with your data as it is written`;
+    if (UNMARKED.has(`${entry.path}|${entry.section}`)) return `${placeOf(entry.path, base)}, saved with your data as it is written`;
     const use = useOf(entry, uses);
     if (base === "report" && (use === "report" || use === "file")) return use === "file" ? "The report file's name" : "In the report";
     return `${placeOf(entry.path, base)}, ${USE_WORDS[use]}`;

@@ -170,11 +170,11 @@ const ENTERS: Readonly<Record<string, string>> = {
   "stones-near": "Up to three stepping stones between today and the 5-year mark, the 5-year mark quoted at the top, a short example under each field.",
   "stones-far": "Up to three stepping stones between the 5-year and 10-year marks, the 10-year mark quoted at the top, a short example under each field.",
   "goals-intro": "Nothing: reads.",
-  "area-goals": "One area a screen: an optional line picturing it, then goals as rows. A goal is one sentence, one of six cards, then only that card's blanks as a fill-in sentence; each row can be changed or removed. No goal is fine: the area is watched.",
+  "area-goals": "One area a screen: goals as rows, then six cards in one column, one short row each. Opening a card shows the goal's name and only that card's blanks as a fill-in sentence; one card is open at a time, kept with a plus. Each row can be changed or removed. No goal is fine: the area is watched.",
   focus: "One area to focus on this quarter, or No focus this quarter (the default).",
   order: "Optional: each goal in High, Medium or Low, all Medium to start; dragged, or moved with its up and down buttons.",
   elevate: "Optional: at most one goal elevated, or No, leave them as they are (the default).",
-  load: "Nothing: a card of areas and goals; Yes, this feels right, or Let me lighten it to trim.",
+  load: "Nothing: Quick overview, a table of areas, levels, tasks and goals, and the totals as chips.",
   review: "Nothing new: Edit buttons go back to any step; the last button sets the felt scores, lays the stone and writes the report.",
   "felt-overall": "The felt-score slider: a draft until the screen before the reveal.",
   "felt-categories": "One area a page: the slider, with an optional line on why. Drafts until the screen before the reveal.",
@@ -221,15 +221,13 @@ function onboardingSection(preview: Preview): FlowSection {
   const script = parseScript(contentText(SCRIPT_PATHS.onboarding), fillFor("onboarding"));
   const steps = onboardingSteps(prompts.length, exampleSpots(prompts.length)).map((step): FlowStep => {
     const reflect = reflectIndex(step);
-    // The first reflection carries the reflect script; the review ends with the reveal's.
+    // A reflection has no script of its own; the review ends with the reveal's.
     const lines =
-      reflect === 0
-        ? script.get("reflect")
-        : reflect !== null
-          ? []
-          : step === "review"
-            ? [...(script.get("review") ?? []), ...(script.get("review-felt") ?? []), ...(script.get("reveal") ?? [])]
-            : script.get(sectionOf(step));
+      reflect !== null
+        ? []
+        : step === "review"
+          ? [...(script.get("review") ?? []), ...(script.get("review-felt") ?? []), ...(script.get("reveal") ?? [])]
+          : script.get(sectionOf(step));
     return {
       kind: "onboarding",
       step,

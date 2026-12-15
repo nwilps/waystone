@@ -79,7 +79,7 @@ export function scriptSections(kind: FlowKind, step: string): string[] {
   const base = baseOf(step);
   if (kind === "onboarding") {
     const reflect = reflectIndex(step);
-    if (reflect !== null) return reflect === 0 ? ["reflect"] : [];
+    if (reflect !== null) return [];
     if (step === "review") return ["review", "review-felt", "reveal"];
     return [base];
   }

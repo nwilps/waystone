@@ -6,7 +6,7 @@
  *
  * Each file is in the content format (ADR-0004): a `[key]` line, then the
  * words on one line under it, `{placeholders}` filled in by the code. A key
- * names where the words are used: `levels.core-detail`, `common.continue`.
+ * names where the words are used: `levels.core`, `common.continue`.
  * Words are trimmed, so a space that joins two pieces stays in the code.
  * Pure: no DOM.
  */
@@ -27,7 +27,7 @@ export function copyWords(path: string): ReadonlyMap<string, string> {
 
 export type Copy = (key: string, fill?: Readonly<Record<string, string | number>>) => string;
 
-/** The words in one copy file, by key: `t("load.lighten")`, `t("halfway.so-far", { duration })`. */
+/** The words in one copy file, by key: `t("load.onward")`, `t("halfway.so-far", { duration })`. */
 export function copyFrom(path: string): Copy {
   return (key, fill = {}) => {
     const words = copyWords(path).get(key);

@@ -168,6 +168,16 @@
   --colour-accent-hover: #4b6639;
   --colour-title: var(--colour-accent);
   --colour-on-accent: #fbf8f2;
+  /* A chosen choice: a faint wash of the accent, the text left as it is. */
+  --colour-choice-picked: color-mix(in srgb, var(--colour-accent) var(--strength-choice-wash), transparent);
+  /* Hover and keyboard focus: the same wash, never a border or a ring (Noah, 2026-12-14, third round). */
+  --colour-hover-fill: var(--colour-choice-picked);
+  /* The way on at rest: the accent, darker and quieter; the full accent on hover. */
+  --colour-next-rest: color-mix(in oklab, var(--colour-accent) 72%, var(--colour-text));
+  /* The drawings' one ink (the Cairn, the marks' scenes, the stones): no colours. */
+  --colour-ink: var(--colour-muted);
+  /* A card floating on a card (a level's): a touch lighter than the paper under it. */
+  --colour-card-on-panel: #fffdf9;
   /* A quiet problem worth saying, never a toast. */
   --colour-problem: #a3472f;
   /* The calendar's days (ADR-0015): completeness, never a score. */
@@ -188,11 +198,23 @@
   --colour-led-yellow-dim: #5c4b1f;
   --colour-led-green: #6fd85a;
   --colour-led-green-dim: #2b5124;
+  /*
+   * The felt gauge (logic/felt-colour.ts): dried blood at 1, red, orange,
+   * yellow, green, and a deep emerald at 100. The values between are blended.
+   */
+  --colour-felt-blood: #561512;
+  --colour-felt-red: #d9442e;
+  --colour-felt-orange: #ea8a2c;
+  --colour-felt-yellow: #e6bb2a;
+  --colour-felt-green: #5db547;
+  --colour-felt-emerald: #0d6b47;
   /* The topographic map behind the cards (bg/topo.svg): watermark-level. */
   --colour-contour: #7a6a4f;
   --opacity-contour: 0.13;
   --shadow-card: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #3b301f14, 0 calc(6 * var(--unit)) calc(20 * var(--unit)) #3b301f12;
   --shadow-pill: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #3b301f1a, 0 calc(4 * var(--unit)) calc(12 * var(--unit)) #3b301f14;
+  /* A card floating on a card: a soft drop shadow, no outline. */
+  --shadow-float: 0 calc(2 * var(--unit)) calc(5 * var(--unit)) #3b301f17, 0 calc(8 * var(--unit)) calc(22 * var(--unit)) #3b301f14;
 
   --size-body: calc(15 * var(--unit));
   --size-small: calc(13 * var(--unit));
@@ -233,7 +255,6 @@
   --space-small: calc(8 * var(--unit));
   --space-large: calc(24 * var(--unit));
   --space-page: calc(32 * var(--unit));
-  --space-stone-overlap: calc(-10 * var(--unit));
   /* Between the dashboard's cards: small and even. */
   --space-panels: calc(14 * var(--unit));
   /* Inside a card. */
@@ -258,7 +279,21 @@
   --width-label: calc(140 * var(--unit));
   --size-icon: calc(18 * var(--unit));
   --size-icon-button: calc(30 * var(--unit));
+  /* The dev tools' Edit words box keeps clear of a tall field (dev.css). */
   --height-writing: calc(280 * var(--unit));
+  /* A field of several lines: three lines tall to start, ten at most, then it scrolls (ui/writing.ts). */
+  --height-writing-min: calc(3lh + 2 * var(--space-small) + 2 * var(--border-width));
+  --height-writing-max: calc(10lh + 2 * var(--space-small) + 2 * var(--border-width));
+  /* A memory's field: as wide as the card, just tall enough for one sentence of 240 characters, and its count. */
+  --height-memory: calc(3lh + var(--space-small) + var(--space-large) + 2 * var(--border-width));
+  /* The count in its corner: dim, and clear of the edges. */
+  --opacity-count: 0.7;
+  /* Back and Continue as arrows alone. */
+  --size-step-arrow: calc(48 * var(--unit));
+  --size-step-arrow-icon: calc(24 * var(--unit));
+  /* The marks' pictures across the foot of their cards; strokes in the drawing's own units, heavy and hand-drawn. */
+  --height-scene: calc(240 * var(--unit));
+  --stroke-scene: 4.5;
 
   /*
    * The dashboard's three narrow columns (the left one, Tasks and the
@@ -333,6 +368,8 @@
   --distance-card-in: calc(10 * var(--unit));
   --delay-card-step: 50ms;
   --duration-hover: 120ms;
+  /* A part of a card growing in underneath (the faith question's traditions). */
+  --duration-unfold: 220ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* The felt-score slider (ADR-0023): a radio dial, tuned by feel. */
@@ -348,9 +385,17 @@
   --height-led: calc(16 * var(--unit));
   --space-led: calc(3 * var(--unit));
   /* A lit bar's glow: small and faint, a hint of light rather than a halo. */
+  /* A gauge with keyboard focus: its lit bars a little taller. The felt slider's needle, a little thicker. */
+  --scale-led-focus: 1.25;
+  --scale-felt-needle-focus: 1.8;
   --size-led-glow: calc(2 * var(--unit));
   --strength-led-glow: 35%;
   --width-led-number: 2ch;
+  /* A hundred bars, for a felt score: hairline bars filling the card, unlit ones a faint wash of their colour. */
+  --height-led-fine: calc(28 * var(--unit));
+  --space-led-fine: calc(2 * var(--unit));
+  --strength-led-fine-dim: 22%;
+  --width-led-number-fine: 3ch;
   --size-felt-mark-dot: calc(8 * var(--unit));
 
   /* Typed birth date boxes, the glossary reminder, the load card's dots. */
@@ -361,10 +406,29 @@
   /* What lies further off is drawn fainter: the far stage of stepping stones. */
   --opacity-distant: 0.65;
 
-  --size-stone-small: calc(36 * var(--unit));
-  --size-stone-medium: calc(52 * var(--unit));
-  --size-stone-large: calc(72 * var(--unit));
-  --stroke-stone: 1.5;
+  /* The Cairn's picture: small enough that its screen never scrolls; its lines are the scenes' (--stroke-scene). */
+  --height-cairn-scene: calc(220 * var(--unit));
+  /* The same picture at a meeting's opening and end. */
+  --height-cairn-small: calc(120 * var(--unit));
+  /* The choices (ui/inputs.ts): compact rows, no wider than they need. */
+  --width-choices: calc(380 * var(--unit));
+  --space-choice-block: calc(2 * var(--unit));
+  --strength-choice-wash: 13%;
+  /* An added area's cross, inside its chip on the right. */
+  --size-chip-remove: calc(20 * var(--unit));
+  --size-chip-remove-icon: calc(14 * var(--unit));
+  /* The goal cards: a row each, tall enough to breathe. */
+  --height-kind-card: calc(46 * var(--unit));
+  /* Order what matters: each group a band across the card. */
+  --height-priority-group: calc(92 * var(--unit));
+  /* Elevate a goal and the quarter's focus: three to a row. */
+  --choice-grid-columns: 3;
+  /* The stepping stones' screen: three stones at its foot. */
+  --size-stones-foot: calc(30 * var(--unit));
+  --stroke-stones-foot: 2.25;
+  /* Dropdowns (ui/dropdown.ts). */
+  --width-dropdown-min: calc(96 * var(--unit));
+  --height-dropdown-max: calc(280 * var(--unit));
 }
 
 /* Cozy fireside: warm charcoal, never a cold blue-black. Cards sit a shade
@@ -382,6 +446,9 @@
   --colour-accent-soft: #34392a;
   --colour-accent-hover: #a8c08b;
   --colour-on-accent: #1d1a16;
+  --colour-choice-picked: color-mix(in srgb, var(--colour-accent) var(--strength-choice-wash), transparent);
+  --colour-next-rest: color-mix(in oklab, var(--colour-accent) 62%, var(--colour-base));
+  --colour-card-on-panel: #332e28;
   --colour-problem: #e3927a;
   --colour-day-full: #7e9a63;
   --colour-day-partial: #a98a4f;
@@ -394,10 +461,17 @@
   --colour-led-yellow-dim: #4a3d19;
   --colour-led-green: #78e563;
   --colour-led-green-dim: #22421d;
+  --colour-felt-blood: #6e1d18;
+  --colour-felt-red: #ff5f45;
+  --colour-felt-orange: #ff9a3d;
+  --colour-felt-yellow: #ffd04a;
+  --colour-felt-green: #78e563;
+  --colour-felt-emerald: #1f9a68;
   --colour-contour: #d8c7a6;
   --opacity-contour: 0.07;
   --shadow-card: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #00000040, 0 calc(8 * var(--unit)) calc(24 * var(--unit)) #00000052;
   --shadow-pill: 0 calc(1 * var(--unit)) calc(2 * var(--unit)) #00000040, 0 calc(4 * var(--unit)) calc(14 * var(--unit)) #0000004d;
+  --shadow-float: 0 calc(2 * var(--unit)) calc(5 * var(--unit)) #00000047, 0 calc(8 * var(--unit)) calc(22 * var(--unit)) #00000047;
 }
 
 /*
@@ -458,6 +532,7 @@
     --distance-card-in: 0px;
     --delay-card-step: 0ms;
     --duration-hover: 0ms;
+    --duration-unfold: 0ms;
     --duration-reveal: 0ms;
     --duration-felt: 0ms;
   }

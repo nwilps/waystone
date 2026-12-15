@@ -8,7 +8,7 @@ import { parseSections } from "../../../app/src/logic/content.ts";
 /*
  * The interface's words in `content/interface/` (ADR-0027): every key the
  * code asks for is in its file, every key in a file is asked for, and each
- * key holds one line. Keys are written as literals, `t("load.lighten")`, so
+ * key holds one line. Keys are written as literals, `t("load.onward")`, so
  * this can read them.
  */
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : f.endsWith(".ts") ? [join(dir, f)] : []));

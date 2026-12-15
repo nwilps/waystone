@@ -52,11 +52,18 @@ export function describeConfig(config: StyleConfig): string {
     case "negative-frequency":
       return config.limit === 0 ? t("styles.none", { per: config.per }) : t("styles.at-most", { limit: number(config.limit), per: config.per });
     case "qualitative": {
-      const count = number(config.sessionsPerWeek);
+      const unit = config.kind === "concrete" ? config.unit?.trim() || "" : "";
+      const amount = config.kind === "concrete" ? `${number(config.target.amount)}${unit ? ` ${unit}` : ""}` : "";
+      if (config.kind === "concrete" && config.sessionsPerWeek === undefined) {
+        // Set in the onboarding (ADR-0028): so many sessions a period, or a total.
+        if (!config.sessions) return t("styles.concrete-total", { amount, per: config.target.per });
+        const label = config.sessions.label?.trim() || t("styles.sessions-label");
+        return t("styles.concrete-sessions", { amount, count: number(config.sessions.count), sessions: label, per: config.sessions.per });
+      }
+      const count = number(config.sessionsPerWeek!);
       const sessions = config.sessionsPerWeek === 1 ? t("styles.sessions-one", { sessions: count }) : t("styles.sessions-many", { sessions: count });
       if (config.kind === "vague") return t("styles.vague", { sessions });
-      const unit = config.unit?.trim() || "";
-      return t("styles.concrete", { amount: `${number(config.target.amount)}${unit ? ` ${unit}` : ""}`, per: config.target.per, sessions });
+      return t("styles.concrete", { amount, per: config.target.per, sessions });
     }
     case "rating":
       return t("styles.rating", { cadence: config.cadence, target: config.target });

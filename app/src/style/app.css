@@ -94,9 +94,26 @@ ol {
   list-style: none;
 }
 
+/*
+ * No ring and no border show where the keyboard is (Noah, 2026-12-14, third
+ * round): what has focus takes the same soft fill as a hover, laid over its
+ * own colour, so a picked choice or a calendar day keeps it. A text field
+ * shows its cursor; a filled button, its brighter shade. A slider never takes
+ * the fill (fourth round): it looks the same at all times, and focus shows on
+ * its lit bars or its needle alone (below, with the LED gauge and the felt
+ * slider).
+ */
 :focus-visible {
-  outline: var(--focus-width) solid var(--colour-accent);
-  outline-offset: var(--focus-width);
+  outline: none;
+}
+
+/* A slider is focused by a press too (its focus shows by pointer as by keyboard): no ring then either. */
+[role="slider"]:focus {
+  outline: none;
+}
+
+:is(button, a, summary, [tabindex], [role="option"]):not([role="slider"]):focus-visible {
+  background-image: linear-gradient(var(--colour-hover-fill), var(--colour-hover-fill));
 }
 
 ::selection {
@@ -120,13 +137,13 @@ textarea {
   border: var(--border-width) solid var(--colour-border);
   border-radius: var(--radius);
   padding: var(--space-tight) var(--space-small);
-  transition: border-color var(--duration-hover) ease-out;
+  transition: background-color var(--duration-hover) ease-out;
 }
 
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--colour-accent);
+/* A field being typed in shows no ring and no change of border: the cursor is enough (2026-12-14). */
+input:is([type="text"], [type="number"], [type="search"], [type="email"], [type="url"], [type="tel"], :not([type])):focus-visible,
+textarea:focus-visible {
+  outline: none;
 }
 
 textarea {
@@ -154,11 +171,17 @@ input[type="checkbox"] {
   width: var(--width-number);
 }
 
+/* Every field of several lines (ui/writing.ts): no corner to drag; three lines to start, growing to ten, then scrolling. */
+textarea {
+  resize: none;
+}
+
 textarea.writing {
   width: 100%;
-  min-height: var(--height-writing);
+  min-height: var(--height-writing-min);
+  max-height: var(--height-writing-max);
   box-sizing: border-box;
-  resize: vertical;
+  overflow-y: auto;
 }
 
 .button,
@@ -186,7 +209,7 @@ textarea.writing {
   font-weight: var(--weight-bold);
 }
 
-.button:not(.quiet):not(:disabled):hover {
+.button:not(.quiet):not(:disabled):is(:hover, :focus-visible) {
   background: var(--colour-accent-hover);
   border-color: var(--colour-accent-hover);
 }
@@ -202,8 +225,7 @@ textarea.writing {
 }
 
 .pill:hover {
-  border-color: var(--colour-accent);
-  color: var(--colour-accent);
+  background: var(--colour-hover-fill);
 }
 
 .button.quiet,
@@ -233,10 +255,14 @@ textarea.writing {
   color: var(--colour-muted);
 }
 
+/* Hover is a soft fill, the same as a picked choice's; never a border (Noah, 2026-12-14, third round). */
 .icon-button:hover,
 .button.quiet:hover,
-.chip:hover {
-  border-color: var(--colour-faint);
+.chip:hover,
+.segment:not([aria-pressed="true"]):hover,
+.kind-card:hover,
+.dropdown-button:hover {
+  background-color: var(--colour-hover-fill);
   color: var(--colour-text);
 }
 
@@ -262,10 +288,6 @@ textarea.writing {
   padding: var(--space-tight) var(--space-small);
   background: transparent;
   border: var(--border-width) solid var(--colour-border);
-}
-
-.segment:hover {
-  border-color: var(--colour-faint);
 }
 
 .segment[aria-pressed="true"] {
@@ -323,45 +345,30 @@ textarea.writing {
   gap: var(--space-small);
 }
 
-/* The cairn */
-
-.cairn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* The cairn (ui/cairn.ts): one picture everywhere, heavy hand-drawn lines in
+   one ink, no fill, at the scenes' stroke; its facets faint. Small at a
+   meeting's opening and end, the stones laid now in the accent. */
+.cairn-scene {
+  display: block;
   align-self: center;
-  color: var(--colour-muted);
+  height: var(--height-cairn-scene);
+  fill: none;
+  stroke: var(--colour-ink);
+  stroke-width: var(--stroke-scene);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.stone {
-  stroke-width: var(--stroke-stone);
+.cairn-scene .cairn-facet {
+  opacity: var(--opacity-distant);
 }
 
-.stone + .stone {
-  margin-top: var(--space-stone-overlap);
+.cairn-small {
+  height: var(--height-cairn-small);
 }
 
-.stone-small {
-  width: var(--size-stone-small);
-  height: var(--size-stone-small);
-}
-
-.stone-medium {
-  width: var(--size-stone-medium);
-  height: var(--size-stone-medium);
-}
-
-.stone-large {
-  width: var(--size-stone-large);
-  height: var(--size-stone-large);
-}
-
-.stone-laid {
-  color: var(--colour-accent);
-}
-
-.stone-to-come {
-  color: var(--colour-border);
+.cairn-scene .cairn-laid {
+  stroke: var(--colour-accent);
 }
 
 /* The title: a placeholder for Noah's ASCII art (ui/title.ts). */
@@ -1075,12 +1082,6 @@ button.day-future {
   font-size: var(--size-step-heading);
 }
 
-.step-day {
-  color: var(--colour-faint);
-  font-size: var(--size-small);
-  letter-spacing: var(--tracking-label);
-}
-
 .script {
   color: var(--colour-muted);
   font-size: var(--size-reading);
@@ -1088,7 +1089,6 @@ button.day-future {
 }
 
 .memories,
-.chosen,
 .stones,
 .felt-list,
 .levels {
@@ -1098,7 +1098,6 @@ button.day-future {
 }
 
 .memories li,
-.chosen li,
 .stones li,
 .felt-list li,
 .levels li {
@@ -1148,6 +1147,35 @@ button.day-future {
   margin-right: var(--space-small);
 }
 
+/* The areas added (Noah, 2026-12-14, third round): chips side by side, each with its cross inside on the right. */
+.chip.chosen-area {
+  padding-right: var(--space-tight);
+  cursor: default;
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-chip-remove);
+  height: var(--size-chip-remove);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--colour-faint);
+  cursor: pointer;
+}
+
+.chip-remove .icon {
+  width: var(--size-chip-remove-icon);
+  height: var(--size-chip-remove-icon);
+}
+
+.chip-remove:hover {
+  color: var(--colour-text);
+}
+
 .above {
   margin: 0;
   padding-left: var(--space-gap);
@@ -1190,9 +1218,39 @@ button.day-future {
 
 /* Meetings (ADR-0010). */
 
-.corner {
-  display: flex;
-  justify-content: flex-end;
+/* Leave for now: an icon alone in the screen's top left corner, outside the card. */
+.leave-corner {
+  position: fixed;
+  top: var(--space-panels);
+  left: var(--space-panels);
+  z-index: 1;
+}
+
+/* Back and Continue as arrows alone: Continue keeps the accent, so the way on is still plain. */
+.step-arrow {
+  width: var(--size-step-arrow);
+  height: var(--size-step-arrow);
+  border-radius: var(--radius-pill);
+}
+
+.step-arrow .icon {
+  width: var(--size-step-arrow-icon);
+  height: var(--size-step-arrow-icon);
+}
+
+/* The way on (Noah, 2026-12-14, third round): a darker, quieter green at rest, the full green on hover or focus. */
+.step-arrow.step-next,
+.step-onward > .button:not(.quiet) {
+  background: var(--colour-next-rest);
+  border-color: transparent;
+  color: var(--colour-on-accent);
+}
+
+.step-arrow.step-next:is(:hover, :focus-visible),
+.step-onward > .button:not(.quiet):not(:disabled):is(:hover, :focus-visible) {
+  background: var(--colour-accent);
+  border-color: transparent;
+  color: var(--colour-on-accent);
 }
 
 .meeting-call {
@@ -1286,9 +1344,6 @@ button.day-future {
   align-items: stretch;
 }
 
-.writing.short {
-  min-height: auto;
-}
 
 .goal-questions {
   display: flex;
@@ -1300,8 +1355,7 @@ button.day-future {
   margin-top: var(--space-small);
 }
 
-.area-count,
-.load-headline {
+.area-count {
   margin-top: var(--space-small);
 }
 
@@ -1326,7 +1380,8 @@ button.day-future {
   color: var(--colour-muted);
 }
 
-/* The faith and spirituality question (ADR-0021): choices stacked, each with its line. */
+/* The faith and spirituality question (ADR-0021): the three choices side by
+   side in one row; the traditions question grows in underneath (ui/motion.ts). */
 .faith,
 .faith-tradition {
   display: flex;
@@ -1334,14 +1389,48 @@ button.day-future {
   gap: var(--space-small);
 }
 
+.faith-unfold[hidden] {
+  display: none;
+}
+
+/* The space above the traditions is inside what grows, so the card's foot alone moves. */
+.faith > .faith-unfold {
+  margin-top: calc(var(--space-small) * -1);
+}
+
+.faith-tradition {
+  padding-top: var(--space-small);
+}
+
+/* The three side by side, always in one row, sharing the card's width. */
+.faith-row .choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
+}
+
+.faith-tradition .choices {
+  flex-direction: row;
+  flex-wrap: wrap;
+  max-width: none;
+}
+
+/* Every set of choices (the faith question, the levels, the focus): compact
+   rows as wide as the widest, the chosen one a soft wash of the accent. */
 .choices {
   flex-direction: column;
   align-items: stretch;
+  width: fit-content;
+  max-width: min(var(--width-choices), 100%);
 }
 
 .choice {
   flex-direction: column;
   align-items: flex-start;
+  gap: 0;
+  padding: var(--space-choice-block) var(--space-small);
   text-align: start;
 }
 
@@ -1350,8 +1439,14 @@ button.day-future {
   color: var(--colour-faint);
 }
 
+.choice[aria-pressed="true"] {
+  background: var(--colour-choice-picked);
+  border-color: var(--colour-accent);
+  color: var(--colour-text);
+}
+
 .choice[aria-pressed="true"] .choice-detail {
-  color: var(--colour-on-accent);
+  color: var(--colour-muted);
 }
 
 /* The onboarding redesign (ADR-0026): the felt-score slider, the Waystone
@@ -1360,7 +1455,6 @@ button.day-future {
 
 
 .fields,
-.area-lines,
 .felt-field,
 .paged {
   display: flex;
@@ -1368,8 +1462,7 @@ button.day-future {
   gap: var(--space-gap);
 }
 
-.follow-up > span:first-child,
-.area-line > span:first-child {
+.follow-up > span:first-child {
   color: var(--colour-muted);
 }
 
@@ -1386,11 +1479,6 @@ button.day-future {
   border-bottom: var(--border-width) solid var(--colour-border);
   cursor: pointer;
   touch-action: none;
-}
-
-.felt-track:focus-visible {
-  outline: var(--focus-width) solid var(--colour-accent);
-  outline-offset: var(--space-tight);
 }
 
 .felt-detent {
@@ -1421,6 +1509,16 @@ button.day-future {
 
 .felt-moving .felt-thumb {
   transition: none;
+}
+
+/* Focus, by keyboard or pointer (a press focuses the track and holds it through the drag), with no
+   fill and no ring: the needle thickens; unset, the word darkens. A fixed one never shows it. */
+.felt-track:not([aria-disabled="true"]):focus .felt-thumb {
+  transform: scaleX(var(--scale-felt-needle-focus));
+}
+
+.felt-unset .felt-track:not([aria-disabled="true"]):focus + .felt-reading .felt-word {
+  color: var(--colour-text);
 }
 
 .felt-unset .felt-thumb {
@@ -1489,10 +1587,6 @@ button.day-future {
   cursor: help;
 }
 
-.term:focus-visible {
-  outline: var(--focus-width) solid var(--colour-accent);
-}
-
 .term::after {
   content: attr(data-tip);
   display: none;
@@ -1559,7 +1653,8 @@ button.day-future {
   background: var(--led-dim);
   transition:
     background-color var(--duration-hover) ease-out,
-    box-shadow var(--duration-hover) ease-out;
+    box-shadow var(--duration-hover) ease-out,
+    transform var(--duration-hover) ease-out;
 }
 
 .led-red {
@@ -1592,9 +1687,87 @@ button.day-future {
   color: var(--colour-faint);
 }
 
-/* Memories. */
-.memory-field {
+/* Focus, by keyboard or pointer (a press focuses the gauge and holds it through the drag), with no
+   fill and no ring: the lit bars stand a little taller; unset, the dash darkens. A fixed one never shows it. */
+.led {
+  transform-origin: center;
+}
+
+.led-gauge:not([aria-disabled="true"]):focus .led.lit {
+  transform: scaleY(var(--scale-led-focus));
+}
+
+.led-gauge.led-unset:not([aria-disabled="true"]):focus .led-number {
+  color: var(--colour-text);
+}
+
+/* A hundred bars (a felt score): as wide as the card, each its own colour, unlit ones a faint wash of it. */
+.led-gauge.led-fine {
+  display: flex;
+  width: 100%;
+}
+
+.led-fine .led-bars {
+  flex: 1;
+  gap: var(--space-led-fine);
+}
+
+.led-fine .led {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: var(--height-led-fine);
+  --led-dim: color-mix(in oklab, var(--led-on) var(--strength-led-fine-dim), var(--colour-raised));
+}
+
+.led-fine .led-number {
+  min-width: var(--width-led-number-fine);
+}
+
+.led-fixed {
+  cursor: default;
+}
+
+/* The marks' pictures (ui/scenes.ts): heavy hand-drawn lines across the foot of the card. */
+.scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: var(--height-scene);
+  margin-top: auto;
+  fill: none;
+  stroke: var(--colour-ink);
+  stroke-width: var(--stroke-scene);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene .scene-far {
+  opacity: var(--opacity-distant);
+}
+
+/* Memories: one sentence, in a field as wide as the card, the count dim and clear of its corner. */
+.memory-box {
+  position: relative;
+  width: 100%;
+}
+
+textarea.memory-field {
   min-height: auto;
+  max-height: none;
+  height: var(--height-memory);
+  padding-bottom: var(--space-large);
+}
+
+.memory-count {
+  position: absolute;
+  right: var(--space-gap);
+  bottom: var(--space-small);
+  color: var(--colour-faint);
+  opacity: var(--opacity-count);
+  font-size: var(--size-small);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .memory-of-the-day {
@@ -1616,25 +1789,7 @@ button.day-future {
   font-size: var(--size-small);
 }
 
-/* The path: a small picture, and the stepping stones laid along it. */
-.path-diagram {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-small);
-  color: var(--colour-muted);
-}
-
-.path-diagram-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-tight);
-}
-
-.path-diagram-stone.far {
-  opacity: var(--opacity-distant);
-}
-
+/* The stepping stones laid along the path. */
 .stone-path {
   display: flex;
   flex-direction: column;
@@ -1680,38 +1835,105 @@ button.day-future {
   gap: var(--space-gap);
 }
 
+/* Each area's card floats on the panel, filled, with a soft shadow; its three levels in one row (Noah, 2026-12-14, third round). */
 .level-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  padding: var(--space-gap);
-  border: var(--border-width) solid var(--colour-border);
-  border-radius: var(--radius);
+  padding: var(--space-gap) var(--space-card);
+  border-radius: var(--radius-card);
+  background: var(--colour-card-on-panel);
+  box-shadow: var(--shadow-float);
 }
 
-.kind-cards {
+.level-card .choices {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: none;
+}
+
+.level-card .choice {
+  flex: 1;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-small);
+}
+
+/* Elevate a goal and the quarter's focus: side by side, three to a row, then wrapping. */
+.choice-grid .choices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--width-field), 1fr));
-  gap: var(--space-small);
+  grid-template-columns: repeat(var(--choice-grid-columns), minmax(0, 1fr));
+  width: 100%;
+  max-width: none;
+}
+
+.choice-grid .choice {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-small);
+}
+
+/* Where a reflection is among them, at the card's foot. */
+.progress-foot {
+  margin-top: auto;
+  text-align: center;
+}
+
+/* The stepping stones' screen: three stones at the card's foot. */
+.stones-foot {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-gap);
+  margin-top: auto;
+  color: var(--colour-ink);
+}
+
+.stones-foot .icon {
+  width: var(--size-stones-foot);
+  height: var(--size-stones-foot);
+  stroke-width: var(--stroke-stones-foot);
+}
+
+/*
+ * The goal cards (ADR-0028, 2026-12-14): one column, each a short row the
+ * full width; the open one shows its section beneath it, one open at a time.
+ */
+.kind-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
 }
 
 .kind-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-tight);
-  padding: var(--space-gap);
+  align-items: center;
+  gap: var(--space-small);
+  width: 100%;
+  min-height: var(--height-kind-card);
+  padding: var(--space-small) var(--space-gap);
   border: var(--border-width) solid var(--colour-border);
   border-radius: var(--radius);
   background: none;
   color: var(--colour-text);
   text-align: start;
   cursor: pointer;
+  transition: background-color var(--duration-hover) ease-out;
 }
 
-.kind-card:hover,
-.kind-card:focus-visible {
-  border-color: var(--colour-accent);
+/* The card's name, and its example dimmed beside it (fourth round). */
+.kind-card-words {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-gap);
+}
+
+.kind-card-example {
+  color: var(--colour-faint);
+  font-size: var(--size-small);
 }
 
 .kind-card .choice-detail {
@@ -1719,19 +1941,41 @@ button.day-future {
   font-size: var(--size-small);
 }
 
-.kind-card[aria-pressed="true"] {
-  border-color: var(--colour-accent);
-  border-width: var(--focus-width);
+.kind-card[aria-pressed="true"],
+.kind-card[aria-expanded="true"] {
+  background-color: var(--colour-hover-fill);
 }
 
-/* The goals, one area a screen (ADR-0028): one sentence, a card, then its blanks. */
+.kind-card-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.kind-card-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: 0 var(--space-gap) var(--space-small);
+  animation: rise var(--duration-felt) ease-out both;
+}
+
+/* The goal's name, its plus right beside it. */
+.goal-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.goal-name-row input {
+  flex: 1;
+}
+
+/* The goals, one area a screen (ADR-0028): the cards, and the open one's name and blanks. */
 .goal-composer {
   display: flex;
   flex-direction: column;
   gap: var(--space-gap);
-  padding: var(--space-gap);
-  border: var(--border-width) solid var(--colour-border);
-  border-radius: var(--radius);
 }
 
 .fill-in {
@@ -1749,10 +1993,15 @@ button.day-future {
   margin: 0;
 }
 
-/* Order what matters (ADR-0028): three groups a goal can be dragged between. */
+/* "Hit a number": the sessions line, shown only per session. */
+.fill-in .config[hidden] {
+  display: none;
+}
+
+/* Order what matters (ADR-0028): three groups a goal can be dragged between, High at the top, Low at the foot. */
 .priority-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--width-field), 1fr));
+  display: flex;
+  flex-direction: column;
   gap: var(--space-gap);
 }
 
@@ -1760,14 +2009,15 @@ button.day-future {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  min-height: var(--size-stone-large);
+  min-height: var(--height-priority-group);
   padding: var(--space-gap);
   border: var(--border-width) solid var(--colour-border);
   border-radius: var(--radius);
+  transition: background-color var(--duration-hover) ease-out;
 }
 
 .priority-group.drop-here {
-  border-color: var(--colour-accent);
+  background-color: var(--colour-hover-fill);
 }
 
 .priority-group h3 {
@@ -1785,6 +2035,11 @@ button.day-future {
   flex: 1;
 }
 
+/*
+ * Quick overview (fourth round): the table is the slide. A faint header,
+ * rows sharing one quiet divider, every cell on the same middle line; the
+ * pips straight in their cells. The totals as chips under it, then one line.
+ */
 .load-card {
   width: 100%;
   border-collapse: collapse;
@@ -1792,34 +2047,40 @@ button.day-future {
 
 .load-card th,
 .load-card td {
-  padding: var(--space-small);
+  padding: var(--space-gap) var(--space-small);
   border-bottom: var(--border-width) solid var(--colour-border);
   text-align: start;
+  vertical-align: middle;
 }
 
-.load-card tfoot td {
+.load-card thead th {
+  padding-block: 0 var(--space-small);
+  font-size: var(--size-small);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-label);
+  color: var(--colour-faint);
+}
+
+.load-card tbody th {
+  font-weight: var(--weight-regular);
+}
+
+.load-card tbody tr:last-child > * {
   border-bottom: none;
-  color: var(--colour-muted);
 }
 
-.load-level,
-.load-goals {
+.load-level {
+  color: var(--colour-muted);
   white-space: nowrap;
 }
 
-.load-goals {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
+.load-pips {
+  white-space: nowrap;
+  line-height: 0;
 }
 
-.stone-level-core {
-  width: var(--size-stone-small);
-  height: var(--size-stone-small);
-}
-
-.stone-level-light {
-  opacity: var(--opacity-distant);
+.load-pips .dot + .dot {
+  margin-left: var(--space-tight);
 }
 
 .dot {
@@ -1830,15 +2091,99 @@ button.day-future {
   background: var(--colour-accent);
 }
 
-.dot.hollow {
-  background: none;
-  border: var(--border-width) solid var(--colour-accent);
+.load-total {
+  cursor: default;
 }
 
-.lighten {
-  display: flex;
-  flex-direction: column;
+.load-onward {
+  color: var(--colour-muted);
+}
+
+/*
+ * Every dropdown (ui/dropdown.ts, Noah 2026-12-14, third round): Waystone's
+ * own button, a Lucide chevron, and a list on a raised card; the line under
+ * the pointer or the keys takes the soft fill.
+ */
+.dropdown {
+  display: inline-flex;
+}
+
+.dropdown-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-small);
+  min-width: var(--width-dropdown-min);
+  padding: var(--space-tight) var(--space-small);
+  border: var(--border-width) solid var(--colour-border);
+  border-radius: var(--radius);
+  background: var(--colour-sunken);
+  color: var(--colour-text);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--duration-hover) ease-out;
+}
+
+.dropdown-button[aria-expanded="true"] {
+  background-color: var(--colour-hover-fill);
+}
+
+.dropdown-button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.dropdown-chevron {
+  color: var(--colour-faint);
+  transition: transform var(--duration-hover) ease-out;
+}
+
+.dropdown-button[aria-expanded="true"] .dropdown-chevron {
+  transform: scaleY(-1);
+}
+
+.dropdown-list {
+  position: fixed;
+  z-index: var(--layer-menu);
+  left: var(--dropdown-left);
+  top: var(--dropdown-top);
+  min-width: var(--dropdown-min-width);
+  max-height: min(var(--height-dropdown-max), calc(var(--dropdown-room) - var(--space-small)));
+  overflow-y: auto;
+  box-sizing: border-box;
+  margin: var(--space-tight) 0 0;
+  padding: var(--space-tight);
+  border-radius: var(--radius);
+  background: var(--colour-raised);
+  box-shadow: var(--shadow-pill);
+}
+
+.dropdown-list.dropdown-above {
+  top: auto;
+  bottom: var(--dropdown-bottom);
+  margin: 0 0 var(--space-tight);
+}
+
+.dropdown-list[hidden] {
+  display: none;
+}
+
+.dropdown-list:focus-visible {
+  background-image: none;
+}
+
+.dropdown-option {
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.dropdown-option.dropdown-active {
+  background-color: var(--colour-hover-fill);
+}
+
+.dropdown-option[aria-selected="true"] {
+  font-weight: var(--weight-medium);
 }
 
 /* Reduce motion turns it all off: the lengths are nothing in tokens.css, and nothing animates. */

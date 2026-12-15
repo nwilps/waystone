@@ -7,6 +7,7 @@ import {
 } from "../../src/scoring/constants.ts";
 import { concreteTargets, concreteWeek, scoreConcrete, scoreVague, vagueWeek } from "../../src/scoring/styles/qualitative.ts";
 import type { ConcreteQualitativeConfig, VagueQualitativeConfig } from "../../src/scoring/types.ts";
+import { addDays } from "../../src/scoring/days.ts";
 import { context, Q2, WEEK } from "./support.ts";
 
 const fourByFiveHundred: ConcreteQualitativeConfig = {
@@ -80,6 +81,74 @@ describe("qualitative, concrete (ADR-0008)", () => {
   it("flags unknown days", () => {
     const result = scoreConcrete(fourByFiveHundred, context(WEEK, amounts(500, 500, 500, 500, 0, 0)));
     expect(result.missingDays).toEqual(["2027-04-04"]);
+  });
+});
+
+/** April 2027 by the Thursday rule: the five weeks from Mon Mar 29 to Sun May 2. */
+const APRIL = { start: Q2.start, end: addDays(Q2.start, 34) };
+const zeros = (n: number) => Array.from({ length: n }, () => 0);
+
+describe("qualitative, concrete, as the onboarding sets it from 2026-12-14 (ADR-0028)", () => {
+  it("scores sessions a week exactly as a goal saved as sessions a week before", () => {
+    const before: ConcreteQualitativeConfig = { ...fourByFiveHundred, unit: "words" };
+    const now: ConcreteQualitativeConfig = { style: "qualitative", kind: "concrete", target: { amount: 500, per: "session" }, sessions: { count: 4, per: "week", label: "sittings" }, unit: "words" };
+    const days = amounts(800, 0, 300, undefined, 500, 0, 1200, 0, 0, 250, 0, undefined, 0, 0, 700, 500);
+    const span = { start: Q2.start, end: addDays(Q2.start, days.length - 1) };
+    expect(scoreConcrete(now, context(span, days))).toEqual(scoreConcrete(before, context(span, days)));
+    expect(concreteTargets(now)).toEqual(concreteTargets(before));
+  });
+
+  it("keeps a goal saved with a monthly target and sessions a week scored by the week, as before", () => {
+    // 52 a month at 4 sessions a week: 12 a week, 3 a session, whatever the month.
+    const monthly: ConcreteQualitativeConfig = { ...fourByFiveHundred, target: { amount: 52, per: "month" } };
+    expect(concreteWeek([3, 3, 3, 3], monthly).score).toBeCloseTo(100, 10);
+    expect(concreteWeek([6, 6], monthly).score).toBeCloseTo(0.25 * 50 + 0.75 * 100, 10);
+    const twoWeeks = scoreConcrete(monthly, context({ start: Q2.start, end: "2027-04-11" }, amounts(3, 3, 3, 3, 0, 0, 0, 6, 6, 0, 0, 0, 0, 0)));
+    expect(twoWeeks.consistency).toBeCloseTo((100 + 87.5) / 2, 10);
+  });
+
+  it("per session, with sessions a month: 5 miles a run, 6 runs a month", () => {
+    const runs: ConcreteQualitativeConfig = { style: "qualitative", kind: "concrete", target: { amount: 5, per: "session" }, sessions: { count: 6, per: "month", label: "runs" }, unit: "miles" };
+    const six = [5, 0, 0, 5, 0, 0, 5, 0, 0, 5, 0, 0, 5, 0, 0, 5];
+    expect(scoreConcrete(runs, context(APRIL, amounts(...six, ...zeros(35 - six.length)))).score).toBeCloseTo(100, 10);
+    // Three runs of 10: all the miles, half the runs. The month is one period, not five weeks.
+    const three = [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10];
+    const result = scoreConcrete(runs, context(APRIL, amounts(...three, ...zeros(35 - three.length))));
+    expect(result.consistency).toBeCloseTo(0.25 * 50 + 0.75 * 100, 10);
+    expect(result.volume).toBe(100);
+  });
+
+  it("a total for a period scores the pooled amount alone, in any number of sessions: $500 a month", () => {
+    const saving: ConcreteQualitativeConfig = { style: "qualitative", kind: "concrete", target: { amount: 500, per: "month" }, unit: "dollars" };
+    // All of it in one day is all of it.
+    const once = scoreConcrete(saving, context(APRIL, amounts(500, ...zeros(34))));
+    expect(once.score).toBe(100);
+    expect(once.consistency).toBe(100);
+    // Half of it is half, with no per-session share to soften or sharpen it.
+    expect(scoreConcrete(saving, context(APRIL, amounts(100, 100, 50, ...zeros(32)))).score).toBeCloseTo(50, 10);
+    // Overflow is kept as the real number.
+    expect(scoreConcrete(saving, context(APRIL, amounts(750, ...zeros(34)))).actual).toBeCloseTo(150, 10);
+  });
+
+  it("a daily total: 100 pushups a day, each day its own period", () => {
+    const pushups: ConcreteQualitativeConfig = { style: "qualitative", kind: "concrete", target: { amount: 100, per: "day" }, unit: "pushups" };
+    const result = scoreConcrete(pushups, context(WEEK, amounts(100, 50, 0, 0, 0, 0, 150)));
+    // Days: 100, 50, 0, 0, 0, 0, 100 (capped); the week's 300 of 700 wins back half the gap.
+    expect(result.consistency).toBeCloseTo(250 / 7, 10);
+    expect(result.volume).toBeCloseTo(300 / 7, 10);
+    expect(result.score).toBeCloseTo(250 / 7 + 0.5 * (50 / 7), 10);
+  });
+
+  it("a total shrinks to the days known, like every other period", () => {
+    const quarterly: ConcreteQualitativeConfig = { style: "qualitative", kind: "concrete", target: { amount: 910, per: "quarter" } };
+    // One week of a 91-day quarter known, with 70 done: exactly that week's share.
+    expect(scoreConcrete(quarterly, context(WEEK, amounts(10, 10, 10, 10, 10, 10, 10))).score).toBeCloseTo(100, 10);
+    expect(scoreConcrete(quarterly, context(WEEK, amounts(35, 0, 0, 0, 0, 0, 0))).score).toBeCloseTo(50, 10);
+  });
+
+  it("gives a weekly guide for display from any shape", () => {
+    expect(concreteTargets({ style: "qualitative", kind: "concrete", target: { amount: 100, per: "day" } }).weekly).toBeCloseTo(700, 10);
+    expect(concreteTargets({ style: "qualitative", kind: "concrete", target: { amount: 5, per: "session" }, sessions: { count: 6, per: "month" } }).weekly).toBeCloseTo((30 * 12) / 52, 10);
   });
 });
 

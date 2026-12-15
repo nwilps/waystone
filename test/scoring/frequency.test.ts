@@ -78,3 +78,19 @@ describe("frequency (ADR-0007)", () => {
     expect(result.missingDays).toHaveLength(7);
   });
 });
+
+describe("frequency over a quarter (ADR-0028)", () => {
+  const tenAQuarter: FrequencyConfig = { style: "frequency", per: "quarter", times: 10 };
+
+  it("scores the whole quarter as one period: 5 of 10 is 50", () => {
+    const days = daysOf(Q2).map((_, i) => (i % 10 === 0 && i < 50 ? 1 : 0));
+    expect(scoreFrequency(tenAQuarter, context(Q2, counts(...days))).score).toBeCloseTo(50, 10);
+  });
+
+  it("shrinks the target to the days known", () => {
+    // One week of the 91-day quarter known: a target of 10 × 7⁄91.
+    const result = scoreFrequency(tenAQuarter, context(WEEK, counts(1, 0, 0, 0, 0, 0, 0)));
+    expect(result.actual).toBeCloseTo(100 / ((10 * 7) / 91), 10);
+    expect(result.score).toBe(100);
+  });
+});

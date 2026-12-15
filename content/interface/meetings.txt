@@ -13,14 +13,8 @@
 
 # ---- every step
 
-[common.meeting-label]
-The {label} meeting
 
-[common.first-half-label]
-{label}, first half: looking back
 
-[common.second-half-label]
-{label}, second half: looking forward
 
 [common.leave]
 Leave for now
@@ -272,7 +266,7 @@ Add a goal or Signal
 Add
 
 [plan.area-detail]
-{level}, tasks weigh {priority}
+{level}, tasks {priority} priority
 
 [plan.goal-detail]
 {style}, {priority} priority
@@ -313,8 +307,8 @@ Name
 [plan.level]
 Level
 
-[plan.tasks-weigh]
-Its tasks weigh
+[plan.tasks-matter]
+How much its tasks matter
 
 [plan.tasks-priority]
 Tasks priority
@@ -487,10 +481,10 @@ The trajectory
 still to come
 
 [report.stones-far]
-Stepping stones, five to ten years:
+Stepping stones, 5 to 10 years:
 
 [report.stones-near]
-Stepping stones, now to five years:
+Stepping stones, now to 5 years:
 
 [report.stones]
 Stepping stones:
@@ -555,7 +549,7 @@ Carried the task {title} forward to {quarter}
 Added the stepping stone "{text}"
 
 [report.stone-far-out]
-, five to ten years out
+, 5 to 10 years out
 
 [report.stone-aside]
 Set aside the stepping stone "{text}"

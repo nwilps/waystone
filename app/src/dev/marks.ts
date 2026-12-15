@@ -100,11 +100,8 @@ export function readMarks(text: string): { text: string; segments: Segment[] } {
 
 /** Interface lines never marked: saved as data, or read as a list rather than shown whole. */
 export const UNMARKED: ReadonlySet<string> = new Set([
-  "interface/onboarding.txt|area-goals.picture",
-  "interface/onboarding.txt|categories.merged-name",
   "interface/onboarding.txt|common.setup-removal",
-  "interface/onboarding.txt|common.setup-combined",
-  "interface/onboarding.txt|categories.number-words",
+  "interface/shared.txt|trajectory.area-line",
 ]);
 
 /** Whether a line's words are marked, or found by their words. */
@@ -137,7 +134,8 @@ export class Registry {
 
 /** A content file with each line of words that is marked wrapped in its mark. Lines stay where they were. */
 export function decorate(path: string, text: string, registry: Registry): string {
-  const entries = entriesOf(path, text).filter(marked);
+  // An emptied line has nothing to mark, and stays empty on the paper.
+  const entries = entriesOf(path, text).filter((e) => e.words !== "" && marked(e));
   if (entries.length === 0) return text;
   const lines = text.split("\n");
   for (const e of entries) {

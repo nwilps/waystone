@@ -11,15 +11,6 @@
 
 # ---- on several steps
 
-[common.half-before]
-Before we begin
-
-[common.half-first]
-First half: looking back
-
-[common.half-second]
-Second half: looking forward
-
 [common.leave-for-now]
 Leave for now
 
@@ -58,9 +49,6 @@ one-off
 
 [common.setup-removal]
 Removed while setting up the first meeting.
-
-[common.setup-combined]
-Combined into {name} while setting up the first meeting.
 
 [common.first-quarter-focus]
 The first quarter's focus
@@ -122,9 +110,6 @@ Pick one of the three. You can change it any time in Settings.
 
 # ---- opening
 
-[opening.begin]
-Begin
-
 # ---- reflect
 
 [reflect.count]
@@ -140,75 +125,21 @@ Move the slider to where the year felt, then let go.
 
 # ---- halfway
 
-[halfway.so-far]
-So far: {duration}.
-
 [halfway.welcome-back]
 Welcome back, {name}. You stopped here, at the halfway point.
-
-[halfway.begin]
-Begin the second half
 
 # ---- toward ten and toward five years
 
 [toward-ten.none]
-You left the vision for later, and that is fine. Picture ten years from now as it comes to you.
+You left the vision for later, and that is fine. Picture 10 years from now as it comes to you.
 
 [toward-five.none]
-You left the 10-year mark for later, and that is fine. Picture five years from now as it comes to you.
+You left the 10-year mark for later, and that is fine. Picture 5 years from now as it comes to you.
 
 # ---- categories
 
-[categories.combine-two]
-Combine two areas
-
 [categories.from-writing]
 From what you wrote
-
-[categories.others]
-Others to consider
-
-[categories.some]
-Some to consider
-
-[categories.pick-first-label]
-Combine
-
-[categories.pick-second-label]
-With
-
-[categories.merged-name]
-{first} and {second}
-
-[categories.merged-name-label]
-Name of the combined area
-
-[categories.keep-which-felt]
-Keep which felt score?
-
-[categories.felt-to-keep-label]
-Felt score to keep
-
-[categories.combine-lead]
-Combine
-
-[categories.combine-with]
-with
-
-[categories.call-it]
-Call it
-
-[categories.cancel]
-Cancel
-
-[categories.combine-button]
-Combine
-
-[categories.pick-two-different]
-Pick two different areas.
-
-[categories.pick-felt]
-Both have a felt score. Pick the one to keep.
 
 [categories.new-area-label]
 A new area
@@ -218,25 +149,6 @@ Name an area
 
 [categories.add-one]
 Add at least one area.
-
-# The numbers as words, from none up to ten, separated by spaces.
-[categories.number-words]
-none one two three four five six seven eight nine ten
-
-[categories.range]
-{fewest} to {most} is a good place to start.
-
-[categories.so-far-one]
-One area so far.
-
-[categories.so-far-many]
-{count} areas so far.
-
-[categories.combine-overlap]
-Combining two that overlap can help.
-
-[categories.split-or-combine]
-Areas can be split or combined, to fit the way you organise your life.
 
 # ---- category-felt
 
@@ -254,20 +166,11 @@ Move the slider to where it felt, then let go.
 [levels.core]
 Core
 
-[levels.core-detail]
-At the centre of your life right now. Counts the most.
-
 [levels.important]
 Important
 
-[levels.important-detail]
-Matters, and gets steady attention. Counts a fair amount.
-
 [levels.light]
 Light
-
-[levels.light-detail]
-Worth keeping an eye on. Counts a little.
 
 [levels.level-of]
 Level of {area}
@@ -293,12 +196,6 @@ For example: lead a team of my own
 For example: walk the whole coast path
 
 # ---- goals: each area on its own screen (ADR-0028)
-
-[area-goals.picture]
-Picture the end of {year}. What is one thing that would tell you {area} went well?
-
-[area-goals.description-hint]
-Optional. A line or two is plenty.
 
 [area-goals.card-often]
 Do it often
@@ -336,10 +233,10 @@ Just get it done
 [area-goals.card-done-example]
 Renew my passport
 
-[area-goals.sentence-label]
-Your goal, in one sentence
+[area-goals.name-label]
+The goal
 
-[area-goals.sentence-placeholder]
+[area-goals.name-placeholder]
 Go to the gym
 
 [area-goals.cards-label]
@@ -354,20 +251,14 @@ Add another goal
 [area-goals.save]
 Keep this goal
 
-[area-goals.cancel]
-Never mind
-
 [area-goals.change]
 Change {what}
 
 [area-goals.write-it]
-Write the goal in a sentence first.
-
-[area-goals.pick-card]
-Pick the card that fits how you would track it.
+Give the goal a name first.
 
 [area-goals.unsaved]
-Keep the goal you have started, or clear its sentence, before moving on.
+Keep the goal you have started, or clear its name, before moving on.
 
 [area-goals.count-label]
 How many
@@ -390,47 +281,44 @@ What you count
 [area-goals.number-unit-placeholder]
 words
 
-[area-goals.number-per-session]
-a session,
+[area-goals.number-per]
+per
+
+[area-goals.number-per-label]
+Per session, or per day, week, month or quarter
+
+[area-goals.number-sessions-name-label]
+What one session is called
+
+[area-goals.number-sessions-default]
+sessions
+
+[area-goals.number-sessions-per]
+a
+
+[area-goals.number-sessions-per-label]
+Sessions a day, week, month or quarter
 
 [area-goals.number-sessions-label]
-Days a week
-
-[area-goals.number-days]
-days a week
+How many sessions
 
 [area-goals.show-up-rest]
 times a week, rating how each session felt
-
-[area-goals.rate-cadence]
-Rated
 
 [area-goals.rate-cadence-label]
 How often you rate it
 
 [area-goals.rate-daily]
-each day
+Daily
 
 [area-goals.rate-weekly]
-each week
+Weekly
 
-[area-goals.rate-start-question]
-Where would you put yourself right now, from 1 to 10?
+[area-goals.rate-monthly]
+Monthly
 
 [area-goals.rate-start-label]
-Where you are now, 1 to 10
-
-[area-goals.rate-start-hint]
-Leave it empty if you would rather not say.
-
-[area-goals.rate-target]
-Your target: {target} out of 10, two above where you are now.
-
-[area-goals.rate-target-top]
-Your target: 10 out of 10.
-
-[area-goals.rate-target-default]
-Your target: {target} out of 10. You can change it at any quarterly meeting.
+Where you are now
 
 [area-goals.done-by]
 By
@@ -438,8 +326,11 @@ By
 [area-goals.done-label]
 By when
 
-[area-goals.done-hint]
-Leave the date empty for the end of the quarter.
+[area-goals.done-default]
+Default due date is end of quarter
+
+[area-goals.done-incomplete]
+The whole date, please: DD/MM/YYYY, or leave all three empty.
 
 # ---- order what matters (optional)
 
@@ -477,25 +368,13 @@ No goals yet, so there is nothing to elevate.
 
 # ---- goals: the words that say what a goal means
 
-[goals.five-year-mark-for]
-Your 5-year mark for {area}
-
 [goals.nearest-stone]
 Your nearest stepping stone
 
 [goals.watching]
 Watching this quarter
 
-[goals.count-none]
-One goal is plenty, if one stands out. Or none yet: this area can simply be watched for a quarter.
-
-[goals.count-one]
-One is plenty to start. You can add more at any quarterly meeting.
-
-[goals.count-many]
-That's {count}. You can keep them all; starting with fewer tends to last, and more can come at each quarterly meeting.
-
-# What scoring 100 means, said before a goal is saved.
+# What scoring 100 means, said in the review and the goal form (not on the goals screen).
 [goals.hundred-task]
 100 = {what} done by {by}. A few days late still earns 75.
 
@@ -519,6 +398,12 @@ it
 
 [goals.hundred-concrete]
 100 = {target} over {sessions}{weekly}, every week of the quarter.
+
+[goals.hundred-concrete-sessions]
+100 = {target} over {sessions}, {every}.
+
+[goals.hundred-concrete-total]
+100 = {target}, {every}.
 
 [goals.hundred-rating]
 100 = {what} rated {target} or more on average, rated every {cadence} of the quarter.
@@ -544,6 +429,12 @@ every {per} of the quarter
 [goals.sessions-many]
 {count} sessions a week
 
+[goals.sessions-per]
+{count} {sessions} a {per}
+
+[goals.sessions-label]
+sessions
+
 [goals.amount-a]
 {amount} a {per}
 
@@ -555,10 +446,40 @@ about {amount} a week
 [focus.none]
 No focus this quarter
 
-# ---- load
+# ---- load: Quick overview (fourth round)
 
-[load.one-off-count]
-{count} one-off
+[load.column-area]
+Area
+
+[load.column-weight]
+Weight
+
+[load.column-tasks]
+Tasks
+
+[load.column-goals]
+Goals
+
+[load.chip-areas-one]
+{count} Area
+
+[load.chip-areas-many]
+{count} Areas
+
+[load.chip-tasks-one]
+{count} Task
+
+[load.chip-tasks-many]
+{count} Tasks
+
+[load.chip-goals-one]
+{count} Goal
+
+[load.chip-goals-many]
+{count} Goals
+
+[load.onward]
+If you feel like that is the proper amount to carry for the next quarter, then proceed to your report by pressing next. If not, you may head back and make adjustments.
 
 [load.tasks-one]
 {count} one-off task
@@ -604,18 +525,6 @@ You've set {set}. That's a good size to start with: let it build over time.
 
 [load.later]
 You can add more at each quarterly meeting.
-
-[load.trim]
-Trim {what}
-
-[load.keep-few]
-Keep the few that matter most now. You can add more at each quarterly meeting.
-
-[load.feels-right]
-Yes, this feels right
-
-[load.lighten]
-Let me lighten it
 
 # ---- review
 
@@ -665,19 +574,19 @@ the vision
 the 10-year mark
 
 [review.stones-far]
-Stepping stones, five to ten years
+Stepping stones, 5 to 10 years
 
 [review.edit-stones-far]
-the stepping stones from five to ten years
+the stepping stones from 5 to 10 years
 
 [review.edit-five-year]
 the 5-year mark
 
 [review.stones-near]
-Stepping stones, now to five years
+Stepping stones, now to 5 years
 
 [review.edit-stones-near]
-the stepping stones from now to five years
+the stepping stones from now to 5 years
 
 [review.goals-for]
 Goals for {year}

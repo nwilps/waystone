@@ -59,3 +59,9 @@ before this question), nothing spiritual is asked.
   `app/src/screens/faith-picker.ts`: the question, on the first screen and in Settings.
 - `set_faith` in `src-tauri/src/store.rs` and `commands.rs`, `client.setFaith`; `get_profile`
   returns the preference.
+
+## Note, 2026-12-14: the fourth round
+
+The three choices sit side by side in one row; picking "Include faith and God" grows the tradition
+question in underneath, smoothly, and another choice folds it away (ADR-0030's fourth-round note).
+
