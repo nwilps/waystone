@@ -36,7 +36,7 @@ import { fieldsOf, headed, parseScript, type Prompt } from "../logic/content.ts"
 import { drawFields } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
 import { taughtBefore } from "../logic/glossary.ts";
-import { CADENCES, CARD_PERIODS, GOAL_CARDS, SESSION_PERIODS, areaProgress, cardDefaults, cardGoal, cardOf, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
+import { CADENCES, CARD_PERIODS, GOAL_CARDS, SESSION_PERIODS, areaProgress, cardDefaults, cardGoal, cardOf, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
 import { areaCount, loadCheck } from "../logic/load.ts";
 import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
 import { memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
@@ -48,7 +48,7 @@ import { markText, nearestStone, stonesOf } from "../logic/trajectory.ts";
 import { currentDay, localDay } from "../logic/today.ts";
 import { latest } from "../logic/versions.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
-import { feltGauge, feltMark, feltNumber } from "../ui/felt-slider.ts";
+import { feltGauge, feltNumber } from "../ui/felt-slider.ts";
 import { ledGauge } from "../ui/led-gauge.ts";
 import { choices } from "../ui/inputs.ts";
 import { dropdown } from "../ui/dropdown.ts";
@@ -59,8 +59,9 @@ import { faithPicker } from "./faith-picker.ts";
 import { taskQuarter } from "./check-in.ts";
 import { NUDGES, onboardingPrompts, preferenceIn } from "./questions.ts";
 import { pagedStep } from "./paged.ts";
-import { finishWithReport } from "./report-writer.ts";
-import { MARK_WORDS, memoryStep, quoted, stoneList, stonesStep, trajectoryStep, writingStep, type AreaLine, type Mark } from "./shared-steps.ts";
+import { finishWithReport, reportFor } from "./report-writer.ts";
+import { reportPaper } from "../ui/markdown.ts";
+import { MARK_WORDS, memoryStep, quoted, stonesStep, trajectoryStep, writingStep, type AreaLine, type Mark } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
 import { runSteps, type Page } from "./stepper.ts";
 
@@ -98,10 +99,6 @@ interface Context {
   draws: QuestionDraw[];
   steps: string[];
   reached: StepReached[];
-  /** Set by an Edit button on the review: Continue goes back to it. */
-  returnToReview: boolean;
-  /** The page of a paged step an Edit button asked for. */
-  page: number | null;
 }
 
 export async function renderOnboarding(root: HTMLElement, client: Client, onDone: () => void): Promise<void> {
@@ -128,8 +125,6 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
     draws: draws.filter((d) => d.meetingId === meeting.id),
     steps: [],
     reached: [...state.steps],
-    returnToReview: false,
-    page: null,
   };
   // Once the faith preference is known, so are the reflections: the memory
   // prompts and the drawn fields can be drawn.
@@ -147,11 +142,7 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
         return context.steps;
       },
       reached: context.reached,
-      pageFor: async (step, arrived, goTo) => {
-        if (step === "review") context.returnToReview = false;
-        const page = await pageFor(step, context, goTo, arrived);
-        return context.returnToReview ? { ...page, nextStep: "review" } : page;
-      },
+      pageFor: (step, arrived, goTo) => pageFor(step, context, goTo, arrived),
       words: (step) => taughtBefore(context.steps, step, ALL_WORDS),
       // Everything is saved already: leaving only closes the screen.
       leave: { label: t("common.leave-for-now"), run: onDone },
@@ -271,7 +262,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
     case "load":
       return loadPage(context);
     case "review":
-      return reviewPage(context, goTo);
+      return reviewPage(context);
     default:
       return { body: [] };
   }
@@ -399,20 +390,18 @@ function halfwayPage(context: Context, arrived: boolean): Page {
 
 // ---------------------------------------------------------------- paged steps
 
-/** A paged step of the onboarding: an Edit button's page first, and onward to the review when it sent the user here. */
+/** A paged step of the onboarding. */
 function paged(context: Context, name: string, count: () => Promise<number>, render: Parameters<typeof pagedStep>[0]["render"], goTo: (step: string) => Promise<void>): Promise<Page> {
-  const start = context.page;
-  context.page = null;
   return pagedStep({
     client: context.client,
     meetingId: context.meeting.id,
     name,
     steps: context.steps,
     reached: context.reached,
-    start,
+    start: null,
     count,
     render,
-    onward: () => goTo(context.returnToReview ? "review" : nextStep(context.steps, name) ?? "review"),
+    onward: () => goTo(nextStep(context.steps, name) ?? "review"),
   });
 }
 
@@ -1068,113 +1057,32 @@ async function commitFelt(context: Context): Promise<void> {
 }
 
 /**
- * Everything on one paper before the first stone is laid (ADR-0018). Each
- * section's plain Edit button goes to its step, whose Continue comes back
- * here; its accessible name says what it edits.
+ * The Meeting report (ADR-0032, which replaced ADR-0018's review of
+ * everything with Edit buttons): the report drawn exactly as its file will
+ * look, above its full record, with nothing to change here. To change
+ * something, the user goes back through the meeting. The felt scores are
+ * still drafts until the stone is laid (ADR-0023), so the paper shows them
+ * as they stand.
  */
-async function reviewPage(context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {
+async function reviewPage(context: Context): Promise<Page> {
   const { client, meeting, years } = context;
   const { heading, lines } = headed(script(context, "review"));
-  const [categories, goals, tasks, items, felt, focus] = await Promise.all([
-    client.listCategories(),
-    client.listGoals(),
-    client.listTasks(),
-    client.listTrajectory(),
-    feltState(context),
-    client.getFocus(years.firstQuarter),
-  ]);
+  const [categories, drafts, set] = await Promise.all([client.listCategories(), client.listDrafts(feltPrefix(meeting.id)), client.listFeltScores(meeting.id)]);
   const areas = live(categories);
-  const edit = (what: string, step: string, page: number | null = null) =>
-    button(t("review.edit"), () => {
-      context.returnToReview = true;
-      context.page = page;
-      void goTo(step);
-    }, { icon: Pencil, className: "button quiet edit-link", label: t("review.edit-label", { what }) });
-  const section = (title: string, editButton: HTMLElement | null, ...body: (Node | null | (Node | null)[])[]) =>
-    h("section", { class: "review-section" }, h("header", { class: "review-header" }, h("h3", {}, title), editButton), ...body);
-  const focusName = focus?.categoryId ? latest(categories.find((c) => c.id === focus.categoryId)!)?.name ?? null : null;
-  const watched = (c: Category) => !liveGoals(goals).some((g) => latest(g)!.categoryId === c.id) && !plannedTasks(tasks, meeting.id).some((t) => t.versions.at(-1)!.categoryId === c.id);
-  const markSection = (kind: Mark, step: string, what: string) => {
-    const lines = areas.flatMap((c) => {
-      const text = markText(items, kind, c.id);
-      return text ? [h("li", {}, h("span", { class: "entry-detail" }, `${latest(c)!.name}: `), text)] : [];
-    });
-    return section(
-      MARK_WORDS[kind],
-      edit(what, step),
-      h("p", {}, markText(items, kind) || t("review.not-written"), ageLine(context, kind) ? h("span", { class: "entry-detail" }, ` ${ageLine(context, kind)}`) : null),
-      lines.length > 0 ? h("ul", { class: "plan-list" }, lines) : null,
-    );
-  };
-  const overall = feltOf(felt, meeting.id, null);
-  const goalCount = liveGoals(goals).length;
+  const enteredAt = new Date().toISOString();
+  const pending = feltToCommit(meeting.id, drafts, set, { areas: new Set(areas.map((c) => c.id)), goals: new Set() }).map((f) => ({
+    scope: f.scope,
+    categoryId: f.categoryId ?? null,
+    goalId: f.goalId ?? null,
+    score: f.score,
+    note: f.note ?? null,
+    enteredAt,
+  }));
+  const { preview } = await reportFor(client, meeting, { felt: [...set, ...pending] });
   return {
     heading,
     lines,
-    body: [
-      section(t("review.you"), edit(t("review.edit-profile"), "profile"), h("p", {}, context.profile.name ?? "")),
-      section(t("common.how-felt", { name: years.reviewLabel }), edit(t("review.edit-felt"), "felt"), feltMark(overall?.score ?? null, t("common.how-felt", { name: years.reviewLabel }))),
-      section(
-        t("review.areas"),
-        edit(t("review.edit-areas"), "categories"),
-        h("ul", { class: "plan-list" }, areas.map((c) => h("li", { class: "plan-item" }, h("span", {}, latest(c)!.name, watched(c) ? h("span", { class: "entry-detail" }, `, ${t("goals.watching").toLowerCase()}`) : null)))),
-      ),
-      section(
-        t("review.each-area-felt"),
-        edit(t("review.edit-each-area-felt"), "category-felt", 0),
-        h("ul", { class: "plan-list" }, areas.map((c) => h("li", { class: "plan-item" }, h("span", {}, latest(c)!.name), feltMark(feltOf(felt, meeting.id, c.id)?.score ?? null, t("common.how-felt", { name: latest(c)!.name }))))),
-      ),
-      section(
-        t("review.levels"),
-        edit(t("review.edit-levels"), "levels"),
-        h("ul", { class: "plan-list" }, areas.map((c) => h("li", { class: "plan-item" }, h("span", {}, latest(c)!.name, h("span", { class: "entry-detail" }, ` ${latest(c)!.level}${focus?.categoryId === c.id ? `, ${t("review.is-focus")}` : ""}`))))),
-      ),
-      markSection("vision", "vision", t("review.edit-vision")),
-      markSection("ten-year", "ten-year", t("review.edit-ten-year")),
-      section(t("review.stones-far"), edit(t("review.edit-stones-far"), "stones-far"), stoneList(items, "far")),
-      markSection("five-year", "five-year", t("review.edit-five-year")),
-      section(t("review.stones-near"), edit(t("review.edit-stones-near"), "stones-near"), stoneList(items, "near")),
-      section(
-        t("review.goals-for", { year: years.planYear }),
-        null,
-        areas.map((c, i) => {
-          const own = liveGoals(goals).filter((g) => latest(g)!.categoryId === c.id);
-          const ownTasks = plannedTasks(tasks, meeting.id).filter((t) => t.versions.at(-1)!.categoryId === c.id);
-          return h(
-            "div",
-            { class: "review-area" },
-            h("header", { class: "review-header" }, h("h4", {}, latest(c)!.name), edit(t("review.edit-goals-for", { area: latest(c)!.name }), "area-goals", i)),
-            own.length + ownTasks.length === 0
-              ? h("p", { class: "quiet" }, t("review.no-goals", { watching: t("goals.watching").toLowerCase() }))
-              : h(
-                  "ul",
-                  { class: "plan-list" },
-                  own.map((g) => {
-                    const v = latest(g)!;
-                    return h("li", {}, h("span", {}, v.name, h("span", { class: "entry-detail" }, ` ${describeConfig(v.config)}`)), h("span", { class: "meaning" }, whatHundredMeans(v.name, { config: v.config })));
-                  }),
-                  ownTasks.map((task) => h("li", {}, h("span", {}, task.versions.at(-1)!.title, h("span", { class: "entry-detail" }, ` ${t("common.one-off")}`)))),
-                ),
-          );
-        }),
-      ),
-      section(t("common.first-quarter-focus"), edit(t("review.edit-focus"), "focus"), h("p", {}, focusName ?? t("review.no-focus"))),
-      goalCount === 0
-        ? null
-        : section(
-            t("review.order"),
-            edit(t("review.edit-order"), "order"),
-            h(
-              "ul",
-              { class: "plan-list" },
-              PRIORITY_ORDER.flatMap((priority) => {
-                const names = liveGoals(goals).filter((g) => latest(g)!.priority === priority).map((g) => latest(g)!.name);
-                return names.length > 0 ? [h("li", {}, h("span", { class: "entry-detail" }, `${PRIORITY_WORDS()[priority]}: `), names.join(", "))] : [];
-              }),
-            ),
-          ),
-      goalCount === 0 ? null : section(t("review.elevated"), edit(t("review.edit-elevated"), "elevate"), h("p", {}, liveGoals(goals).find((g) => latest(g)!.elevated) ? latest(liveGoals(goals).find((g) => latest(g)!.elevated)!)!.name : t("review.none-elevated"))),
-    ],
+    body: [reportPaper(preview)],
     nextText: t("review.lay-stone"),
     aside: h("span", { class: "quiet" }, script(context, "review-felt")[0] ?? ""),
     finish: async () => {
@@ -1182,13 +1090,15 @@ async function reviewPage(context: Context, goTo: (step: string) => Promise<void
       // the report is built and kept as the meeting finishes (ADR-0002).
       await commitFelt(context);
       const finished = await finishWithReport(client, meeting);
+      const [laidAreas, goals, items, focus] = await Promise.all([client.listCategories(), client.listGoals(), client.listTrajectory(), client.getFocus(years.firstQuarter)]);
+      const focusName = focus?.categoryId ? latest(laidAreas.find((c) => c.id === focus.categoryId)!)?.name ?? null : null;
       const minutes = activeMinutes(context.reached);
       // The path is revealed as the stone is laid.
       const reveal = h(
         "div",
         { class: "reveal-path" },
         script(context, "reveal").map((line) => h("p", { class: "script" }, line)),
-        pathOf(context, items, goalCount, areas.length, focusName),
+        pathOf(context, items, liveGoals(goals).length, live(laidAreas).length, focusName),
         minutes === null ? null : h("p", { class: "duration" }, t("review.took", { duration: aboutDuration(minutes) })),
       );
       stoneLaid(context.screen(), client, finished.meeting.id, finished.report, t("review.stone-laid"), context.onDone, true, reveal);

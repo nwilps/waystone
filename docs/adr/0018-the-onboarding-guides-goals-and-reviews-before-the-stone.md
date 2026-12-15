@@ -1,7 +1,8 @@
 # The onboarding guides the goals, checks the load and reviews before the stone
 
 *Decided 2026-12-09 with Noah. Changes ADR-0012's day two: its goals step, its suggestions, and its
-end, where the reveal was.*
+end, where the reveal was. The review before the stone is replaced by ADR-0032's Meeting report:
+the report as it will be written, with no Edit buttons.*
 
 *Changed by ADR-0020: one goal an area is suggested, not one to three; an area can have none; the
 load check encourages starting small, with lower thresholds.*

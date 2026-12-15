@@ -13,7 +13,8 @@ the database's structure. Restore lives in Settings. This is on top of the manua
 (ADR-0001).
 
 **Edits outside the app don't matter.** Reports are the only files the user edits, and the app never
-reads them back (ADR-0002).
+reads them back (ADR-0002). ADR-0032 writes them so they could be imported later; no importer is
+built.
 
 **Why daily is enough.** The database stays tiny (likely a few MB even after years), so 14 copies
 cost tens of MB and a fraction of a second. Copies on the same disk protect against corruption, bad

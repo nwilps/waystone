@@ -137,8 +137,8 @@ If one goal matters so much that you would like it to count toward your overall 
 = Quick overview
 
 [review]
-= Everything, on one paper
-Here is everything on one paper. Change anything that doesn't sit right, then lay the first stone.
+= Meeting report
+Here is your report, as it will be written. To change anything, go back through the meeting; then lay the first stone.
 
 [review-felt]
 Your felt scores settle when the stone is laid.

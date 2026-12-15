@@ -1359,6 +1359,102 @@ button.day-future {
   margin-top: var(--space-small);
 }
 
+/* The Meeting report slide (ADR-0032): the report drawn as its file will
+   look, on one paper, with nothing to change. */
+.report-paper {
+  font-family: var(--face-reading);
+  font-size: var(--size-body);
+  line-height: var(--leading-reading);
+  background: var(--colour-card-on-panel);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-card);
+}
+
+.report-paper .report-heading {
+  font-family: var(--face-interface);
+  line-height: var(--leading-title);
+  margin-block: var(--space-large) var(--space-small);
+}
+
+.report-paper .report-heading-1 {
+  font-size: var(--size-title);
+  margin-top: 0;
+}
+
+.report-paper .report-heading-2 {
+  font-size: var(--size-heading);
+}
+
+.report-paper .report-heading-3 {
+  font-size: var(--size-body);
+}
+
+.report-paper p {
+  margin-block: var(--space-small);
+}
+
+.report-rule {
+  border: none;
+  border-top: var(--border-width) solid var(--colour-border);
+  margin-block: var(--space-large);
+}
+
+.report-quote {
+  margin: var(--space-small) 0;
+  padding-inline-start: var(--space-gap);
+  border-inline-start: var(--focus-width) solid var(--colour-accent-soft);
+  color: var(--colour-muted);
+}
+
+.report-list {
+  margin-block: var(--space-small);
+  padding-inline-start: var(--space-large);
+}
+
+.report-task {
+  list-style: none;
+  margin-inline-start: calc(-1 * var(--space-large));
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-small);
+}
+
+.report-box {
+  flex: none;
+  color: var(--colour-faint);
+}
+
+.report-table-wrap {
+  overflow-x: auto;
+}
+
+.report-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--face-interface);
+}
+
+.report-table th,
+.report-table td {
+  text-align: start;
+  vertical-align: top;
+  padding: var(--space-tight) var(--space-small);
+  border-bottom: var(--border-width) solid var(--colour-border);
+}
+
+.report-table .number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.report-code {
+  white-space: pre;
+  overflow-x: auto;
+  font-size: var(--size-small);
+}
+
 .review-section {
   padding-block: var(--space-small);
   border-bottom: var(--border-width) solid var(--colour-border);

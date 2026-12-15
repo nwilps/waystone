@@ -375,8 +375,8 @@ age {age}
 [report.took]
 took {duration}
 
-[report.scores]
-Scores
+[report.overall-score]
+Overall Score
 
 [report.felt-only]
 Felt scores only: this was the first meeting, before anything was tracked.
@@ -387,32 +387,26 @@ Felt first, blind; then what was tracked.
 [report.col-felt]
 Felt
 
-[report.col-why]
-Why
-
 [report.col-tracked]
 Tracked
 
 [report.col-gap]
-The gap
+Gap
 
-[report.col-area]
-Area
-
-[report.col-goal]
-Goal
+[report.col-suggestions]
+Suggestions
 
 [report.overall]
 Overall
 
-[report.by-area]
-By area
+[report.areas-goals]
+Areas and goals
 
-[report.area-note]
-{name}, felt: {note}
+[report.no-areas]
+No areas yet.
 
-[report.by-goal]
-By goal
+[report.felt-note]
+Felt: {note}
 
 [report.reflection]
 Reflection
@@ -437,6 +431,15 @@ This is the first stone, so nothing has changed yet.
 
 [report.no-changes]
 Nothing changed since the last meeting.
+
+[report.during-quarter]
+During the quarter
+
+[report.during-year]
+During the year
+
+[report.in-meeting]
+In this meeting
 
 [report.plan]
 The plan going forward
@@ -486,91 +489,162 @@ Stepping stones, 5 to 10 years:
 [report.stones-near]
 Stepping stones, now to 5 years:
 
-[report.stones]
-Stepping stones:
+[report.full-record]
+The full record
 
-# ---- the report's changes, in words
+# ---- the report's changes: each a title, then its details
+
+[report.change-area-added]
+Area Added - {on}:
+
+[report.change-area-changed]
+Area Changed - {on}:
+
+[report.change-area-retired]
+Area Retired - {on}:
+
+[report.change-goal-added]
+Goal Added - {on}:
+
+[report.change-goal-changed]
+Goal Changed - {on}:
+
+[report.change-goal-stopped]
+Goal Stopped - {on}:
+
+[report.change-signal-added]
+Signal Added - {on}:
+
+[report.change-signal-changed]
+Signal Changed - {on}:
+
+[report.change-signal-stopped]
+Signal Stopped - {on}:
+
+[report.change-task-carried]
+Task Carried Forward - {on}:
+
+[report.change-task-dropped]
+Task Dropped - {on}:
+
+[report.change-stone-added]
+Stepping Stone Added - {on}:
+
+[report.change-stone-changed]
+Stepping Stone Reworded - {on}:
+
+[report.change-stone-aside]
+Stepping Stone Set Aside - {on}:
+
+[report.change-vision-written]
+30-Year Vision Written - {on}:
+
+[report.change-vision-changed]
+30-Year Vision Changed - {on}:
+
+[report.change-ten-year-written]
+10-Year Mark Written - {on}:
+
+[report.change-ten-year-changed]
+10-Year Mark Changed - {on}:
+
+[report.change-five-year-written]
+5-Year Mark Written - {on}:
+
+[report.change-five-year-changed]
+5-Year Mark Changed - {on}:
+
+[report.detail-cadence]
+Cadence:
+
+[report.detail-level]
+Level:
+
+[report.detail-tasks]
+Tasks priority:
+
+[report.detail-priority]
+Priority:
+
+[report.detail-name]
+Name:
+
+[report.detail-area]
+Area:
+
+[report.detail-elevated]
+Elevated:
+
+[report.detail-to]
+To:
+
+[report.detail-stage]
+Stage:
+
+[report.yes]
+yes
+
+[report.no]
+no
+
+[report.stage-near]
+Now to 5 years
+
+[report.stage-far]
+5 to 10 years
 
 [report.another-area]
 another area
 
-[report.area-added]
-Added the area {name} ({level}) {on}
+# ---- the report's Suggestions column (empty unless there is a real signal)
 
-[report.area-retired]
-Retired the area {name} {on}
+[suggest.felt-above]
+Felt better than the log shows.
 
-[report.renamed]
-renamed to {name}
+[suggest.felt-well-above]
+Felt much better than the log shows.
 
-[report.from-to]
-from {before} to {after}
+[suggest.felt-below]
+Went better than it felt.
 
-[report.area-tasks]
-its tasks from {before} to {after} priority
+[suggest.felt-well-below]
+Went much better than it felt.
 
-[report.changed]
-{name} changed {on}: {parts}
+[suggest.lower-to]
+Maybe {lower} would stick better than {current}.
 
-[report.goal-added]
-Added the goal {name} to {area} {on}, {style}
+[suggest.steadier]
+A steadier rhythm could help more than a higher target.
 
-[report.goal-stopped]
-Stopped tracking {name} {on}
+[suggest.lower-or-steady]
+Worth lowering the target, or working on consistency first.
 
-[report.priority]
-from {before} to {after} priority
+[suggest.stretch]
+There may be room to stretch the target.
 
-[report.elevated-on]
-marked Elevated
+[suggest.raise]
+Worth raising the target so it stays a challenge.
 
-[report.elevated-off]
-no longer Elevated
+[suggest.unlogged]
+{count} of {days} days weren't logged, so the log may fall short of what happened.
 
-[report.moved]
-moved to {area}
+[suggest.over-target]
+Over target, at {actual}.
 
-[report.signal-added]
-Started rating the Signal {name} {on}
+[suggest.raised]
+You raised it to {target} in this meeting.
 
-[report.signal-stopped]
-Stopped rating {name} {on}
+[suggest.lowered]
+You lowered it to {target} in this meeting.
 
-[report.signal-renamed]
-{name} renamed {on} to {new-name}
+[suggest.changed]
+You changed it to {target} in this meeting.
 
-[report.task-dropped]
-Dropped the task {title}
+[suggest.stopped]
+Stopped {date}.
 
-[report.task-carried]
-Carried the task {title} forward to {quarter}
+[suggest.bursts]
+The total was there, but in bursts; a steadier week could lift it.
 
-[report.stone-added]
-Added the stepping stone "{text}"
-
-[report.stone-far-out]
-, 5 to 10 years out
-
-[report.stone-aside]
-Set aside the stepping stone "{text}"
-
-[report.stone-reworded]
-Reworded the stepping stone "{before}" to "{after}"
-
-[report.your-vision]
-Your 30-year vision
-
-[report.your-ten-year]
-Your 10-year mark
-
-[report.your-five-year]
-Your 5-year mark
-
-[report.for-area]
-for {name}
-
-[report.trajectory-changed]
-{what} changed: "{text}"
-
-[report.trajectory-written]
-{what} was written: "{text}"
+[suggest.thin]
+Most weeks had something, but less than the target amount.
