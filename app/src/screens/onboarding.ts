@@ -25,7 +25,7 @@
  * the onboarding reopens at the exact step it was left on (ADR-0014). The
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
-import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Ellipse, Eye, Gauge, GripVertical, Hash, Pencil, Plus, Repeat, Stone, X } from "lucide";
+import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Ellipse, Gauge, GripVertical, Hash, Pencil, Plus, Repeat, X } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
@@ -37,7 +37,7 @@ import { drawFields } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
 import { taughtBefore } from "../logic/glossary.ts";
 import { CADENCES, CARD_PERIODS, GOAL_CARDS, SESSION_PERIODS, areaProgress, cardDefaults, cardGoal, cardOf, whatHundredMeans, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
-import { areaCount, goalsAcross, loadCheck } from "../logic/load.ts";
+import { areaCount, loadCheck } from "../logic/load.ts";
 import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
 import { memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
 import { PRIORITY_ORDER, byPriority, elevatedOf, elevationChanges, shifted } from "../logic/order.ts";
@@ -68,10 +68,11 @@ import { runSteps, type Page } from "./stepper.ts";
 const t = copyFrom("interface/onboarding.txt");
 
 /** The three levels (ADR-0026), side by side on each area's card. */
+/** Growing left to right, Light to Core (Noah, fourth round). */
 const levels = (): readonly { value: Level; text: string }[] => [
-  { value: "Core", text: t("levels.core") },
-  { value: "Important", text: t("levels.important") },
   { value: "Light", text: t("levels.light") },
+  { value: "Important", text: t("levels.important") },
+  { value: "Core", text: t("levels.core") },
 ];
 /** The three priority groups' names, on Order what matters and the review. */
 const PRIORITY_WORDS = () => ({ High: t("order.high"), Medium: t("order.medium"), Low: t("order.low") }) as const;
@@ -737,21 +738,16 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
                 "button",
                 { type: "button", class: "kind-card", "aria-expanded": String(isOpen), onclick: () => (isOpen ? close() : pick(c.key)) },
                 icon(CARD_ICONS[c.key]),
-                h("span", { class: "choice-text" }, c.name),
+                h("span", { class: "kind-card-words" }, h("span", { class: "choice-text" }, c.name), h("span", { class: "kind-card-example" }, c.example)),
                 icon(isOpen ? ChevronUp : ChevronDown),
               );
               if (!isOpen || !blanks) return row;
+              // The plus right beside the name it keeps (fourth round).
               const section = h(
                 "div",
                 { class: "kind-card-section" },
-                goalName,
+                h("div", { class: "goal-name-row" }, goalName, button(t("area-goals.save"), () => undefined, { icon: Plus, iconOnly: true, type: "submit", className: "icon-button" })),
                 blanks.element,
-                h(
-                  "div",
-                  { class: "actions" },
-                  rows.length > 0 || editing ? button(t("area-goals.cancel"), () => (slot.replaceChildren(addButton()), (open = null)), { className: "button quiet" }) : null,
-                  button(t("area-goals.save"), () => undefined, { icon: Plus, iconOnly: true, type: "submit", className: "icon-button" }),
-                ),
                 problem.element,
               );
               return h("div", { class: "kind-card-open" }, row, section);
@@ -764,7 +760,9 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
           drawCards();
           queueMicrotask(() => goalName.focus());
         };
+        // Closing the open card with goals already here (or while changing one) puts the composer away, as there is no Never mind.
         const close = () => {
+          if (rows.length > 0 || editing) return (slot.replaceChildren(addButton()), (open = null));
           key = null;
           blanks = null;
           problem.say(null);
@@ -840,10 +838,15 @@ async function focusPage(context: Context): Promise<Page> {
     heading,
     lines,
     body: [
-      choices(t("common.first-quarter-focus"), options, picked, (id) => {
-        picked = id;
-        void client.chooseFocus(years.firstQuarter, id || null, null, meeting.id).then(() => problem.say(null), (e) => problem.say(String(e)));
-      }),
+      // The same grid as Elevate a goal: three to a row, then wrapping (fourth round).
+      h(
+        "div",
+        { class: "choice-grid" },
+        choices(t("common.first-quarter-focus"), options, picked, (id) => {
+          picked = id;
+          void client.chooseFocus(years.firstQuarter, id || null, null, meeting.id).then(() => problem.say(null), (e) => problem.say(String(e)));
+        }),
+      ),
       problem.element,
     ],
     // Left as it was offered, no focus is the choice.
@@ -948,7 +951,7 @@ async function elevatePage(context: Context): Promise<Page> {
     lines,
     body: [
       // The goals side by side, three to a row (Noah, 2026-12-14, third round).
-      h("div", { class: "elevate-grid" }, choices(t("elevate.label"), options, elevatedOf(flagged()) ?? "", (id) =>
+      h("div", { class: "choice-grid" }, choices(t("elevate.label"), options, elevatedOf(flagged()) ?? "", (id) =>
         void (async () => {
           try {
             for (const change of elevationChanges(flagged(), id || null)) {
@@ -967,87 +970,61 @@ async function elevatePage(context: Context): Promise<Page> {
 }
 
 /**
- * The load check as a card (ADR-0018, ADR-0026): each area with its level
- * as a stone and its goals as dots, the total at the foot, and one question
- * under it. The notes and the trimming wait behind "Let me lighten it"; it
- * never blocks (ADR-0020).
+ * Quick overview (ADR-0018, ADR-0026; simplified in the fourth round): a
+ * glance at the plan. The table is the slide: each area, its level, its
+ * tasks' pips and then its goals' pips, under a faint header. Under it the
+ * totals as chips, and one sentence: go on to the report, or back to adjust.
+ * It never blocks (ADR-0020).
  */
 async function loadPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
   const { heading, lines } = headed(script(context, "load"));
-  const card = h("div", { class: "load-check" });
-  const lighten = h("div", { class: "lighten", hidden: true });
-  const draw = async () => {
-    const [categories, goals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks()]);
-    const areas = live(categories);
-    const rows = areas.map((c) => {
-      const v = latest(c)!;
-      const own = liveGoals(goals).filter((g) => latest(g)!.categoryId === c.id);
-      const ownTasks = plannedTasks(tasks, meeting.id).filter((t) => t.versions.at(-1)!.categoryId === c.id);
-      return { c, v, own, ownTasks };
-    });
-    const check = loadCheck(rows.map((r) => ({ name: r.v.name, level: r.v.level, goals: r.own.length, tasks: r.ownTasks.length })));
-    const dots = (n: number, className: string) => Array.from({ length: n }, () => h("span", { class: className }));
-    fill(
-      card,
-      h(
-        "table",
-        { class: "load-card" },
+  const [categories, goals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks()]);
+  const rows = live(categories).map((c) => {
+    const v = latest(c)!;
+    const own = liveGoals(goals).filter((g) => latest(g)!.categoryId === c.id).length;
+    const ownTasks = plannedTasks(tasks, meeting.id).filter((task) => task.versions.at(-1)!.categoryId === c.id).length;
+    return { v, own, ownTasks };
+  });
+  const check = loadCheck(rows.map((r) => ({ name: r.v.name, level: r.v.level, goals: r.own, tasks: r.ownTasks })));
+  const pips = (n: number, label: string) => h("td", { class: "load-pips", "aria-label": label }, Array.from({ length: n }, () => h("span", { class: "dot" })));
+  const areasCount = (count: number) => (count === 1 ? t("load.chip-areas-one", { count }) : t("load.chip-areas-many", { count }));
+  const tasksCount = (count: number) => (count === 1 ? t("load.chip-tasks-one", { count }) : t("load.chip-tasks-many", { count }));
+  const goalsCount = (count: number) => (count === 1 ? t("load.chip-goals-one", { count }) : t("load.chip-goals-many", { count }));
+  const table = h(
+    "table",
+    { class: "load-card" },
+    h("thead", {}, h("tr", {}, [t("load.column-area"), t("load.column-weight"), t("load.column-tasks"), t("load.column-goals")].map((column) => h("th", { scope: "col" }, column)))),
+    h(
+      "tbody",
+      {},
+      rows.map((r) =>
         h(
-          "tbody",
+          "tr",
           {},
-          rows.map((r) =>
-            h(
-              "tr",
-              {},
-              h("th", { scope: "row" }, r.v.name),
-              h("td", { class: "load-level" }, icon(Stone, `icon stone-level stone-level-${r.v.level.toLowerCase()}`), h("span", { class: "entry-detail" }, r.v.level)),
-              h(
-                "td",
-                { class: "load-goals", "aria-label": `${r.own.length === 1 ? t("common.goals-one", { count: r.own.length }) : t("common.goals-many", { count: r.own.length })}${r.ownTasks.length ? `, ${t("load.one-off-count", { count: r.ownTasks.length })}` : ""}` },
-                r.own.length + r.ownTasks.length === 0 ? [icon(Eye), h("span", { class: "entry-detail" }, t("goals.watching").toLowerCase())] : [...dots(r.own.length, "dot"), ...dots(r.ownTasks.length, "dot hollow")],
-              ),
-            ),
-          ),
+          h("th", { scope: "row" }, r.v.name),
+          h("td", { class: "load-level" }, levels().find((l) => l.value === r.v.level)?.text ?? r.v.level),
+          pips(r.ownTasks, tasksCount(r.ownTasks)),
+          pips(r.own, goalsCount(r.own)),
         ),
-        h("tfoot", {}, h("tr", {}, h("td", { colspan: 3 }, `${goalsAcross(check.goals, check.tasks, check.areas)}.`))),
       ),
-      check.heavy ? h("p", { class: "quiet load-headline" }, check.headline) : null,
-    );
-    const trim = (what: string, remove: () => Promise<unknown>) => button(t("load.trim", { what }), async () => (await remove(), draw()), { icon: X, iconOnly: true, className: "icon-button" });
-    fill(
-      lighten,
-      check.notes.map((n) => h("p", { class: "quiet" }, n)),
-      h("p", { class: "quiet" }, t("load.keep-few")),
-      rows
-        .filter((r) => r.own.length + r.ownTasks.length > 0)
-        .map((r) =>
-          h(
-            "section",
-            { class: "area" },
-            h("h3", {}, r.v.name),
-            h(
-              "ul",
-              { class: "plan-list" },
-              r.own.map((g) => h("li", { class: "plan-item" }, h("span", {}, latest(g)!.name), trim(latest(g)!.name, () => removeGoal(context, g)))),
-              r.ownTasks.map((task) => h("li", { class: "plan-item" }, h("span", {}, task.versions.at(-1)!.title, h("span", { class: "entry-detail" }, ` ${t("common.one-off")}`)), trim(task.versions.at(-1)!.title, () => removeTask(context, task)))),
-            ),
-          ),
-        ),
-    );
-  };
-  await draw();
-  const ask = lines.slice(1);
+    ),
+  );
+  const chip = (text: string) => h("span", { class: "chip load-total" }, text);
   return {
     heading,
-    lines: lines.slice(0, 1),
-    body: [card, ...ask.map((line) => h("p", { class: "script" }, line)), lighten],
-    nextText: t("load.feels-right"),
-    quietNext: true,
-    aside: button(t("load.lighten"), () => {
-      lighten.hidden = false;
-      lighten.scrollIntoView?.({ block: "nearest" });
-    }, { className: "button quiet" }),
+    lines,
+    body: [
+      table,
+      h(
+        "div",
+        { class: "chips load-totals" },
+        chip(areasCount(check.areas)),
+        chip(tasksCount(check.tasks)),
+        chip(goalsCount(check.goals)),
+      ),
+      h("p", { class: "load-onward" }, t("load.onward")),
+    ],
   };
 }
 

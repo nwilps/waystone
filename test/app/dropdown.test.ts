@@ -67,4 +67,35 @@ describe("a dropdown (third round)", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(toggle.disabled).toBe(true);
   });
+
+  // Fourth round: open, the list sits in a layer on the body, out of any card that could clip it.
+  it("opens in a layer on the body, out of every card, and goes back beside its button when closed", () => {
+    const { element, toggle, list } = make();
+    toggle.click();
+    expect(list.parentElement).toBe(document.body);
+    expect(element.contains(list)).toBe(false);
+    key(list, "Escape");
+    expect(list.parentElement).toBe(element);
+  });
+
+  it("opens upward when there is more room above than below, and never taller than its room", () => {
+    const { toggle, list } = make();
+    vi.spyOn(toggle, "getBoundingClientRect").mockReturnValue({ top: 600, bottom: 630, left: 10, right: 110, width: 100, height: 30, x: 10, y: 600, toJSON: () => ({}) });
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(700);
+    vi.spyOn(list, "scrollHeight", "get").mockReturnValue(200);
+    toggle.click();
+    expect(list.classList.contains("dropdown-above")).toBe(true);
+    expect(list.style.getPropertyValue("--dropdown-room")).toBe("600px");
+    key(list, "Escape");
+    vi.restoreAllMocks();
+  });
+
+  it("closes when the screen it was on is redrawn", async () => {
+    const { element, toggle, list } = make();
+    toggle.click();
+    element.remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(list.hidden).toBe(true);
+    expect(list.isConnected).toBe(false);
+  });
 });

@@ -27,7 +27,7 @@ export function copyWords(path: string): ReadonlyMap<string, string> {
 
 export type Copy = (key: string, fill?: Readonly<Record<string, string | number>>) => string;
 
-/** The words in one copy file, by key: `t("load.lighten")`, `t("halfway.so-far", { duration })`. */
+/** The words in one copy file, by key: `t("load.onward")`, `t("halfway.so-far", { duration })`. */
 export function copyFrom(path: string): Copy {
   return (key, fill = {}) => {
     const words = copyWords(path).get(key);

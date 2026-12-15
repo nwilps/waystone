@@ -169,3 +169,18 @@ picture, and the plain arrow on; Your areas has no count of areas ("four to six 
 start") and no label over the suggestions; the levels have no line under each; the goals screen
 quotes the nearest stepping stone but no longer the 5-year mark, which made it too busy; "Today" is
 gone from the foot of Now to 5 years. The marks and stones are written in digits ("5", "10", "30").
+
+## Note, 2026-12-14: the fourth round
+
+From Noah's fourth set of notes; the look is in ADR-0030's note of the same day. The load check's
+screen is now **Quick overview**, a glance: the table is the slide, with a faint header (Area,
+Weight, Tasks, Goals), each area's level in words, its tasks' pips and then its goals' pips in their
+own columns. Under it the totals as chips (Areas, Tasks, Goals) and one sentence: go on to the
+report with the plain arrow, or back to adjust. The load check's notes, its question, "Let me
+lighten it" and its trimming are gone from the screen; `logic/load.ts` still counts the plan. The
+goal cards show their examples again, dimmed, from `content/interface/onboarding.txt`.
+
+"Weight" as that column's header is the one place Waystone's words say "weight" (Noah, fourth
+round); everywhere else an area has a level. `test/app/copy/no-weight.test.ts` holds the rule and
+its one exception. The plan editor's two "weigh" lines were reworded with it.
+

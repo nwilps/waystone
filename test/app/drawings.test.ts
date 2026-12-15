@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { cairnScene } from "../../app/src/ui/cairn.ts";
+import { cairn, cairnScene } from "../../app/src/ui/cairn.ts";
 import { markScene } from "../../app/src/ui/scenes.ts";
 import { sketch } from "../../app/src/ui/sketch.ts";
 
@@ -30,9 +30,18 @@ describe("the hand-drawn pictures", () => {
     }
   });
 
-  it("stack the cairn's slabs on a boulder: a ground, a boulder and nine closed stones", () => {
-    const paths = [...cairnScene().querySelectorAll("path")].map((p) => p.getAttribute("d")!);
-    expect(paths).toHaveLength(11);
-    expect(paths.filter((d) => d.endsWith("Z"))).toHaveLength(9);
+  it("stack the cairn's stones on a boulder: a closed boulder and four closed stones, a few faint facets", () => {
+    const paths = [...cairnScene().querySelectorAll("path")];
+    expect(paths.filter((p) => p.getAttribute("d")!.endsWith("Z"))).toHaveLength(5);
+    expect(paths.filter((p) => p.classList.contains("cairn-facet")).length).toBeGreaterThan(0);
+  });
+
+  it("are one cairn wherever it appears: a meeting's is the same lines, its laid stones from the top in the accent", () => {
+    const lines = (svg: SVGElement) => [...svg.querySelectorAll("path")].map((p) => p.getAttribute("d"));
+    expect(lines(cairn(1))).toEqual(lines(cairnScene()));
+    const laidStones = (n: number) => [...cairn(n).querySelectorAll("path.cairn-laid:not(.cairn-facet)")].length;
+    expect(laidStones(1)).toBe(1);
+    expect(laidStones(3)).toBe(3);
+    expect(cairnScene().querySelector(".cairn-laid")).toBeNull();
   });
 });

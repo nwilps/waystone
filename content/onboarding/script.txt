@@ -134,9 +134,7 @@ You don't need to do this. Most people don't, at least at first.
 If one goal matters so much that you would like it to count toward your overall score directly, not only through its area, you can elevate it. Just one.
 
 [load]
-= The whole plan
-Here is everything you have taken on for the first quarter.
-Does this feel like a fair amount to carry through the next three months?
+= Quick overview
 
 [review]
 = Everything, on one paper

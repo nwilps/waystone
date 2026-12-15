@@ -87,3 +87,34 @@ From Noah's third set of notes on the onboarding; the shared pieces change every
   area's level card floats with a soft shadow, with its three levels in one row and its felt score as
   a plain number. Order what matters stacks High, Medium and Low, each as wide as the card. Elevate
   puts the goals three to a row. The goal cards are a little taller.
+
+## Note, 2026-12-14: the fourth round
+
+From Noah's fourth set of notes; the shared pieces change the quarterly and yearly meetings too.
+
+- **One cairn.** `ui/cairn.ts` draws a single cairn, used at every size: four flat stones on a
+  flat-bottomed boulder, the stones bigger so their shape shows, with blunt angular ends (never
+  pointed) and a few faint facet lines, at the scenes' stroke (`--stroke-scene`; `--stroke-cairn` is
+  gone). Large on the Cairn's screen and at the halfway point; small (`cairn(laid)`) at a meeting's
+  opening, close and laid stone, where the stones laid now, from the top, are in the accent. This
+  replaces the three Lucide stones and the nine slabs of the third round.
+- **Sliders never take the fill.** The soft focus fill is not used on a slider (`[role="slider"]`):
+  a slider looks the same at all times. Keyboard focus shows on the gauge's lit bars, which stand a
+  quarter taller (`--scale-led-focus`); on an unset gauge, its dash darkens. The felt slider's
+  needle thickens instead (`--scale-felt-needle-focus`). Never a ring, border or fill.
+- **Unfolding.** A part of a card that appears on a choice grows in underneath, its top staying
+  put, height and fade together over `--duration-unfold` (220ms), and folds away the same way;
+  Reduce motion makes it instant (`unfold` in `ui/motion.ts`). The faith question's traditions use
+  it; the three faith choices sit side by side in one row. This replaces "the tradition question
+  opens beside the faith choices" above.
+- **Dropdowns open in a layer on the body,** out of every card, so no panel clips them; they flip
+  upward when there is more room above, are never taller than their room, and stay inside the
+  window. Closed, the list goes back beside its button.
+- **The pictures:** the 30-year mark's horizon is the earth's curve seen from very high up, with a
+  small sun half risen over it and no birds; the 10-year mark is unchanged; the 5-year mark's hills
+  are drawn lower (`FIVE_YEAR_HEIGHT` in `ui/scenes.ts`) so it sits the size of the other two.
+- **Layouts:** the levels run Light, Important, Core, left to right. The quarter's focus uses
+  Elevate's grid (`.choice-grid`, three to a row). On the goals screen the plus sits right beside the
+  goal's name, there is no "Never mind" (closing the open card with goals already there puts the
+  composer away), and each card shows its example, dimmed.
+

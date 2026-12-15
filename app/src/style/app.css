@@ -98,13 +98,16 @@ ol {
  * No ring and no border show where the keyboard is (Noah, 2026-12-14, third
  * round): what has focus takes the same soft fill as a hover, laid over its
  * own colour, so a picked choice or a calendar day keeps it. A text field
- * shows its cursor; a filled button, its brighter shade.
+ * shows its cursor; a filled button, its brighter shade. A slider never takes
+ * the fill (fourth round): it looks the same at all times, and focus shows on
+ * its lit bars or its needle alone (below, with the LED gauge and the felt
+ * slider).
  */
 :focus-visible {
   outline: none;
 }
 
-:is(button, a, summary, [tabindex], [role="slider"], [role="option"]):focus-visible {
+:is(button, a, summary, [tabindex], [role="option"]):not([role="slider"]):focus-visible {
   background-image: linear-gradient(var(--colour-hover-fill), var(--colour-hover-fill));
 }
 
@@ -337,57 +340,30 @@ textarea.writing {
   gap: var(--space-small);
 }
 
-/* The cairn */
-
-.cairn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  align-self: center;
-  color: var(--colour-muted);
-}
-
-.stone {
-  stroke-width: var(--stroke-stone);
-}
-
-.stone + .stone {
-  margin-top: var(--space-stone-overlap);
-}
-
-.stone-small {
-  width: var(--size-stone-small);
-  height: var(--size-stone-small);
-}
-
-.stone-medium {
-  width: var(--size-stone-medium);
-  height: var(--size-stone-medium);
-}
-
-.stone-large {
-  width: var(--size-stone-large);
-  height: var(--size-stone-large);
-}
-
-.stone-laid {
-  color: var(--colour-accent);
-}
-
-.stone-to-come {
-  color: var(--colour-border);
-}
-
-/* The Cairn's picture (ui/cairn.ts): heavy hand-drawn lines in one ink, no fill. */
+/* The cairn (ui/cairn.ts): one picture everywhere, heavy hand-drawn lines in
+   one ink, no fill, at the scenes' stroke; its facets faint. Small at a
+   meeting's opening and end, the stones laid now in the accent. */
 .cairn-scene {
   display: block;
   align-self: center;
   height: var(--height-cairn-scene);
   fill: none;
   stroke: var(--colour-ink);
-  stroke-width: var(--stroke-cairn);
+  stroke-width: var(--stroke-scene);
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.cairn-scene .cairn-facet {
+  opacity: var(--opacity-distant);
+}
+
+.cairn-small {
+  height: var(--height-cairn-small);
+}
+
+.cairn-scene .cairn-laid {
+  stroke: var(--colour-accent);
 }
 
 /* The title: a placeholder for Noah's ASCII art (ui/title.ts). */
@@ -1374,8 +1350,7 @@ button.day-future {
   margin-top: var(--space-small);
 }
 
-.area-count,
-.load-headline {
+.area-count {
   margin-top: var(--space-small);
 }
 
@@ -1400,7 +1375,8 @@ button.day-future {
   color: var(--colour-muted);
 }
 
-/* The faith and spirituality question (ADR-0021): choices stacked, each with its line. */
+/* The faith and spirituality question (ADR-0021): the three choices side by
+   side in one row; the traditions question grows in underneath (ui/motion.ts). */
 .faith,
 .faith-tradition {
   display: flex;
@@ -1408,11 +1384,32 @@ button.day-future {
   gap: var(--space-small);
 }
 
-/* The tradition question beside the choices, not under them, so the card keeps its height. */
-.faith-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-large);
+.faith-unfold[hidden] {
+  display: none;
+}
+
+/* The space above the traditions is inside what grows, so the card's foot alone moves. */
+.faith > .faith-unfold {
+  margin-top: calc(var(--space-small) * -1);
+}
+
+.faith-tradition {
+  padding-top: var(--space-small);
+}
+
+/* The three side by side, always in one row, sharing the card's width. */
+.faith-row .choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
+}
+
+.faith-tradition .choices {
+  flex-direction: row;
+  flex-wrap: wrap;
+  max-width: none;
 }
 
 /* Every set of choices (the faith question, the levels, the focus): compact
@@ -1507,6 +1504,15 @@ button.day-future {
 
 .felt-moving .felt-thumb {
   transition: none;
+}
+
+/* Keyboard focus, with no fill and no ring: the needle thickens; unset, the word darkens. */
+.felt-track:focus-visible .felt-thumb {
+  transform: scaleX(var(--scale-felt-needle-focus));
+}
+
+.felt-unset .felt-track:focus-visible + .felt-reading .felt-word {
+  color: var(--colour-text);
 }
 
 .felt-unset .felt-thumb {
@@ -1641,7 +1647,8 @@ button.day-future {
   background: var(--led-dim);
   transition:
     background-color var(--duration-hover) ease-out,
-    box-shadow var(--duration-hover) ease-out;
+    box-shadow var(--duration-hover) ease-out,
+    transform var(--duration-hover) ease-out;
 }
 
 .led-red {
@@ -1672,6 +1679,19 @@ button.day-future {
 
 .led-unset .led-number {
   color: var(--colour-faint);
+}
+
+/* Keyboard focus, with no fill and no ring: the lit bars stand a little taller; unset, the dash darkens. */
+.led {
+  transform-origin: center;
+}
+
+.led-gauge:focus-visible .led.lit {
+  transform: scaleY(var(--scale-led-focus));
+}
+
+.led-gauge.led-unset:focus-visible .led-number {
+  color: var(--colour-text);
 }
 
 /* A hundred bars (a felt score): as wide as the card, each its own colour, unlit ones a faint wash of it. */
@@ -1833,15 +1853,15 @@ textarea.memory-field {
   padding: var(--space-small);
 }
 
-/* Elevate a goal: the goals side by side, three to a row. */
-.elevate-grid .choices {
+/* Elevate a goal and the quarter's focus: side by side, three to a row, then wrapping. */
+.choice-grid .choices {
   display: grid;
-  grid-template-columns: repeat(var(--elevate-columns), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--choice-grid-columns), minmax(0, 1fr));
   width: 100%;
   max-width: none;
 }
 
-.elevate-grid .choice {
+.choice-grid .choice {
   align-items: center;
   justify-content: center;
   text-align: center;
@@ -1895,8 +1915,18 @@ textarea.memory-field {
   transition: background-color var(--duration-hover) ease-out;
 }
 
-.kind-card .choice-text {
+/* The card's name, and its example dimmed beside it (fourth round). */
+.kind-card-words {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-gap);
+}
+
+.kind-card-example {
+  color: var(--colour-faint);
+  font-size: var(--size-small);
 }
 
 .kind-card .choice-detail {
@@ -1923,11 +1953,15 @@ textarea.memory-field {
   animation: rise var(--duration-felt) ease-out both;
 }
 
-.kind-card-section .actions {
+/* The goal's name, its plus right beside it. */
+.goal-name-row {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
   gap: var(--space-small);
+}
+
+.goal-name-row input {
+  flex: 1;
 }
 
 /* The goals, one area a screen (ADR-0028): the cards, and the open one's name and blanks. */
@@ -1994,6 +2028,11 @@ textarea.memory-field {
   flex: 1;
 }
 
+/*
+ * Quick overview (fourth round): the table is the slide. A faint header,
+ * rows sharing one quiet divider, every cell on the same middle line; the
+ * pips straight in their cells. The totals as chips under it, then one line.
+ */
 .load-card {
   width: 100%;
   border-collapse: collapse;
@@ -2001,34 +2040,40 @@ textarea.memory-field {
 
 .load-card th,
 .load-card td {
-  padding: var(--space-small);
+  padding: var(--space-gap) var(--space-small);
   border-bottom: var(--border-width) solid var(--colour-border);
   text-align: start;
+  vertical-align: middle;
 }
 
-.load-card tfoot td {
+.load-card thead th {
+  padding-block: 0 var(--space-small);
+  font-size: var(--size-small);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-label);
+  color: var(--colour-faint);
+}
+
+.load-card tbody th {
+  font-weight: var(--weight-regular);
+}
+
+.load-card tbody tr:last-child > * {
   border-bottom: none;
-  color: var(--colour-muted);
 }
 
-.load-level,
-.load-goals {
+.load-level {
+  color: var(--colour-muted);
   white-space: nowrap;
 }
 
-.load-goals {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
+.load-pips {
+  white-space: nowrap;
+  line-height: 0;
 }
 
-.stone-level-core {
-  width: var(--size-stone-small);
-  height: var(--size-stone-small);
-}
-
-.stone-level-light {
-  opacity: var(--opacity-distant);
+.load-pips .dot + .dot {
+  margin-left: var(--space-tight);
 }
 
 .dot {
@@ -2039,15 +2084,12 @@ textarea.memory-field {
   background: var(--colour-accent);
 }
 
-.dot.hollow {
-  background: none;
-  border: var(--border-width) solid var(--colour-accent);
+.load-total {
+  cursor: default;
 }
 
-.lighten {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
+.load-onward {
+  color: var(--colour-muted);
 }
 
 /*
@@ -2099,7 +2141,7 @@ textarea.memory-field {
   left: var(--dropdown-left);
   top: var(--dropdown-top);
   min-width: var(--dropdown-min-width);
-  max-height: var(--height-dropdown-max);
+  max-height: min(var(--height-dropdown-max), calc(var(--dropdown-room) - var(--space-small)));
   overflow-y: auto;
   box-sizing: border-box;
   margin: var(--space-tight) 0 0;

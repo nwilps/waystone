@@ -266,7 +266,7 @@ Add a goal or Signal
 Add
 
 [plan.area-detail]
-{level}, tasks weigh {priority}
+{level}, tasks {priority} priority
 
 [plan.goal-detail]
 {style}, {priority} priority
@@ -307,8 +307,8 @@ Name
 [plan.level]
 Level
 
-[plan.tasks-weigh]
-Its tasks weigh
+[plan.tasks-matter]
+How much its tasks matter
 
 [plan.tasks-priority]
 Tasks priority

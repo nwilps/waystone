@@ -255,7 +255,6 @@
   --space-small: calc(8 * var(--unit));
   --space-large: calc(24 * var(--unit));
   --space-page: calc(32 * var(--unit));
-  --space-stone-overlap: calc(-10 * var(--unit));
   /* Between the dashboard's cards: small and even. */
   --space-panels: calc(14 * var(--unit));
   /* Inside a card. */
@@ -369,6 +368,8 @@
   --distance-card-in: calc(10 * var(--unit));
   --delay-card-step: 50ms;
   --duration-hover: 120ms;
+  /* A part of a card growing in underneath (the faith question's traditions). */
+  --duration-unfold: 220ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* The felt-score slider (ADR-0023): a radio dial, tuned by feel. */
@@ -384,6 +385,9 @@
   --height-led: calc(16 * var(--unit));
   --space-led: calc(3 * var(--unit));
   /* A lit bar's glow: small and faint, a hint of light rather than a halo. */
+  /* A gauge with keyboard focus: its lit bars a little taller. The felt slider's needle, a little thicker. */
+  --scale-led-focus: 1.25;
+  --scale-felt-needle-focus: 1.8;
   --size-led-glow: calc(2 * var(--unit));
   --strength-led-glow: 35%;
   --width-led-number: 2ch;
@@ -402,14 +406,10 @@
   /* What lies further off is drawn fainter: the far stage of stepping stones. */
   --opacity-distant: 0.65;
 
-  --size-stone-small: calc(36 * var(--unit));
-  --size-stone-medium: calc(52 * var(--unit));
-  --size-stone-large: calc(72 * var(--unit));
-  --stroke-stone: 1.5;
-  /* The Cairn's picture: tall and narrow, small enough that its screen never scrolls. */
+  /* The Cairn's picture: small enough that its screen never scrolls; its lines are the scenes' (--stroke-scene). */
   --height-cairn-scene: calc(220 * var(--unit));
-  /* Its lines, in the drawing's own units: heavy, like a soft pencil pressed hard. */
-  --stroke-cairn: 3;
+  /* The same picture at a meeting's opening and end. */
+  --height-cairn-small: calc(120 * var(--unit));
   /* The choices (ui/inputs.ts): compact rows, no wider than they need. */
   --width-choices: calc(380 * var(--unit));
   --space-choice-block: calc(2 * var(--unit));
@@ -421,8 +421,8 @@
   --height-kind-card: calc(46 * var(--unit));
   /* Order what matters: each group a band across the card. */
   --height-priority-group: calc(92 * var(--unit));
-  /* Elevate a goal: three to a row. */
-  --elevate-columns: 3;
+  /* Elevate a goal and the quarter's focus: three to a row. */
+  --choice-grid-columns: 3;
   /* The stepping stones' screen: three stones at its foot. */
   --size-stones-foot: calc(30 * var(--unit));
   --stroke-stones-foot: 2.25;
@@ -532,6 +532,7 @@
     --distance-card-in: 0px;
     --delay-card-step: 0ms;
     --duration-hover: 0ms;
+    --duration-unfold: 0ms;
     --duration-reveal: 0ms;
     --duration-felt: 0ms;
   }

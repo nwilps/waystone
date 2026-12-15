@@ -18,7 +18,7 @@ goal's target from where you start with a quarterly check, optional screens to o
 elevate one, and merged screens; and the first visual pass (ADR-0030, spec in
 `docs/design/visual-pass.md`): light and dark, the two bundled faces, cards on a topographic map, the
 dashboard as cards, meeting slides with arrow keys, gentle motion, and its later rounds (hover and focus as a soft fill,
-never a ring; hand-drawn pictures in `ui/sketch.ts`; Waystone's own dropdowns in `ui/dropdown.ts`). The Past view lists the stones and the memories and can write a report again;
+never a ring, and none on a slider; one hand-drawn cairn at every size; hand-drawn pictures in `ui/sketch.ts`; Waystone's own dropdowns in `ui/dropdown.ts`). The Past view lists the stones and the memories and can write a report again;
 charts, the cairn history, Signals notes and time capsules are not started.
 Don't build ahead of the design.
 
@@ -147,6 +147,9 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   it, and raise the disagreement in the pull request.
 - **Plain English in the interface.** Say what happened in words a person would use. No toasts.
   Icons are Lucide. In what the user reads, say "the paper", never "the page".
+- **Never "weight" or "weighs" in Waystone's words:** an area has a level (Core, Important, Light).
+  One exception, approved by Noah: the Quick overview table's column header, `[load.column-weight]`
+  (ADR-0028's fourth-round note). `test/app/copy/no-weight.test.ts` allows that key alone.
 - **A meeting ends with its report, or not at all.** Build the report first, then finish the
   meeting and keep the copy together (`finish_meeting_with_report`). A failed backup or report
   file is said quietly; it never stops the app or loses data.

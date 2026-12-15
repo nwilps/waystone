@@ -200,20 +200,38 @@ For example: walk the whole coast path
 [area-goals.card-often]
 Do it often
 
+[area-goals.card-often-example]
+Gym 3 times a week
+
 [area-goals.card-less]
 Do it less
+
+[area-goals.card-less-example]
+No more than 2 takeout meals a week
 
 [area-goals.card-number]
 Hit a number
 
+[area-goals.card-number-example]
+500 words a session, 4 days a week
+
 [area-goals.card-show-up]
 Show up, then rate it
+
+[area-goals.card-show-up-example]
+Guitar 3 times a week, rating how each session felt
 
 [area-goals.card-rate]
 Rate how I did
 
+[area-goals.card-rate-example]
+How well I handled conflict this week
+
 [area-goals.card-done]
 Just get it done
+
+[area-goals.card-done-example]
+Renew my passport
 
 [area-goals.name-label]
 The goal
@@ -232,9 +250,6 @@ Add another goal
 
 [area-goals.save]
 Keep this goal
-
-[area-goals.cancel]
-Never mind
 
 [area-goals.change]
 Change {what}
@@ -431,10 +446,40 @@ about {amount} a week
 [focus.none]
 No focus this quarter
 
-# ---- load
+# ---- load: Quick overview (fourth round)
 
-[load.one-off-count]
-{count} one-off
+[load.column-area]
+Area
+
+[load.column-weight]
+Weight
+
+[load.column-tasks]
+Tasks
+
+[load.column-goals]
+Goals
+
+[load.chip-areas-one]
+{count} Area
+
+[load.chip-areas-many]
+{count} Areas
+
+[load.chip-tasks-one]
+{count} Task
+
+[load.chip-tasks-many]
+{count} Tasks
+
+[load.chip-goals-one]
+{count} Goal
+
+[load.chip-goals-many]
+{count} Goals
+
+[load.onward]
+If you feel like that is the proper amount to carry for the next quarter, then proceed to your report by pressing next. If not, you may head back and make adjustments.
 
 [load.tasks-one]
 {count} one-off task
@@ -480,18 +525,6 @@ You've set {set}. That's a good size to start with: let it build over time.
 
 [load.later]
 You can add more at each quarterly meeting.
-
-[load.trim]
-Trim {what}
-
-[load.keep-few]
-Keep the few that matter most now. You can add more at each quarterly meeting.
-
-[load.feels-right]
-Yes, this feels right
-
-[load.lighten]
-Let me lighten it
 
 # ---- review
 

@@ -135,7 +135,7 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
       { class: "goal-form" },
       h("label", { class: "field" }, t("plan.name") + " ", name),
       h("div", { class: "field" }, t("plan.level") + " ", segmented(t("plan.level"), LEVELS, level, (l) => (level = l))),
-      h("div", { class: "field" }, t("plan.tasks-weigh") + " ", segmented(t("plan.tasks-priority"), PRIORITIES, tasks, (p) => (tasks = p))),
+      h("div", { class: "field" }, t("plan.tasks-matter") + " ", segmented(t("plan.tasks-priority"), PRIORITIES, tasks, (p) => (tasks = p))),
       meeting ? null : h("label", { class: "field" }, t("plan.from") + " ", from),
       h("label", { class: "field" }, t("common.why") + " ", reason),
       h("div", { class: "actions" }, button(t("plan.cancel"), () => slot.replaceChildren(), { className: "button quiet" }), button(t("plan.save"), () => undefined, { type: "submit" })),

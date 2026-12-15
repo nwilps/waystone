@@ -7,6 +7,12 @@
  * From the keyboard: Enter, Space or the up and down arrows open the list;
  * in it the arrows, Home and End move, a letter jumps to the next choice
  * starting with it, Enter or Space picks, and Escape or Tab closes it.
+ *
+ * Open, the list lives in a layer on the window's body, out of every card,
+ * so no panel's edge or scrolling can clip it (fourth round). It opens below
+ * the button, or above it when there is more room there, is never taller
+ * than the room it has, and never runs past the window's sides. Closed, it
+ * goes back beside its button.
  */
 import { ChevronDown } from "lucide";
 import { h, icon } from "./dom.ts";
@@ -49,15 +55,25 @@ export function dropdown(select: HTMLSelectElement): HTMLElement {
   };
 
   const place = () => {
-    // Fixed to the window, so a card that scrolls never clips it.
+    // Fixed to the window, in the body's layer: measured against the window alone.
     const box = toggle.getBoundingClientRect();
     const below = window.innerHeight - box.bottom;
-    list.style.setProperty("--dropdown-left", `${box.left}px`);
+    const above = box.top;
+    const upward = below < list.scrollHeight && above > below;
+    list.classList.toggle("dropdown-above", upward);
+    list.style.setProperty("--dropdown-room", `${upward ? above : below}px`);
     list.style.setProperty("--dropdown-min-width", `${box.width}px`);
-    list.classList.toggle("dropdown-above", below < box.top && below < list.offsetHeight);
     list.style.setProperty("--dropdown-top", `${box.bottom}px`);
     list.style.setProperty("--dropdown-bottom", `${window.innerHeight - box.top}px`);
+    list.style.setProperty("--dropdown-left", `${box.left}px`);
+    // Kept inside the window's right edge.
+    const spill = box.left + list.offsetWidth - document.documentElement.clientWidth;
+    if (spill > 0) list.style.setProperty("--dropdown-left", `${Math.max(0, box.left - spill)}px`);
   };
+  // A screen redrawn under an open list takes the list with it.
+  const gone = new MutationObserver(() => {
+    if (!element.isConnected) dismiss();
+  });
 
   const open = () => {
     if (select.disabled || !list.hidden) return;
@@ -67,6 +83,7 @@ export function dropdown(select: HTMLSelectElement): HTMLElement {
       ),
     );
     active = Math.max(0, select.selectedIndex);
+    document.body.append(list);
     list.hidden = false;
     toggle.setAttribute("aria-expanded", "true");
     place();
@@ -75,10 +92,13 @@ export function dropdown(select: HTMLSelectElement): HTMLElement {
     document.addEventListener("pointerdown", outside, true);
     window.addEventListener("resize", dismiss);
     window.addEventListener("scroll", onScroll, true);
+    gone.observe(document.body, { childList: true, subtree: true });
   };
   const close = (refocus: boolean) => {
     if (list.hidden) return;
     list.hidden = true;
+    gone.disconnect();
+    element.append(list);
     toggle.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", outside, true);
     window.removeEventListener("resize", dismiss);
@@ -89,8 +109,9 @@ export function dropdown(select: HTMLSelectElement): HTMLElement {
   const onScroll = (event: Event) => {
     if (event.target !== list) dismiss();
   };
+  const within = (node: Node | null) => !!node && (element.contains(node) || list.contains(node));
   const outside = (event: Event) => {
-    if (!element.contains(event.target as Node)) dismiss();
+    if (!within(event.target as Node)) dismiss();
   };
   const pick = (i: number) => {
     const changed = select.selectedIndex !== i;
@@ -130,7 +151,7 @@ export function dropdown(select: HTMLSelectElement): HTMLElement {
     event.stopPropagation();
   });
   list.addEventListener("focusout", (event) => {
-    if (!element.contains(event.relatedTarget as Node | null)) dismiss();
+    if (!within(event.relatedTarget as Node | null)) dismiss();
   });
   // The value set in code (or by a test) shows on the button.
   select.addEventListener("change", sync);

@@ -6,6 +6,9 @@ end, where the reveal was.*
 *Changed by ADR-0020: one goal an area is suggested, not one to three; an area can have none; the
 load check encourages starting small, with lower thresholds.*
 
+*Changed by ADR-0028's fourth-round note (2026-12-14): the load check's screen is Quick overview, a
+table and its totals, with no notes, question or trimming on it.*
+
 *Changed by ADR-0026: each area's goals are two pages with kind cards and a plain priority,
 Signals leave the onboarding, the load check is a card, and the review's Edit buttons are plain.*
 

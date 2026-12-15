@@ -332,8 +332,11 @@ describe("the interface, end to end", () => {
     expect($(".step > .note").textContent).toBe(onboarding("faith.pick-one"));
     await pickChoice(shared("faith.faith"));
     expect($$(".faith-tradition .choice-text").map((c) => c.textContent)).toEqual([shared("faith.general"), "Christian"]);
+    // Underneath the row of three, not beside it (fourth round); folded away again when another is picked.
+    expect($(".faith-row .faith-tradition")).toBeNull();
+    expect(($(".faith-unfold") as HTMLElement).hidden).toBe(false);
     await pickChoice(shared("faith.spiritual"));
-    expect($(".faith-tradition").textContent).toBe("");
+    expect(($(".faith-unfold") as HTMLElement).hidden).toBe(true);
     await pickChoice(shared("faith.faith"));
     await pickChoice("Christian");
     expect($(".step-faith").textContent).not.toMatch(/@|faith:/);
@@ -608,6 +611,8 @@ describe("the interface, end to end", () => {
     const cardRow = (key: string) => $$(".kind-card").find((c) => c.querySelector(".choice-text")?.textContent === card(key))!;
     const openSection = () => $$(".kind-card-section");
     expect($$(".kind-card .choice-text").map((c) => c.textContent)).toEqual(["often", "less", "number", "show-up", "rate", "done"].map(card));
+    // Each card with its example, dimmed beside the name (fourth round).
+    expect($$(".kind-card .kind-card-example").map((c) => c.textContent)).toEqual(["often", "less", "number", "show-up", "rate", "done"].map((k) => onboarding(`area-goals.card-${k}-example`)));
     expect(labelled(shared("goal-form.area"), ".goal-composer")).toBeNull();
     expect(labelled(shared("goal-form.elevated"), ".goal-composer")).toBeNull();
     expect($(".goal-composer").textContent).not.toContain(shared("goal-form.priority"));
@@ -627,10 +632,12 @@ describe("the interface, end to end", () => {
     expect([...oftenPeriods.options].map((o) => o.value)).toEqual(["day", "week", "month", "quarter"]);
     // No "100 = …" line on this screen.
     expect($(".goal-composer .meaning")).toBeNull();
-    // Kept with a plus, named for what it does.
+    // Kept with a plus, named for what it does, right beside the name; no Never mind.
     const keep = labelled<HTMLButtonElement>(KEEP, ".kind-card-section");
     expect(keep.type).toBe("submit");
     expect(keep.textContent).toBe("");
+    expect(keep.previousElementSibling).toBe(labelled(NAME));
+    expect($$(".kind-card-section button").filter((b) => b.textContent !== "" && !b.closest(".dropdown"))).toHaveLength(0);
     // A name typed in one card goes with it to the next; one card is open at a time.
     type(labelled(NAME), "Deep work");
     await pickChoice(card("less"));
@@ -736,7 +743,7 @@ describe("the interface, end to end", () => {
     type(labelled(NAME), "Half a thought");
     await clickText(CONTINUE);
     expect($(".step > .note").textContent).toBe(onboarding("area-goals.unsaved"));
-    await clickText(onboarding("area-goals.cancel"));
+    type(labelled(NAME), "");
     await clickText(CONTINUE);
     expect($(".paged h2").textContent).toBe("Housekeeping");
     // Housekeeping, with no goal: Continue moves on, and nothing nags.
@@ -783,20 +790,26 @@ describe("the interface, end to end", () => {
     expect(elevated()).toEqual([]);
     await clickText(CONTINUE);
 
-    // The load check, as a card; trimming waits behind "Let me lighten it".
+    // Quick overview (fourth round): the table is the slide, a faint header, the level in words, task pips then goal pips.
     expect(step()).toBe("load");
+    expect($("h1").textContent).toBe(script(ONBOARDING, "load").heading);
+    expect($$(".load-card thead th").map((th) => th.textContent)).toEqual(["area", "weight", "tasks", "goals"].map((c) => onboarding(`load.column-${c}`)));
     expect($$(".load-card tbody tr")).toHaveLength(3);
-    expect($$(".load-card tbody tr")[1]!.querySelectorAll(".dot")).toHaveLength(5);
+    const cells = (row: number) => [...$$(".load-card tbody tr")[row]!.children];
+    expect(cells(1)[0]!.textContent).toBe("Body");
+    expect(cells(0)[1]!.textContent).toBe(onboarding("levels.core"));
+    expect($(".load-card svg")).toBeNull();
+    expect(cells(1)[2]!.querySelectorAll(".dot")).toHaveLength(0);
+    expect(cells(1)[3]!.querySelectorAll(".dot")).toHaveLength(5);
+    // A watched area: no pips at all.
+    expect(cells(2)[3]!.querySelectorAll(".dot")).toHaveLength(0);
     const watching = onboarding("goals.watching").toLowerCase();
-    expect($$(".load-card tbody tr")[2]!.textContent).toContain(watching);
-    expect($(".load-card tfoot").textContent).toBe(`${goalsAcross(6, 0, 3)}.`);
-    for (const line of script(ONBOARDING, "load").lines) expect($(".step-load").textContent).toContain(line);
-    expect(($(".lighten") as HTMLElement).hidden).toBe(true);
-    await clickText(onboarding("load.lighten"));
-    expect($(".lighten").textContent).toContain(onboarding("load.note-full", { area: "Body", count: 5 }));
-    await clickText(onboarding("load.trim", { what: "Extra 4" }));
-    expect($(".load-card tfoot").textContent).toBe(`${goalsAcross(5, 0, 3)}.`);
-    await clickText(onboarding("load.feels-right"));
+    // Under it only the totals as chips, Areas, Tasks, Goals, and one sentence; no question, no lighten, no trimming.
+    expect($$(".load-totals .chip").map((c) => c.textContent)).toEqual([onboarding("load.chip-areas-many", { count: 3 }), onboarding("load.chip-tasks-many", { count: 0 }), onboarding("load.chip-goals-many", { count: 6 })]);
+    expect($(".load-onward").textContent).toBe(onboarding("load.onward"));
+    expect($(".lighten")).toBeNull();
+    expect($$(".step-load .actions button, .step-load .step-onward button").filter((b) => b.textContent !== "")).toHaveLength(0);
+    await clickText(CONTINUE);
 
     // The review: plain Edit buttons whose names say what they edit; Areas and Levels apart.
     expect(step()).toBe("review");
@@ -826,7 +839,7 @@ describe("the interface, end to end", () => {
     expect(step()).toBe("review");
     await clickText(editOf("review.edit-goals-for", { area: "Body" }));
     expect($(".paged h2").textContent).toBe("Body");
-    for (const extra of ["Extra 1", "Extra 2", "Extra 3"]) await clickText(onboarding("common.remove", { what: extra }));
+    for (const extra of ["Extra 1", "Extra 2", "Extra 3", "Extra 4"]) await clickText(onboarding("common.remove", { what: extra }));
     await clickText(BACK_TO_REVIEW);
     expect($(".step-review").textContent).not.toContain("Extra");
     await clickText(editOf("review.edit-vision"));

@@ -174,7 +174,7 @@ const ENTERS: Readonly<Record<string, string>> = {
   focus: "One area to focus on this quarter, or No focus this quarter (the default).",
   order: "Optional: each goal in High, Medium or Low, all Medium to start; dragged, or moved with its up and down buttons.",
   elevate: "Optional: at most one goal elevated, or No, leave them as they are (the default).",
-  load: "Nothing: a card of areas and goals; Yes, this feels right, or Let me lighten it to trim.",
+  load: "Nothing: Quick overview, a table of areas, levels, tasks and goals, and the totals as chips.",
   review: "Nothing new: Edit buttons go back to any step; the last button sets the felt scores, lays the stone and writes the report.",
   "felt-overall": "The felt-score slider: a draft until the screen before the reveal.",
   "felt-categories": "One area a page: the slider, with an optional line on why. Drafts until the screen before the reveal.",

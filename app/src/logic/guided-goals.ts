@@ -34,23 +34,28 @@ export interface GoalCard {
   readonly key: CardKey;
   readonly choice: StyleChoice;
   readonly name: string;
+  /** A short example, dimmed under the name (restored in the fourth round). */
+  readonly example: string;
 }
 
-const card = (key: CardKey, choice: StyleChoice, name: () => string): GoalCard => ({
+const card = (key: CardKey, choice: StyleChoice, name: () => string, example: () => string): GoalCard => ({
   key,
   choice,
   get name() {
     return name();
   },
+  get example() {
+    return example();
+  },
 });
 
 export const GOAL_CARDS: readonly GoalCard[] = [
-  card("often", "frequency", () => t("area-goals.card-often")),
-  card("less", "negative-frequency", () => t("area-goals.card-less")),
-  card("number", "concrete", () => t("area-goals.card-number")),
-  card("show-up", "vague", () => t("area-goals.card-show-up")),
-  card("rate", "rating", () => t("area-goals.card-rate")),
-  card("done", "task", () => t("area-goals.card-done")),
+  card("often", "frequency", () => t("area-goals.card-often"), () => t("area-goals.card-often-example")),
+  card("less", "negative-frequency", () => t("area-goals.card-less"), () => t("area-goals.card-less-example")),
+  card("number", "concrete", () => t("area-goals.card-number"), () => t("area-goals.card-number-example")),
+  card("show-up", "vague", () => t("area-goals.card-show-up"), () => t("area-goals.card-show-up-example")),
+  card("rate", "rating", () => t("area-goals.card-rate"), () => t("area-goals.card-rate-example")),
+  card("done", "task", () => t("area-goals.card-done"), () => t("area-goals.card-done-example")),
 ];
 
 /**

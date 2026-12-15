@@ -1,9 +1,10 @@
 /**
  * The three marks' pictures, a set (Noah, 2026-12-14; redrawn in the third
- * round): at the foot of the vision's screen the far horizon, gently curved,
- * with a large sun on it; at the 10-year mark a range of real mountains, each
+ * round, and the fourth): at the foot of the vision's screen the far horizon
+ * as seen from very high up, the earth's curve plain, a small sun half risen
+ * over it, and silence; at the 10-year mark a range of real mountains, each
  * slope its own; at the 5-year mark rolling hills, a few further off and one
- * close by that you will climb. Each nearer than the last, and in each a path
+ * close by that you will climb, kept low to match the others. Each nearer than the last, and in each a path
  * winding toward it. Drawn by hand (ui/sketch.ts) in heavy, unsteady lines of
  * one ink (`.scene` in app.css), as wide as the card, so they sit right in
  * light and dark.
@@ -17,40 +18,50 @@ type Line = { readonly d: string; readonly far?: boolean };
 /** A sun's rim above the horizon, a little uneven, from left to right. */
 function sunRim(centre: Point, radius: number, seed: number): Point[] {
   const random = seeded(seed);
-  return Array.from({ length: 15 }, (_, i): Point => {
-    const angle = Math.PI + (Math.PI * i) / 14;
-    const r = radius + (random() - 0.5) * 5;
+  return Array.from({ length: 13 }, (_, i): Point => {
+    const angle = Math.PI + (Math.PI * i) / 12;
+    const r = radius + (random() - 0.5) * radius * 0.08;
     return [centre[0] + Math.cos(angle) * r, Math.min(centre[1], centre[1] + Math.sin(angle) * r)];
   });
 }
 
-/** The sun's rays: short strokes of uneven lengths, each bending a touch. */
+/** The sun's rays: short strokes of uneven lengths, each bending a touch, in proportion to the sun. */
 function rays(centre: Point, radius: number, seed: number): Line[] {
   const random = seeded(seed);
   return Array.from({ length: 7 }, (_, i): Line => {
     const angle = Math.PI + (Math.PI * (i + 0.5)) / 7 + (random() - 0.5) * 0.12;
-    const from = radius + 10 + random() * 4;
-    const to = from + 14 + random() * 12;
+    const from = radius * (1.45 + random() * 0.15);
+    const to = from + radius * (0.55 + random() * 0.35);
     const at = (r: number, bend: number): Point => [centre[0] + Math.cos(angle + bend) * r, centre[1] + Math.sin(angle + bend) * r];
-    return { d: sketch([at(from, 0), at((from + to) / 2, 0.02), at(to, -0.01)], { wobble: 0.6, step: 8, seed: seed + i }) };
+    return { d: sketch([at(from, 0), at((from + to) / 2, 0.02), at(to, -0.01)], { wobble: 0.3, step: 4, seed: seed + i }) };
   });
 }
 
+/**
+ * The earth's curve as seen from very high up: a circle so large that only
+ * its top shows, its highest point at `top` in the middle of the field.
+ */
+const EARTH = { middle: 320, top: 118, radius: 680 };
+const onCurve = (x: number, above = 0): Point => {
+  const dx = x - EARTH.middle;
+  return [x, EARTH.top + EARTH.radius - Math.sqrt(EARTH.radius * EARTH.radius - dx * dx) - above];
+};
+const curve = (above: number, from = 10, to = 630): Point[] => Array.from({ length: 13 }, (_, i) => onCurve(from + ((to - from) * i) / 12, above));
+
 const vision = (): Line[] => {
-  const sun: Point = [462, 150];
-  const [left, right] = windingPath([292, 246], [336, 150], 150, 6, 64, { wobble: 1.6, step: 16, seed: 41 });
+  // A small sun, half risen over the curve, for the size of everything under it.
+  const sun = onCurve(452);
+  const [left, right] = windingPath([292, 246], onCurve(334), 150, 4, 64, { wobble: 1.6, step: 16, seed: 41 });
   return [
-    // The horizon, curving away a little at either end.
-    { d: sketch([[14, 160], [120, 152], [240, 147], [360, 146], [480, 148], [626, 158]], { wobble: 1.6, step: 22, seed: 11 }) },
-    { d: sketch(sunRim(sun, 66, 5), { wobble: 1.6, step: 12, seed: 12 }) },
-    ...rays(sun, 66, 30),
+    // The horizon: the earth's curve, plain to see.
+    { d: sketch(curve(0), { wobble: 1.2, step: 22, seed: 11 }) },
+    // The thin air over it, a faint line following the curve, open where the sun comes through.
+    { d: sketch(curve(12, 10, 418), { wobble: 0.8, step: 24, seed: 17 }), far: true },
+    { d: sketch(curve(12, 488, 630), { wobble: 0.8, step: 24, seed: 18 }), far: true },
+    { d: sketch(sunRim(sun, 13, 5), { wobble: 0.5, step: 5, seed: 12 }) },
+    ...rays(sun, 13, 30),
     { d: left },
     { d: right },
-    // Low hills, far off on the horizon, and two birds.
-    { d: sketch([[40, 155], [78, 144], [122, 141], [168, 150]], { wobble: 1, step: 14, seed: 13 }), far: true },
-    { d: sketch([[540, 152], [572, 143], [604, 146], [622, 156]], { wobble: 1, step: 14, seed: 14 }), far: true },
-    { d: sketch([[150, 74], [160, 68], [168, 75], [176, 68], [186, 73]], { wobble: 0.5, step: 6, seed: 15 }), far: true },
-    { d: sketch([[208, 96], [215, 91], [221, 96], [227, 91], [234, 95]], { wobble: 0.5, step: 6, seed: 16 }), far: true },
   ];
 };
 
@@ -87,6 +98,19 @@ const tenYear = (): Line[] => {
 /** A tuft of grass: three blades. */
 const tuft = ([x, y]: Point, seed: number): Line => ({ d: sketch([[x - 7, y], [x - 4, y - 9], [x, y], [x + 2, y - 11], [x + 5, y], [x + 8, y - 7]], { wobble: 0.3, step: 4, seed }) });
 
+/**
+ * A line squashed toward the foot of the field, `by` of its height kept: every
+ * point of a path's `d` (all absolute, so the curve stays the same curve).
+ */
+function squashed(line: Line, by: number): Line {
+  let n = 0;
+  const d = line.d.replace(/-?[\d.]+/g, (value) => (n++ % 2 === 0 ? value : String(Math.round((240 - (240 - Number(value)) * by) * 10) / 10)));
+  return { ...line, d };
+}
+
+/** The 5-year mark's hills, kept lower so the picture sits the same size as the other two (Noah, fourth round). */
+const FIVE_YEAR_HEIGHT = 0.74;
+
 const fiveYear = (): Line[] => {
   const [left, right] = windingPath([320, 246], [404, 82], 170, 8, 78, { wobble: 1.6, step: 14, seed: 61 });
   return [
@@ -103,7 +127,7 @@ const fiveYear = (): Line[] => {
     tuft([480, 200], 37),
     { d: left },
     { d: right },
-  ];
+  ].map((line) => squashed(line, FIVE_YEAR_HEIGHT));
 };
 
 /** Each scene's lines, worked out once. */

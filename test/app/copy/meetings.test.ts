@@ -89,7 +89,7 @@ const CASES: readonly Row[] = [
   ["plan.area-name", {}],
   ["plan.name", {}],
   ["plan.level", {}],
-  ["plan.tasks-weigh", {}],
+  ["plan.tasks-matter", {}],
   ["plan.tasks-priority", {}],
   ["plan.from", {}],
   ["plan.why-optional", {}],
