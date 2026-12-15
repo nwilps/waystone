@@ -63,10 +63,14 @@ export function gapText(felt: number | null, tracked: number | null): string {
   return gap > 0 ? `+${gap}` : gap < 0 ? `−${-gap}` : "0";
 }
 
-/** One fewer a week or a month, for a frequency goal that asks for more than one. */
+/**
+ * One fewer a day, a week or a month, for a frequency goal that asks for more
+ * than one. Both targets are said whole, with their period ("twice a month"),
+ * never a bare number.
+ */
 function lowerTarget(config: StyleConfig | null | undefined): { lower: string; current: string } | null {
-  if (!config || config.style !== "frequency" || config.times < 2 || config.per === "day") return null;
-  return { lower: describeConfig({ ...config, times: config.times - 1 }), current: String(config.times) };
+  if (!config || config.style !== "frequency" || config.times < 2) return null;
+  return { lower: describeConfig({ ...config, times: config.times - 1 }), current: describeConfig(config) };
 }
 
 /** Many active days with nothing logged. Not for a goal rated weekly or monthly: most of its days have nothing, rightly. */

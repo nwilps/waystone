@@ -36,9 +36,45 @@ describe("a goal's suggestions", () => {
 
   it("say felt above tracked gently from 10 points, with a lower target to try", () => {
     expect(goalSuggestions({ felt: 50, tracked: 50 - GAP_GENTLE, config: fiveAWeek })).toEqual([
-      `${t("suggest.felt-above")} ${t("suggest.lower-to", { lower: describeConfig({ ...fiveAWeek, times: 4 }), current: "5" })}`,
+      `${t("suggest.felt-above")} ${t("suggest.lower-to", { lower: describeConfig({ ...fiveAWeek, times: 4 }), current: describeConfig(fiveAWeek) })}`,
     ]);
     expect(goalSuggestions({ felt: 50, tracked: 38 })).toEqual([`${t("suggest.felt-above")} ${t("suggest.steadier")}`]);
+  });
+
+  it("say both targets whole, with their period, for every period", () => {
+    for (const per of ["day", "week", "month", "quarter"] as const) {
+      for (const times of [2, 3, 5]) {
+        const config = { style: "frequency", per, times } as const;
+        const [line] = goalSuggestions({ felt: 50, tracked: 50 - GAP_GENTLE, config });
+        const lower = describeConfig({ ...config, times: times - 1 });
+        const current = describeConfig(config);
+        expect(line).toBe(`${t("suggest.felt-above")} ${t("suggest.lower-to", { lower, current })}`);
+        // The current target carries its period, and the line never ends on a bare number.
+        expect(line).toContain(current);
+        // Each period is said differently, so the period is in the words.
+        expect(current).not.toBe(describeConfig({ ...config, per: per === "week" ? "month" : "week" }));
+        expect(line).not.toMatch(new RegExp(`\\b${times}\\W*$`));
+      }
+    }
+    // Once is the least a frequency goal can ask: nothing lower to suggest.
+    const once = { style: "frequency", per: "month", times: 1 } as const;
+    expect(goalSuggestions({ felt: 50, tracked: 50 - GAP_GENTLE, config: once })).toEqual([`${t("suggest.felt-above")} ${t("suggest.steadier")}`]);
+  });
+
+  it("say a new target whole, with its period, for every style", () => {
+    const pairs = [
+      [{ style: "frequency", per: "month", times: 2 }, { style: "frequency", per: "month", times: 3 }],
+      [{ style: "frequency", per: "day", times: 2 }, { style: "frequency", per: "day", times: 1 }],
+      [{ style: "negative-frequency", per: "month", limit: 2 }, { style: "negative-frequency", per: "month", limit: 1 }],
+      [{ style: "qualitative", kind: "vague", sessionsPerWeek: 2 }, { style: "qualitative", kind: "vague", sessionsPerWeek: 3 }],
+      [{ style: "rating", cadence: "monthly", target: 6 }, { style: "rating", cadence: "monthly", target: 7 }],
+    ] as const;
+    for (const [before, after] of pairs) {
+      const r = retargetOf(before, after)!;
+      expect(r.target).toBe(describeConfig(after));
+      const line = goalSuggestions({ felt: 50, tracked: 100, overflow: 150, retarget: r }).join(" ");
+      expect(line).toContain(describeConfig(after));
+    }
   });
 
   it("say it more strongly from 20 points", () => {
