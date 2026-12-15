@@ -107,6 +107,11 @@ ol {
   outline: none;
 }
 
+/* A slider is focused by a press too (its focus shows by pointer as by keyboard): no ring then either. */
+[role="slider"]:focus {
+  outline: none;
+}
+
 :is(button, a, summary, [tabindex], [role="option"]):not([role="slider"]):focus-visible {
   background-image: linear-gradient(var(--colour-hover-fill), var(--colour-hover-fill));
 }
@@ -1506,12 +1511,13 @@ button.day-future {
   transition: none;
 }
 
-/* Keyboard focus, with no fill and no ring: the needle thickens; unset, the word darkens. */
-.felt-track:focus-visible .felt-thumb {
+/* Focus, by keyboard or pointer (a press focuses the track and holds it through the drag), with no
+   fill and no ring: the needle thickens; unset, the word darkens. A fixed one never shows it. */
+.felt-track:not([aria-disabled="true"]):focus .felt-thumb {
   transform: scaleX(var(--scale-felt-needle-focus));
 }
 
-.felt-unset .felt-track:focus-visible + .felt-reading .felt-word {
+.felt-unset .felt-track:not([aria-disabled="true"]):focus + .felt-reading .felt-word {
   color: var(--colour-text);
 }
 
@@ -1681,16 +1687,17 @@ button.day-future {
   color: var(--colour-faint);
 }
 
-/* Keyboard focus, with no fill and no ring: the lit bars stand a little taller; unset, the dash darkens. */
+/* Focus, by keyboard or pointer (a press focuses the gauge and holds it through the drag), with no
+   fill and no ring: the lit bars stand a little taller; unset, the dash darkens. A fixed one never shows it. */
 .led {
   transform-origin: center;
 }
 
-.led-gauge:focus-visible .led.lit {
+.led-gauge:not([aria-disabled="true"]):focus .led.lit {
   transform: scaleY(var(--scale-led-focus));
 }
 
-.led-gauge.led-unset:focus-visible .led-number {
+.led-gauge.led-unset:not([aria-disabled="true"]):focus .led-number {
   color: var(--colour-text);
 }
 

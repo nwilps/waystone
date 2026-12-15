@@ -30,6 +30,20 @@ describe("the hand-drawn pictures", () => {
     }
   });
 
+  it("start their fields just above their lines: no dead space over the vision or the 5-year mark, the 10-year as before", () => {
+    const ys = (svg: SVGElement) => [...svg.querySelectorAll("path")].flatMap((p) => [...p.getAttribute("d")!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[2])));
+    for (const kind of ["vision", "five-year"] as const) {
+      const svg = markScene(kind);
+      const [, top = 0, , height = 0] = svg.getAttribute("viewBox")!.split(" ").map(Number);
+      expect(top + height).toBe(240);
+      const highest = Math.min(...ys(svg));
+      // Clear of the heavy line's half width, and no more than a little air above it.
+      expect(highest - top, kind).toBeGreaterThan(4);
+      expect(highest - top, kind).toBeLessThan(24);
+    }
+    expect(markScene("ten-year").getAttribute("viewBox")).toBe("0 0 640 240");
+  });
+
   it("stack the cairn's stones on a boulder: a closed boulder and four closed stones, a few faint facets", () => {
     const paths = [...cairnScene().querySelectorAll("path")];
     expect(paths.filter((p) => p.getAttribute("d")!.endsWith("Z"))).toHaveLength(5);

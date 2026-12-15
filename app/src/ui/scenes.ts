@@ -133,12 +133,20 @@ const fiveYear = (): Line[] => {
 /** Each scene's lines, worked out once. */
 const SCENES: Readonly<Record<Mark, readonly Line[]>> = { vision: vision(), "ten-year": tenYear(), "five-year": fiveYear() };
 
+/**
+ * Where each picture's field starts: the vision's and the 5-year mark's lines
+ * all sit low, so their fields begin just above them, with no dead space over
+ * the drawing to make the card taller (Noah, fourth round's follow-up). The
+ * 10-year range fills its field, as before.
+ */
+const SCENE_TOP: Readonly<Record<Mark, number>> = { vision: 88, "ten-year": 0, "five-year": 88 };
+
 const SVG = "http://www.w3.org/2000/svg";
 
 export function markScene(kind: Mark): SVGElement {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("class", `scene scene-${kind}`);
-  svg.setAttribute("viewBox", "0 0 640 240");
+  svg.setAttribute("viewBox", `0 ${SCENE_TOP[kind]} 640 ${240 - SCENE_TOP[kind]}`);
   svg.setAttribute("preserveAspectRatio", "xMidYMax meet");
   svg.setAttribute("aria-hidden", "true");
   for (const line of SCENES[kind]) {
