@@ -1,6 +1,7 @@
 # Saving, crashes and backups
 
-*Decided 2026-12-08 with Noah. Adds automatic backups to ADR-0001's manual one.*
+*Decided 2026-12-08 with Noah. Adds automatic backups to ADR-0001's manual one. ADR-0034 adds a
+backup before every install of an update, and saving what is being typed when the window closes.*
 
 **Everything saves the moment it's entered.** There is no Save button. SQLite survives crashes and
 power cuts mid-write.

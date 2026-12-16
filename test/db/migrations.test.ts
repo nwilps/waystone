@@ -71,6 +71,15 @@ describe("migrations", () => {
     expect(db.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: newest });
   });
 
+  it("leave a fresh install empty but for its device ID: nothing seeded, no example or dev data", () => {
+    const tables = (db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name);
+    expect(tables.length).toBeGreaterThan(10);
+    for (const table of tables) {
+      const { n } = db.prepare(`SELECT count(*) AS n FROM "${table}"`).get() as { n: number };
+      expect(n, table).toBe(table === "this_device" ? 1 : table === "schema_migrations" ? migrations.length : 0);
+    }
+  });
+
   it("create every table the decisions need", () => {
     const tables = (db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all() as { name: string }[]).map(
       (row) => row.name,

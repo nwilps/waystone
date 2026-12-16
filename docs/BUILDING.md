@@ -1,5 +1,8 @@
 # Building Waystone
 
+Releases for Windows, macOS and Linux are built by GitHub Actions: see `docs/RELEASING.md`. This
+page is the Linux build on your own machine.
+
 ## The Linux build
 
 ```sh
@@ -114,12 +117,11 @@ or later, its script needs the same change as this one: the GTK plugin's changes
 to where the new bundler takes the appimage plugin from, and the check checks the outcome. It would
 best use its own tools folder too, so that the two apps' wrappers never meet.
 
-**A release workflow, when there is one,** must build the AppImage with `npm run app:build:linux` (or
-do what it does: `scripts/appimage-wayland.sh prepare`, then `tauri build` with `useLocalToolsDir`,
-then `scripts/appimage-wayland.sh check` on the one AppImage), on Ubuntu 24.04 or newer with
-`dconf-gsettings-backend` installed. If the check fails, don't publish that AppImage. A release
-action that runs `tauri build` itself (`tauri-action`) must be given the same `--config` and have
-`prepare` run before it.
+**The release workflow** (`.github/workflows/release.yml`, `docs/RELEASING.md`) builds the AppImage
+the same way: on Ubuntu 24.04 with `dconf-gsettings-backend` installed, `scripts/appimage-wayland.sh
+prepare`, then `tauri build` through `tauri-action` with `--config src-tauri/tauri.appimage.conf.json`
+(the same `useLocalToolsDir`), then `scripts/appimage-wayland.sh check` on the one AppImage. If the
+check fails, the run fails and nothing is published.
 
 ## Trying the AppImage
 
