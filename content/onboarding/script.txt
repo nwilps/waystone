@@ -21,7 +21,7 @@ Waystone is your own personal cairn. Every meeting you finish, each moment of re
 Your cairn is a record of where you have been, and a marker for where you are going. Stack the stones high and you will be well on your way.
 
 [opening]
-= Welcome to you first meeting, {name}!
+= Welcome to your first meeting, {name}!
 First, you will reflect on {year}: a few small questions, answered from memory, about the moments that mattered. Looking back is often the best way to give clarity to the path ahead.
 Each of those questions is a reflection: something to answer slowly, in writing. There are no right answers, nothing is graded, and everything saves as you type.
 Then, you will look ahead: what matters to you, where you would like to be, and the first few steps toward it.
@@ -55,7 +55,7 @@ Before you plan anything: how did {year} feel in this part of your life?
 [levels]
 = How much each area matters, right now...
 Some parts of life might matter more to you than others. Give each area a level.
-Areas you mark as more important count more toward your scores. Waystone understands that your priorities may change over time, this is not final and you will have opportunites to adjust as life changes around you.
+Areas you mark as more important count more toward your scores. Waystone understands that your priorities may change over time, this is not final and you will have opportunities to adjust as life changes around you.
 
 [direction]
 = Direction
