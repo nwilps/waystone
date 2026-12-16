@@ -568,6 +568,7 @@ async function closePage(context: Context): Promise<Page> {
     lines,
     body: [reportPaper(preview)],
     nextText: yearly ? t("close.lay-yearly") : t("close.lay"),
+    statement: true,
     finish: async () => {
       const finished = await finishWithReport(client, meeting);
       const minutes = activeMinutes(context.reached);

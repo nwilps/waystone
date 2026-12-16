@@ -17,6 +17,7 @@ import type { Client } from "../data/client.ts";
 import type { StepReached } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { arrowMove, enterMove, plainEnter, type KeyTarget } from "../logic/keys.ts";
+import { statementLines } from "../logic/statement.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { slideIn, type Travel } from "../ui/motion.ts";
 import { linked } from "../ui/term.ts";
@@ -47,6 +48,11 @@ export interface Page {
   readonly aside?: Node | null;
   /** Continue as a quiet button, of equal weight with what sits beside it. */
   readonly quietNext?: boolean;
+  /**
+   * The closing slide (Noah, 2026-12-15): the way on is the plain arrow, its
+   * words set large above it as a statement, on two staggered lines.
+   */
+  readonly statement?: boolean;
 }
 
 export interface Stepper {
@@ -163,10 +169,15 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     );
     // Back and Continue sit outside the card, so they never scroll away with it.
     // Plain, they are arrows only; a Continue with its own words keeps them.
-    const onward = page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : null);
+    // A statement's words go on the arrow as its label, so they are said once, not twice.
+    const statement = page.statement && page.nextText ? page.nextText : null;
+    const onward = statement ? null : page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : null);
     const frame = h(
       "div",
       { class: "slide-frame" },
+      statement
+        ? h("p", { class: "step-statement", "aria-hidden": "true" }, statementLines(statement).map((line) => h("span", { class: "step-statement-line" }, line)))
+        : null,
       stepper.leave ? h("div", { class: "leave-corner" }, button(stepper.leave.label, stepper.leave.run, { icon: SquareArrowLeftExit, iconOnly: true, className: "icon-button" })) : null,
       h("div", { class: "slide-side slide-side-back" }, goBack ? button(t("stepper.back"), goBack, { icon: ArrowLeft, iconOnly: true, className: "icon-button step-arrow" }) : null),
       article,
@@ -175,7 +186,7 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
         { class: "slide-side step-onward" },
         onward
           ? button(onward, goOn, { icon: ArrowRight, className: page.quietNext ? "button quiet" : "button" })
-          : button(t("stepper.continue"), goOn, { icon: ArrowRight, iconOnly: true, className: "icon-button step-arrow step-next" }),
+          : button(statement ?? t("stepper.continue"), goOn, { icon: ArrowRight, iconOnly: true, className: "icon-button step-arrow step-next" }),
         page.aside ?? null,
       ),
     );

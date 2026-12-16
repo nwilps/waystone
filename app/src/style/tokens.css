@@ -352,6 +352,28 @@
   /* Back hugs the card's left edge and Continue its right, or the window's sides when they sit under it. */
   --slide-back-justify: end;
   --slide-onward-justify: start;
+  /*
+   * The closing slide's statement (Noah, 2026-12-15): Literata, large, above
+   * the arrow in the column right of the card, clear of the card's edge and
+   * just above the arrow at the column's middle. It reaches past the column,
+   * so it shrinks with the room left to the window's right edge: the
+   * width it can have (its widest line, an indent of one em, is about 6.2 em),
+   * or the column's own when the card has narrowed.
+   */
+  --size-statement: calc(64 * var(--unit));
+  --size-statement-fit: min(
+    var(--size-statement),
+    max(50vw - 416 * var(--unit), 140 * var(--unit)) / 6.2
+  );
+  --line-statement: 1;
+  --indent-statement: 1em;
+  --space-statement-inset: calc(28 * var(--unit));
+  --space-statement-above: calc(var(--size-step-arrow) / 2 + var(--space-gap));
+  --height-statement: 50%;
+  --slide-statement-area: onward;
+  --slide-statement-justify: start;
+  --slide-rows-statement: var(--slide-rows);
+  --slide-areas-statement: var(--slide-areas);
 
   --height-window: 100vh;
   --height-dialog: 90vh;
@@ -519,6 +541,15 @@
     --slide-areas: "panel panel" "back onward";
     --slide-back-justify: start;
     --slide-onward-justify: end;
+    /* The statement on its own row, right over Continue, as wide as the window lets it be. */
+    --size-statement-fit: min(var(--size-statement), (100vw - 28 * var(--unit)) / 6.2);
+    --space-statement-inset: 0px;
+    --space-statement-above: 0px;
+    --height-statement: auto;
+    --slide-statement-area: statement;
+    --slide-statement-justify: end;
+    --slide-rows-statement: minmax(0, 1fr) auto auto;
+    --slide-areas-statement: "panel panel" "statement statement" "back onward";
     --space-card-large: calc(22 * var(--unit));
   }
 }

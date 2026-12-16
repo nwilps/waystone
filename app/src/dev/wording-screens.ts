@@ -80,7 +80,7 @@ export function scriptSections(kind: FlowKind, step: string): string[] {
   if (kind === "onboarding") {
     const reflect = reflectIndex(step);
     if (reflect !== null) return [];
-    if (step === "review") return ["review", "review-felt", "reveal"];
+    if (step === "review") return ["review", "reveal"];
     return [base];
   }
   const question = questionIndex(step);

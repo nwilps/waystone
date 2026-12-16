@@ -1030,6 +1030,40 @@ button.day-future {
   justify-self: var(--slide-onward-justify);
 }
 
+/*
+ * The closing slide's statement: the way on's words, large, above its arrow.
+ * Wide, its box is the column's top half, its words at the bottom, so they
+ * sit just above the arrow at the middle; narrow, a row of its own over it.
+ */
+.slide-frame:has(.step-statement) {
+  grid-template-rows: var(--slide-rows-statement);
+  grid-template-areas: var(--slide-areas-statement);
+}
+
+.step-statement {
+  grid-area: var(--slide-statement-area);
+  align-self: start;
+  justify-self: var(--slide-statement-justify);
+  height: var(--height-statement);
+  box-sizing: border-box;
+  margin: 0;
+  padding-left: var(--space-statement-inset);
+  padding-bottom: var(--space-statement-above);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-family: var(--face-reading);
+  font-size: var(--size-statement-fit);
+  line-height: var(--line-statement);
+  color: var(--colour-text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.step-statement-line + .step-statement-line {
+  padding-left: var(--indent-statement);
+}
+
 .step {
   grid-area: panel;
   max-height: 100%;

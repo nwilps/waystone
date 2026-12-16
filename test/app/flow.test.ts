@@ -168,6 +168,29 @@ const clickText = async (text: string) => {
   b.click();
   await tick();
 };
+/**
+ * A closing slide: the way on is the plain round arrow, labelled with these
+ * words, and the same words stand large above it, hidden from a screen reader
+ * that hears them on the arrow.
+ */
+const expectStatement = (words: string) => {
+  const onward = $$(".step-onward button");
+  expect(onward).toHaveLength(1);
+  expect(onward[0]!.className).toBe("icon-button step-arrow step-next");
+  expect(onward[0]!.textContent).toBe("");
+  expect(onward[0]!.getAttribute("aria-label")).toBe(words);
+  expect(onward[0]!.title).toBe(words);
+  const statement = $(".step-statement");
+  expect(statement.getAttribute("aria-hidden")).toBe("true");
+  const lines = [...statement.querySelectorAll(".step-statement-line")].map((l) => l.textContent);
+  expect(lines).toHaveLength(2);
+  expect(lines.join(" ")).toBe(words);
+};
+/** A way on with its own words keeps them, on a text button, with no statement beside it. */
+const expectTextOnward = (words: string) => {
+  expect($$(".step-onward button.button").some((b) => b.textContent?.trim() === words)).toBe(true);
+  expect($(".step-statement")).toBeNull();
+};
 const type = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) => {
   el.value = value;
   el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -823,7 +846,9 @@ describe("the interface, end to end", () => {
       expect(review).toContain(part);
     }
     expect(paper.querySelector("table")!.textContent).toContain("64");
-    expect(review).toContain(script(ONBOARDING, "review-felt").lines[0]);
+    // The way on is the arrow, its words a statement above it, and no note beside it.
+    expectStatement(onboarding("review.lay-stone"));
+    expect($(".step-review").closest(".slide-frame")!.querySelector(".step-onward .quiet")).toBeNull();
     // Never the full record: that is the file's alone.
     expect(review).not.toContain(meetings("report.full-record"));
     expect(paper.querySelector("pre")).toBeNull();
@@ -1183,6 +1208,7 @@ describe("the interface, end to end", () => {
 
     expect(step()).toBe("close");
     // If keeping the report fails, the meeting stays open and the button works again.
+    expectStatement(meetings("close.lay"));
     db.failNextFinish = "The disk is full.";
     await clickText(meetings("close.lay"));
     expect(meeting.finishedAt).toBeNull();
@@ -1271,7 +1297,9 @@ describe("the interface, end to end", () => {
     expect(step()).toBe("send-off");
     expect($("h1").textContent).toBe(script("meetings/yearly-script.txt", "send-off").heading);
     expect($(".duration").textContent).toMatch(shape(meetings("send-off.so-far")));
+    expectTextOnward(meetings("send-off.carry-on"));
     await clickText(meetings("send-off.carry-on"));
+    expectTextOnward(meetings("common.begin"));
     await clickText(meetings("common.begin"));
     expect(step()).toBe("tasks");
     type(labelled(meetings("tasks.why-label", { title: "File the taxes" })), "Done another way");
@@ -1309,6 +1337,7 @@ describe("the interface, end to end", () => {
     await clickText(CONTINUE);
     expect(db.focus.at(-1)).toMatchObject({ quarter: "2028-Q1", categoryId: null });
     expect(step()).toBe("close");
+    expectStatement(meetings("close.lay-yearly"));
     await clickText(meetings("close.lay-yearly"));
     expect($("h1").textContent).toBe(meetings("close.laid-yearly"));
     const report = db.reports.find((r: any) => r.meetingId === meeting.id);

@@ -226,7 +226,7 @@ function onboardingSection(preview: Preview): FlowSection {
       reflect !== null
         ? []
         : step === "review"
-          ? [...(script.get("review") ?? []), ...(script.get("review-felt") ?? []), ...(script.get("reveal") ?? [])]
+          ? [...(script.get("review") ?? []), ...(script.get("reveal") ?? [])]
           : script.get(sectionOf(step));
     return {
       kind: "onboarding",

@@ -140,9 +140,6 @@ If one goal matters so much that you would like it to count toward your overall 
 = Meeting report
 Here is your report, as it will be written. To change anything, go back through the meeting; then lay the first stone.
 
-[review-felt]
-Your felt scores settle when the stone is laid.
-
 [reveal]
 Here is your path, from now to 30 years out.
 The first stone is set.
