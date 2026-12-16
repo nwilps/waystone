@@ -34,14 +34,42 @@ describe("the Waystone words (ADR-0026)", () => {
     for (const step of [steps[0]!, "cairn", "review"]) expect(taughtBefore(steps, step, ["waypoint", "signal"])).toEqual(["waypoint"]);
   });
 
-  it("link each word once, in any case and with an s, the longer word first", () => {
-    expect(linkWords("Your felt score, and every felt score after it.", ["felt score", "score"])).toEqual([
+  // Invented words throughout: none of them is a Waystone word.
+  it("link every time a word appears, in any case and with an s, the longer word first", () => {
+    expect(linkWords("Your glow mark, and every glow mark after it.", ["glow mark", "mark"])).toEqual([
       "Your ",
-      { word: "felt score", text: "felt score" },
-      ", and every felt score after it.",
+      { word: "glow mark", text: "glow mark" },
+      ", and every ",
+      { word: "glow mark", text: "glow mark" },
+      " after it.",
     ]);
-    expect(linkWords("Areas and an area.", ["area"])).toEqual([{ word: "area", text: "Areas" }, " and an area."]);
-    expect(linkWords("A scoreboard.", ["score"])).toEqual(["A scoreboard."]);
+    expect(linkWords("Brooks and a brook.", ["brook"])).toEqual([{ word: "brook", text: "Brooks" }, " and a ", { word: "brook", text: "brook" }, "."]);
+    expect(linkWords("A brookside.", ["brook"])).toEqual(["A brookside."]);
     expect(linkWords("Nothing here.", [])).toEqual(["Nothing here."]);
+  });
+
+  it("find a word ending in a consonant and y as -ies, and one ending in s, x, z, ch or sh with -es", () => {
+    expect(linkWords("One zorby, two zorbies.", ["zorby"])).toEqual(["One ", { word: "zorby", text: "zorby" }, ", two ", { word: "zorby", text: "zorbies" }, "."]);
+    expect(linkWords("Zorbies first.", ["zorby"])).toEqual([{ word: "zorby", text: "Zorbies" }, " first."]);
+    // Not "zorbys", and a vowel before the y takes a plain s.
+    expect(linkWords("Zorbys.", ["zorby"])).toEqual(["Zorbys."]);
+    expect(linkWords("Two plays.", ["play"])).toEqual(["Two ", { word: "play", text: "plays" }, "."]);
+    for (const [word, plural] of [["flimbus", "flimbuses"], ["quix", "quixes"], ["glatch", "glatches"], ["frish", "frishes"]] as const) {
+      expect(linkWords(`A ${word} and ${plural}.`, [word])).toEqual(["A ", { word, text: word }, " and ", { word, text: plural }, "."]);
+    }
+  });
+
+  it("find a word of several parts joined by a hyphen, after a number, plural or capitalised", () => {
+    const words = ["glow mark"];
+    expect(linkWords("Your 7-glow mark and the 12-glow marks.", words)).toEqual([
+      "Your 7-",
+      { word: "glow mark", text: "glow mark" },
+      " and the 12-",
+      { word: "glow mark", text: "glow marks" },
+      ".",
+    ]);
+    expect(linkWords("Glow-marks, GLOW MARK.", words)).toEqual([{ word: "glow mark", text: "Glow-marks" }, ", ", { word: "glow mark", text: "GLOW MARK" }, "."]);
+    expect(linkWords("Two plum berries.", ["plum berry"])).toEqual(["Two ", { word: "plum berry", text: "plum berries" }, "."]);
+    expect(linkWords("A glowing mark.", words)).toEqual(["A glowing mark."]);
   });
 });

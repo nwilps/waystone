@@ -20,7 +20,7 @@ import { arrowMove, enterMove, plainEnter, type KeyTarget } from "../logic/keys.
 import { button, fill, h, note } from "../ui/dom.ts";
 import { slideIn, type Travel } from "../ui/motion.ts";
 import { scrollChevrons } from "../ui/scroll-chevrons.ts";
-import { linked } from "../ui/term.ts";
+import { keepLinked } from "../ui/term.ts";
 
 const t = copyFrom("interface/shared.txt");
 
@@ -161,10 +161,12 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
       "article",
       { class: `step step-${step.replace(/:.*/, "")} panel` },
       page.heading ? h("h1", {}, page.heading) : null,
-      (page.lines ?? []).map((line) => h("p", { class: "script" }, linked(line, words))),
+      (page.lines ?? []).map((line) => h("p", { class: "script" }, line)),
       page.body,
       problem.element,
     );
+    // Every Waystone word on the card is linked, its heading, questions and labels too, as the card draws.
+    keepLinked(article, words);
     // Back and Continue sit outside the card, so they never scroll away with it.
     // Plain, they are arrows only; a Continue with its own words keeps them.
     const onward = page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : null);

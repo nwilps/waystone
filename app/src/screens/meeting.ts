@@ -288,7 +288,7 @@ async function feltAreasPage(context: Context, onward: () => Promise<void>): Pro
       if (!area) return { body: [h("p", { class: "quiet" }, t("felt-categories.none"))] };
       const field = feltField(context, await feltState(context), "category", area.id, t("common.how-felt", { name: area.name }), true);
       return {
-        body: [h("p", { class: "progress" }, t("common.area-progress", { number: index + 1, count: areas.length })), h("h2", {}, area.name), field.element],
+        body: [h("p", { class: "progress" }, t("common.area-progress", { number: index + 1, count: areas.length })), h("h2", { "data-own": true }, area.name), field.element],
         save: field.save,
         ready: async () => (field.value() === null ? t("common.move-slider") : null),
       };
@@ -317,8 +317,8 @@ async function feltGoalsPage(context: Context, onward: () => Promise<void>): Pro
       return {
         body: [
           h("p", { class: "progress" }, t("common.area-progress", { number: index + 1, count: areas.length })),
-          h("h2", {}, area.name),
-          h("ul", { class: "felt-list" }, fields.map((f) => h("li", {}, h("span", { class: "felt-name" }, f.name), f.field.element))),
+          h("h2", { "data-own": true }, area.name),
+          h("ul", { class: "felt-list" }, fields.map((f) => h("li", {}, h("span", { class: "felt-name", "data-own": true }, f.name), f.field.element))),
         ],
         save: async () => void (await Promise.all(fields.map((f) => f.field.save()))),
         ready: async () => (fields.every((f) => f.field.value() !== null) ? null : t("felt-goals.move-sliders")),
@@ -372,7 +372,7 @@ function beatRow(beat: Beat): HTMLElement {
   return h(
     "li",
     { class: `reveal-row reveal-${beat.kind}` },
-    h("span", { class: "reveal-name" }, beat.kind === "goal" && beat.area ? h("span", { class: "entry-detail" }, `${beat.area} · `) : null, beat.name),
+    h("span", { class: "reveal-name", "data-own": true }, beat.kind === "goal" && beat.area ? h("span", { class: "entry-detail" }, `${beat.area} · `) : null, beat.name),
     h("span", { class: "reveal-felt" }, h("span", { class: "chips-label" }, t("reveal.felt")), shown(beat.felt)),
     h("span", { class: "reveal-tracked" }, h("span", { class: "chips-label" }, t("reveal.tracked")), shown(beat.tracked)),
     h("span", { class: "reveal-words" }, beat.words),
@@ -449,7 +449,7 @@ async function tasksPage(context: Context): Promise<Page> {
       { class: "task-decision" },
       h(
         "span",
-        {},
+        { "data-own": true },
         r.version.title,
         h("span", { class: "entry-detail" }, ` ${area ? latest(area)?.name ?? "" : ""}${r.version.dueOn ? t("tasks.due", { date: nearDate(r.version.dueOn, currentDay()) }) : ""}`),
       ),
@@ -509,7 +509,7 @@ async function targetsPage(context: Context): Promise<Page> {
     const element = h(
       "section",
       { class: "review-section" },
-      h("h3", {}, r.version.name),
+      h("h3", { "data-own": true }, r.version.name),
       growth ? h("p", {}, growth) : null,
       h("p", { class: "quiet" }, t("targets.aiming", { target: r.before })),
       h("div", { class: "field stacked" }, h("span", {}, t("targets.question", { target: r.before })), segmented(t("targets.question", { target: r.before }), options, target, (picked) => ((target = picked), say()))),

@@ -18,6 +18,17 @@ The room is the part of the panel that shows and the window; when the panel is t
 the window alone (`logic/tip-place.ts`, tested at every edge and corner). Scrolling or resizing
 closes it; the pointer may move onto it without closing it.
 
+**Where a Waystone word is underlined** (Noah, 2026-12-16, after finding "memory" and "year mark"
+without their reminders): everywhere on a meeting's or the onboarding's card, not only in its script
+lines: the heading, the questions, the follow-ups' and fields' labels, the chips, the report's
+headings. Every time the word appears, not only the first time on a line, in any letter case,
+singular or plural ("memories" too), and with its parts joined by a hyphen ("10-year mark",
+`linkWords` in `logic/glossary.ts`). Never inside anything pressed, typed in, slid or picked (a
+button, a field, a slider, a dropdown, a choice's card), and never in the user's own words where
+they are shown (marked `data-own`; on the report's paper, everything but its headings). Waystone's
+own words are still never underlined before the screen that teaches them, nor on it but where
+`LINKED_WHERE_TAUGHT` says so.
+
 ## No scroll bars, and chevrons instead
 
 No scroll bar is drawn anywhere (`app.css`); the wheel, a trackpad and the keys scroll as before. A
@@ -50,5 +61,4 @@ section at the end of `content/glossary.txt`, in its existing format.
 A word made this way has no screen to teach it, so it is underlined everywhere from then on, the
 onboarding included. Waystone's own words are listed in `logic/glossary.ts` (`TAUGHT_ON`, and
 `TAUGHT_AFTER_ONBOARDING` for Signal); any other word in the glossary is one made in Edit words. The
-file's format doesn't change. Words are underlined where Waystone underlines them today: in a
-meeting's and the onboarding's script lines.
+file's format doesn't change. Words are underlined wherever Waystone's own are (above).

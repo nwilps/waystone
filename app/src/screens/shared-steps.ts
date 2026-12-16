@@ -32,7 +32,7 @@ export const currentText = (items: readonly TrajectoryItem[], kind: Mark) => mar
 
 /** What the step above said, so each step down works backward from it (ADR-0012). */
 export function quoted(label: string, text: string): HTMLElement | null {
-  return text ? h("blockquote", { class: "above" }, h("span", { class: "chips-label" }, label), h("p", {}, text)) : null;
+  return text ? h("blockquote", { class: "above" }, h("span", { class: "chips-label" }, label), h("p", { "data-own": true }, text)) : null;
 }
 
 /** Where a change is being made: its date, and at a meeting, the meeting. */
@@ -239,6 +239,6 @@ export async function stonesStep(client: Client, stage: StoneStage, where: Where
 export function stoneList(items: readonly TrajectoryItem[], stage: StoneStage): HTMLElement {
   const stones = stonesOf(items, stage);
   const list = h("ul", { class: "plan-list" });
-  fill(list, stones.length === 0 ? h("li", { class: "quiet" }, t("stones.none")) : stones.map((s) => h("li", {}, latest(s)!.text)));
+  fill(list, stones.length === 0 ? h("li", { class: "quiet" }, t("stones.none")) : stones.map((s) => h("li", { "data-own": true }, latest(s)!.text)));
   return list;
 }

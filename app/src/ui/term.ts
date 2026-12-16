@@ -127,15 +127,56 @@ export function term(text: string, word: string): HTMLElement {
   element.addEventListener("focus", () => show(element));
   element.addEventListener("blur", hide);
   // A tap shows it too; tapping anywhere else takes the focus, and closes it.
-  element.addEventListener("click", () => show(element));
+  // In a field's label, the tap is the word's alone: it doesn't move to the field.
+  element.addEventListener("click", (event) => {
+    if (element.closest("label")) event.preventDefault();
+    show(element);
+  });
   element.addEventListener("keydown", (event) => {
     if (event.key === "Escape") hide();
   });
   return element;
 }
 
-/** A line of words with the given Waystone words linked. */
-export function linked(text: string, words: readonly string[]): (Node | string)[] {
+/**
+ * Where a Waystone word is never linked: anything pressed, typed in, slid or
+ * picked (a button, a field, a slider, a dropdown, a choice's card), a
+ * reminder's own card, what a screen reader is not to hear, and the user's
+ * own words, marked `data-own` where they are shown.
+ */
+const UNLINKED =
+  "button, a, input, textarea, select, option, svg, [contenteditable], [role=slider], [role=option], [role=listbox], [role=radio], [role=checkbox], [role=button], [role=menuitem], [role=img], [aria-hidden=true], .term, .term-tip, .felt-slider, .dropdown, [data-own]";
+
+const unlinked = (parent: Element) => parent.closest(UNLINKED) !== null || parent.closest("label")?.querySelector("input[type=radio], input[type=checkbox]") != null;
+
+/** Links the given Waystone words in every line of words under `root`, wherever they may be linked. */
+export function linkWithin(root: Node, words: readonly string[]): void {
   const known = glossary();
-  return linkWords(text, words.filter((w) => known.has(w))).map((piece) => (typeof piece === "string" ? piece : term(piece.text, piece.word)));
+  const usable = words.filter((w) => known.has(w));
+  if (usable.length === 0) return;
+  const found: Text[] = [];
+  if (root instanceof Text) found.push(root);
+  else if (root instanceof Element || root instanceof DocumentFragment) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) found.push(n as Text);
+  }
+  for (const node of found) {
+    if (!node.parentElement || unlinked(node.parentElement)) continue;
+    const pieces = linkWords(node.data, usable);
+    if (pieces.every((p) => typeof p === "string")) continue;
+    node.replaceWith(...pieces.map((piece) => (typeof piece === "string" ? piece : term(piece.text, piece.word))));
+  }
+}
+
+/**
+ * Keeps the given Waystone words linked under `root` as it draws: now, and in
+ * whatever is added later (a step's next page, a line said on Continue). The
+ * first pass waits for the paper's own watchers (Edit words' marks) to run.
+ */
+export function keepLinked(root: Element, words: readonly string[]): void {
+  if (words.length === 0) return;
+  queueMicrotask(() => linkWithin(root, words));
+  new MutationObserver((records) => {
+    for (const r of records) for (const n of r.addedNodes) if (n.isConnected && !(n instanceof Element && n.classList.contains("term"))) linkWithin(n, words);
+  }).observe(root, { subtree: true, childList: true });
 }
