@@ -1,5 +1,5 @@
 /**
- * DEV-TOOLS (ADR-0027): the wording editor's model of a content file, and
+ * DEV-TOOLS (ADR-0027): Edit words' model of a content file, and
  * its saving. Temporary. Pure: no DOM.
  *
  * A file is kept as its lines, each with its own line end, so writing it back
@@ -25,17 +25,6 @@ export function kindOf(path: string): FileKind | null {
   if (path.endsWith("script.txt")) return "script";
   if (/(prompts|questionnaire|pool)\.txt$/.test(path)) return "prompts";
   return null;
-}
-
-/** What a file is, in a few plain words. */
-export function fileWords(path: string): string {
-  const kind = kindOf(path);
-  if (kind === "script") return "What Waystone says at each moment";
-  if (kind === "prompts") return path.endsWith("pool.txt") ? "The question pool, drawn at random" : path.endsWith("questionnaire.txt") ? "The questionnaire, always asked" : "The reflections, in order";
-  if (kind === "glossary") return "The Waystone words and their reminders";
-  if (kind === "nudges") return "The memory prompts' nudges";
-  if (kind === "copy") return "The interface's own words: labels, buttons, hints";
-  return "";
 }
 
 /** The `{placeholders}` each script's words can use: the ones its screen fills in. */
@@ -93,16 +82,6 @@ export interface Entry {
   /** The first line of words in its section. */
   readonly first: boolean;
 }
-
-export const ROLE_WORDS: Readonly<Record<Role, string>> = {
-  heading: "Heading",
-  paragraph: "Paragraph",
-  question: "Question",
-  "follow-up": "Follow-up",
-  reminder: "Reminder",
-  nudge: "Nudge",
-  words: "Words",
-};
 
 const FOLLOW_UP = /^\+\s+/;
 const isSkipped = (trimmed: string) => trimmed === "" || trimmed.startsWith("#");
@@ -237,7 +216,7 @@ export function correct(kind: FileKind, doc: Doc): void {
  */
 export function applyEdits(path: string, text: string, edits: ReadonlyMap<number, string>): Saved {
   const kind = kindOf(path);
-  if (!kind) return { problem: { path, line: 0, message: `${path} isn't a file the wording editor knows how to read.` } };
+  if (!kind) return { problem: { path, line: 0, message: `${path} isn't a file Edit words knows how to read.` } };
   const entries = new Map(entriesOf(path, text).map((e) => [e.line, e]));
   const doc = splitDoc(text);
   const lines = [...edits.keys()].sort((a, b) => a - b);

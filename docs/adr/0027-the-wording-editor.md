@@ -4,6 +4,9 @@
 interface's own words now live in `content/interface/`) and to ADR-0022 (a third dev tool, removed
 with the others).*
 
+*Removed by ADR-0033 (2026-12-16): the wording editor is gone, and Edit words writes the change
+list's flags. The change list, its format and the shell's two commands stay.*
+
 *ADR-0029 adds Edit words, changing words where they stand, and upgrades this editor's list as its
 fallback: plain-English places, a search, the preview's outline, and an Advanced section. Saving
 no longer makes the dev server load the paper again.*

@@ -32,7 +32,7 @@ export async function renderFlowMap(root: HTMLElement, client: Client, onBack: (
   let chosen = chosenAt ?? previewIndex(options, profile!.faith, profile!.tradition, TRADITIONS);
   const problem = note();
   problem.say(message);
-  // Screens flagged in the wording editor's change list carry a marker (ADR-0027).
+  // Screens flagged in the change list carry a marker (ADR-0027).
   const changes = await client.devReadContent(CHANGE_LIST_PATH).then(parseChangeList, () => emptyChangeList());
   const select = h("select", { "aria-label": "Questions for" }, options.map((o, i) => h("option", { value: String(i), selected: i === chosen }, o.label)));
   const sections = h("div", { class: "dev-flow-sections" });

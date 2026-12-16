@@ -7,7 +7,7 @@
  * four zero-width characters and every mark is a format character that
  * neither `trim()` nor `\s` touches, so the parsers read a marked file just
  * as they read the plain one. Marks are only ever added in a dev build, with
- * Edit words (or the wording editor's preview) on, and are taken off again
+ * Edit words on, and are taken off again
  * before anything reaches the paper or the shell.
  *
  * Questions and nudges are never marked: saved answers are found again by

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearFlag, emptyChangeList, flagOf, flagProblem, flagWords, moveCard, parseChangeList, removeCard, saveCard, serialiseChangeList, setFlag } from "../../../app/src/dev/changes.ts";
+import { clearFlag, emptyChangeList, flagOf, flagWords, parseChangeList, serialiseChangeList, setFlag } from "../../../app/src/dev/changes.ts";
 
 // DEV-TOOLS (ADR-0027): the change list, temporary. Invented example notes only.
 const flagged = () =>
@@ -11,7 +11,7 @@ const card = { title: "Read more", group: "goal-kinds", icon: "book-open", descr
 
 describe("the change list", () => {
   it("writes one section per flagged screen and per card, and reads it back the same", () => {
-    const list = saveCard(flagged(), null, card);
+    const list = { ...flagged(), cards: [{ ...card, extra: [] }] };
     const text = serialiseChangeList(list);
     expect(text).toContain("## Flagged screens\n\n### onboarding/levels\n- Action: merge\n- With: onboarding/levels-intro\n- Screen: Levels\n- Note: Say it once.\n  Then move on.\n- Date: 2026-12-11\n");
     expect(text).toContain("### quarterly/tasks\n- Action: move\n- To: after quarterly/reveal\n");
@@ -80,24 +80,8 @@ describe("the change list", () => {
     expect(serialiseChangeList(list)).not.toContain("onboarding/levels");
   });
 
-  it("says what a flag is, and what it still needs", () => {
+  it("says what a flag is", () => {
     expect(flagWords(flagOf(flagged(), "onboarding/levels")!)).toBe("Merge with onboarding/levels-intro");
     expect(flagWords(flagOf(flagged(), "quarterly/tasks")!)).toBe("Move after quarterly/reveal");
-    expect(flagProblem({ action: "merge", with: null, to: null, note: "" })).toMatch(/merge it with/);
-    expect(flagProblem({ action: "move", with: null, to: null, note: "" })).toMatch(/where it should go/);
-    expect(flagProblem({ action: "change", with: null, to: null, note: " " })).toMatch(/in the note/);
-    expect(flagProblem({ action: "delete", with: null, to: null, note: "" })).toBeNull();
-  });
-
-  it("edits, reorders and removes mockup cards", () => {
-    let list = saveCard(saveCard(emptyChangeList(), null, card), null, { ...card, title: "Cook at home", icon: "chef-hat" });
-    list = saveCard(list, 0, { ...card, description: "Any book counts." });
-    expect(list.cards.map((c) => c.description)).toEqual(["Any book counts.", card.description]);
-    list = moveCard(list, 1, -1);
-    expect(list.cards.map((c) => c.title)).toEqual(["Cook at home", "Read more"]);
-    expect(moveCard(list, 0, -1)).toBe(list);
-    list = removeCard(list, 0);
-    expect(list.cards.map((c) => c.title)).toEqual(["Read more"]);
-    expect(parseChangeList(serialiseChangeList(list)).cards).toEqual(list.cards);
   });
 });

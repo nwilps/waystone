@@ -50,7 +50,7 @@ export interface FlowSection {
 /** Invented example values for the placeholders. */
 export const EXAMPLE = { name: "Sam", year: "2026", quarter: "Q1 2027" } as const;
 
-// Read when drawn, so the map (and the wording editor's preview, ADR-0027) shows the words as they are now.
+// Read when drawn, so the map shows the words as they are now.
 const prompts = (path: string) => parsePrompts(contentText(path));
 const PROMPTS = {
   get onboarding() {

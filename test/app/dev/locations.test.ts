@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guess, isAdvanced, locationOf, usesIn, useOf } from "../../../app/src/dev/locations.ts";
+import { guess, locationOf, usesIn, useOf } from "../../../app/src/dev/locations.ts";
 import { UNMARKED } from "../../../app/src/dev/marks.ts";
 import { SOURCES } from "../../../app/src/dev/sources.ts";
 import { entriesOf, kindOf, type Entry } from "../../../app/src/dev/wording.ts";
@@ -61,17 +61,6 @@ describe("where words show up", () => {
     expect(locationOf(entry("interface/meetings.txt", "report.file-yearly"), uses)).toBe("The report file's name");
     expect(locationOf(entry("onboarding/script.txt", "levels", { role: "heading" }), uses)).toMatch(/^First meeting, Levels screen, heading$/);
     expect(locationOf(entry("meetings/quarterly-pool.txt", "example", { role: "question", tags: " @spiritual" }), uses)).toMatch(/@spiritual/);
-  });
-
-  it("keeps words never shown, and words saved as data, under Advanced", () => {
-    expect(isAdvanced(entry("interface/everyday.txt", "dashboard.name-field"), uses)).toBe(true);
-    expect(isAdvanced(entry("interface/meetings.txt", "report.file-yearly"), uses)).toBe(true);
-    for (const key of UNMARKED) {
-      const [path, section] = key.split("|") as [string, string];
-      expect(isAdvanced(entry(path, section), uses), key).toBe(true);
-    }
-    expect(isAdvanced(entry("interface/everyday.txt", "dashboard.go"), uses)).toBe(false);
-    expect(isAdvanced(entry("onboarding/script.txt", "levels"), uses)).toBe(false);
   });
 
   it("gives every real line of words a place, read from the app's own code", () => {
