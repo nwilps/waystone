@@ -21,7 +21,7 @@ Waystone is your own personal cairn. Every meeting you finish, each moment of re
 Your cairn is a record of where you have been, and a marker for where you are going. Stack the stones high and you will be well on your way.
 
 [opening]
-= Your first meeting
+= Welcome to you first meeting, {name}!
 Welcome to your first meeting, {name}!
 First, you will reflect on {year}: a few small questions, answered from memory, about the moments that mattered. Looking back is often the best way to give clarity to the path ahead.
 Each of those questions is a reflection: something to answer slowly, in writing. There are no right answers, nothing is graded, and everything saves as you type.
@@ -87,7 +87,7 @@ Where would you like to be, for that vision to be well on its way?
 
 [toward-five]
 = Toward 5 years
-5 years is close enough to plan for, and far enough to change a great deal.
+The hill is close enough to plan for, and far enough to change a great deal.
 Read your 10-year mark again, then ask: what would I need to have done by 5 years to be halfway there? Think of things you could point to: a skill learned, a move made, a habit that stuck.
 Picture something you could really reach, if you stretched. Be as precise as you are able.
 
@@ -120,7 +120,7 @@ One goal an area is plenty to start. An area can have none, and simply be watche
 
 [focus]
 = The quarter's focus (optional)
-If one area needs a little extra push this quarter, you can make it your focus. If you do, that area will count more toward you final score this quarter. This is a great way to light a fire under you.
+If one area needs a little extra push this quarter, you can make it your focus. If you do, that area will count more toward your score this quarter. This is a great way to light a fire under you.
 If nothing stands out, leave it. Most quarters don't need one.
 
 [order]
