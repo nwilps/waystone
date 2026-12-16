@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the window may do: the core defaults and nothing more. The database is opened by the shell, not by the webview: the webview reaches it only through the app's own typed commands, and is given no file or SQL access.",
+  "description": "What the window may do: the core defaults, and close itself once what is being typed is saved (the close is held until then). The database is opened by the shell, not by the webview: the webview reaches it only through the app's own typed commands, and is given no file or SQL access. It is given none of the updater plugin's permissions: updates go through the app's own update_* commands.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-destroy"]
 }

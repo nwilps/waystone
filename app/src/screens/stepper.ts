@@ -2,6 +2,8 @@
  * The frame every meeting runs in, the onboarding included: one step on the
  * screen at a time, Back and Continue, and every step reached recorded, so an
  * unfinished meeting reopens at the exact step it was left on (ADR-0014).
+ * Closing the window saves the step on screen first, as leaving it would
+ * (`logic/saving.ts`), so it reopens with everything typed on it.
  *
  * Each step is one large card in the middle of the window, with Back and
  * Continue beside it, outside the card, so they stay where they are however
@@ -17,6 +19,7 @@ import type { Client } from "../data/client.ts";
 import type { StepReached } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { arrowMove, enterMove, plainEnter, type KeyTarget } from "../logic/keys.ts";
+import { keepUntilSaved } from "../logic/saving.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { slideIn, type Travel } from "../ui/motion.ts";
 import { scrollChevrons } from "../ui/scroll-chevrons.ts";
@@ -86,6 +89,8 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
   /** What the arrow keys do on the step on screen. */
   let keys: { article: HTMLElement; back: (() => void) | null; next: () => void } | null = null;
   let moving = false;
+  /** Stops the step on screen being saved when the window closes (`logic/saving.ts`). */
+  let forgetStep: (() => void) | null = null;
 
   const onKey = (event: KeyboardEvent) => {
     if (!screen.isConnected) return window.removeEventListener("keydown", onKey);
@@ -189,6 +194,11 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
     // The card scrolls when it must (the Meeting report slide): its chevrons say so.
     scrollChevrons(article);
     keys = { article, back: goBack, next: goOn };
+    // Closing the window saves the step on screen, as leaving it would.
+    forgetStep?.();
+    forgetStep = keepUntilSaved(async () => {
+      if (article.isConnected) await page.save?.();
+    });
     if (arrived) slideIn(article, travel);
     // DEV-TOOLS (ADR-0029): temporary.
     if (import.meta.env.DEV) devStep.current = { article, redraw: async () => (await page.save?.(), await draw(step, false)), screen: `${stepper.kind ?? "meeting"}/${step}`, name: page.heading ?? null };

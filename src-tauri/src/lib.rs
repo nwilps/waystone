@@ -4,7 +4,9 @@
 //! opens the database in the platform's app-data folder, backs it up and
 //! brings its schema up to date (ADR-0001, ADR-0003, ADR-0014). The webview
 //! reaches no files or SQL of its own: it calls the typed commands in
-//! `commands.rs`.
+//! `commands.rs`. The updater plugin is registered, but **nothing reaches the
+//! network until someone clicks Settings' check for updates** (`updates.rs`).
+//! Nothing in `setup` touches it.
 
 pub mod backup;
 pub mod commands;
@@ -16,6 +18,8 @@ pub mod dev_wording;
 pub mod reports;
 pub mod store;
 pub mod styles;
+#[cfg(desktop)]
+pub mod updates;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -31,8 +35,14 @@ pub struct Database {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    // Registered so its configuration (the endpoint and the public key in
+    // `tauri.conf.json`) is read, and inert: only the `update_*` commands use it.
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default());
+    builder
         .setup(|app| {
             // The local folder, not the roaming one: on Windows a roaming
             // profile would copy the database between machines behind the
@@ -109,6 +119,14 @@ pub fn run() {
             commands::write_report_again,
             commands::back_up,
             commands::open_data_folder,
+            #[cfg(desktop)]
+            updates::get_update_status,
+            #[cfg(desktop)]
+            updates::update_check,
+            #[cfg(desktop)]
+            updates::update_download,
+            #[cfg(desktop)]
+            updates::update_install,
             // DEV-TOOLS (ADR-0022): temporary; remove with src/dev.rs.
             dev::dev_status,
             dev::dev_reset_current_meeting,

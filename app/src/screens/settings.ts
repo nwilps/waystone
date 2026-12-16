@@ -1,18 +1,21 @@
 /**
  * Settings (ADR-0015): your name and birthday, the faith and spirituality
  * preference (ADR-0021), light or dark (docs/design/visual-pass.md), your areas, goals and Signals,
- * where reports are written (ADR-0002), and the backups (ADR-0001, ADR-0014).
+ * where reports are written (ADR-0002), the backups (ADR-0001, ADR-0014), and
+ * updates, checked for only when asked (ADR-0034).
  *
  * Goals change here like anywhere: a dated new version, with a reason the
  * next report will show (ADR-0005). Nothing is deleted; a goal you stop
  * tracking is retired, with why.
  */
-import { Archive, FolderOpen, RotateCcw } from "lucide";
+import { Archive, Download, FolderOpen, RefreshCw, RotateCcw } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { devSettingsSection } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import { copyFrom } from "../logic/copy.ts";
 import { backupWords } from "../logic/notices.ts";
+import { saveEverything } from "../logic/saving.ts";
+import { canCheck, canUpdate, createUpdates, updateLine, type UpdaterClient } from "../logic/updates.ts";
 import { APPEARANCES, appearanceOf, type Appearance } from "../logic/theme.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
@@ -29,16 +32,18 @@ export function settingsDialog(client: Client, today: Day, onboarded: boolean, o
   const looks = h("section", { class: "settings-section" });
   const reports = h("section", { class: "settings-section" });
   const backups = h("section", { class: "settings-section" });
+  const updates = h("section", { class: "settings-section" });
   // Areas, goals and Signals are first set up at the first meeting.
   const plan = onboarded
     ? planEditor({ client, today })
     : h("section", { class: "settings-section" }, h("h3", {}, t("settings.plan")), h("p", { class: "quiet" }, t("settings.plan-none")));
-  dialog.body.append(you, looks, plan, reports, backups);
+  dialog.body.append(you, looks, plan, reports, backups, updates);
   dialog.body.append(devSettingsSection(client, today, dialog.close)); // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
   void drawYou(client, you);
   void drawAppearance(client, looks);
   void drawReports(client, reports);
   void drawBackups(client, backups, today);
+  drawUpdates(client, updates);
 }
 
 async function drawYou(client: Client, section: HTMLElement): Promise<void> {
@@ -174,4 +179,29 @@ async function drawBackups(client: Client, section: HTMLElement, today: Day): Pr
     confirm,
     problem.element,
   );
+}
+
+/**
+ * This copy's version, and two icon buttons: check for updates, and, once one
+ * is found, install it. Nothing goes online until the first is pressed.
+ */
+export function drawUpdates(client: UpdaterClient, section: HTMLElement, saveFirst: () => Promise<number> = saveEverything): void {
+  const updates = createUpdates({ client, saveFirst });
+  const line = h("span", { role: "status" });
+  const check = button(t("settings.update-check"), () => void updates.check(), { icon: RefreshCw, iconOnly: true, className: "icon-button" });
+  const slot = h("span", { class: "update-install" });
+  const draw = () => {
+    const view = updates.view();
+    line.textContent = updateLine(view);
+    check.disabled = !canCheck(view);
+    const version = view.status?.version;
+    slot.replaceChildren(
+      canUpdate(view) && version !== undefined
+        ? button(t("settings.update-install", { version }), () => void updates.update(), { icon: Download, iconOnly: true, className: "icon-button" })
+        : "",
+    );
+  };
+  const stop = updates.listen(() => (section.isConnected ? draw() : stop()));
+  fill(section, h("h3", {}, t("settings.updates")), h("p", { class: "plan-item" }, line, h("span", { class: "actions" }, check, slot)));
+  void updates.refresh();
 }

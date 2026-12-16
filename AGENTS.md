@@ -19,8 +19,9 @@ goal's target from where you start with a quarterly check, optional screens to o
 elevate one, and merged screens; and the first visual pass (ADR-0030, spec in
 `docs/design/visual-pass.md`): light and dark, the two bundled faces, cards on a topographic map, the
 dashboard as cards, meeting slides with arrow keys, gentle motion, and its later rounds (hover and focus as a soft fill,
-never a ring, and none on a slider; one hand-drawn cairn at every size; hand-drawn pictures in `ui/sketch.ts`; Waystone's own dropdowns in `ui/dropdown.ts`). The Past view lists the stones and the memories and can write a report again;
-charts, the cairn history, Signals notes and time capsules are not started.
+never a ring, and none on a slider; one hand-drawn cairn at every size; hand-drawn pictures in `ui/sketch.ts`; Waystone's own dropdowns in `ui/dropdown.ts`). The Past view lists the stones and the memories and can write a report again. Updates, checked
+for and installed only when asked, with a backup before every install, and the release workflow for
+Windows, macOS and Linux (ADR-0034, `docs/RELEASING.md`). Charts, the cairn history, Signals notes and time capsules are not started.
 Don't build ahead of the design.
 
 ## The decisions
@@ -49,6 +50,8 @@ Don't build ahead of the design.
   faces, cards, the dashboard's cards and pills, meeting slides and their arrow keys, motion), 0031
   (preview a date, temporary and dev mode only: `currentDay()` in `app/src/logic/today.ts` is the
   only clock for today, and while a day is previewed the data client refuses every write).
+- Releases: 0034 (updates only when asked, a backup before every install, saving on close, the
+  release workflow; how to release in `docs/RELEASING.md`, where the data lives there too).
 
 A new decision gets a new ADR, numbered next, saying who decided it and when. An ADR that changes an
 earlier one says so at its top, and the earlier one gets a line pointing at it.
@@ -73,6 +76,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   Don't build on them; they are to be deleted.
 - `npm run app:build:linux` — the `.deb` and the AppImage, the AppImage made to run on Wayland and
   checked (`docs/BUILDING.md`).
+- A release: a `v*` tag runs `.github/workflows/release.yml` (`docs/RELEASING.md`). Agents never
+  push tags.
 - `npm test` — every TypeScript test (`vitest run`).
 - `npm run typecheck` — `tsc --noEmit`.
 - `cd src-tauri && cargo test` — the shell: migrations, the data commands' logic, backups.
@@ -88,7 +93,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     growth in `rating-goals.ts`, the load check with its tunable thresholds in `load.ts`, the typed birth date,
     which Waystone words are taught where (`glossary.ts`); who is asked which tagged question, in
     `faith.ts`; light and dark (`theme.ts`); the meeting's arrow keys (`keys.ts`); felt drafts and the slider's words (`felt.ts`), memory prompts and the memory of
-    the day (`memories.ts`), active time (`time.ts`), the trajectory by area (`trajectory.ts`); for
+    the day (`memories.ts`), active time (`time.ts`), what is still unsaved when the window closes (`saving.ts`), the update
+    store (`updates.ts`), the trajectory by area (`trajectory.ts`); for
     meetings:
     availability windows and missed meetings, the question draw, the reveal's staging in
     `reveal.ts`, task review, period scores and the report's Markdown in `report.ts`, its
@@ -129,7 +135,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 - `src-tauri/` — the Rust shell. `src/database.rs` opens the database and applies migrations;
   `src/store.rs` is every read and write, `src/commands.rs` wraps each as a typed Tauri command,
   `src/styles.rs` checks tracking-style settings, `src/backup.rs` makes and restores backups and
-  the zip, `src/reports.rs` writes reports out safely (temp file and rename, never over a file).
+  the zip, `src/reports.rs` writes reports out safely (temp file and rename, never over a file),
+  `src/updates.rs` checks for, fetches and installs updates when asked, after a backup (ADR-0034).
 - `src-tauri/migrations/` — the schema, as numbered SQL files. Applied by Rust; the same files are
   tested from Node's built-in SQLite in `test/db/`.
 - `scripts/` — the Linux build (`build-linux.sh`) and the AppImage's change to the Tauri 2.13

@@ -316,6 +316,21 @@ export interface Backup {
   readonly madeAt: string | null;
 }
 
+/** Where an update stands (`src-tauri/src/updates.rs`, ADR-0034). */
+export interface UpdateStatus {
+  /** This copy's version. */
+  readonly current: string;
+  readonly state: "unchecked" | "checking" | "up-to-date" | "available" | "downloading" | "ready" | "installing" | "failed";
+  /** The newer version, once a check has found one. */
+  readonly version?: string;
+  /** How much of it has arrived, while downloading, when the server says how big it is. */
+  readonly percent?: number;
+  /** Which step failed, when `state` is "failed". "backup": the data couldn't be copied aside, so nothing was installed. */
+  readonly failed?: "check" | "download" | "backup" | "install";
+  /** Whether this copy can replace itself: not a `.deb`, and not a build that was never bundled. */
+  readonly installable: boolean;
+}
+
 export interface MeetingState {
   readonly meeting: Meeting;
   readonly steps: readonly StepReached[];

@@ -138,6 +138,13 @@ export function createClient(send: Invoke = tauriInvoke) {
       invoke<T.ReportWrite>("save_report", { meetingId, fileName, markdown }),
     writeReportAgain: (meetingId: string) => invoke<T.ReportWrite>("write_report_again", { meetingId }),
 
+    // Updates (ADR-0034): only `getUpdateStatus` runs without a click, and it never goes online.
+    getUpdateStatus: () => invoke<T.UpdateStatus>("get_update_status"),
+    updateCheck: () => invoke<T.UpdateStatus>("update_check"),
+    updateDownload: () => invoke<T.UpdateStatus>("update_download"),
+    /** Backs the data up, then installs and restarts. Does not come back when it works. */
+    updateInstall: () => invoke<void>("update_install"),
+
     // DEV-TOOLS (ADR-0022): temporary; remove with app/src/dev/. Every one
     // but devStatus refuses unless Waystone runs with npm run app:dev.
     devStatus: () => invoke<DevStatus>("dev_status"),

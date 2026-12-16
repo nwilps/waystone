@@ -2,6 +2,7 @@
  * A few helpers for building the interface with plain DOM: no framework.
  */
 import { createElement, type IconNode } from "lucide";
+import { keepUntilSaved } from "../logic/saving.ts";
 
 type Child = Node | string | null | undefined | false;
 type Attributes = Record<string, string | number | boolean | null | undefined | EventListener>;
@@ -76,11 +77,16 @@ export function note(): { element: HTMLElement; say: (text: string | null) => vo
   return { element, say: (text) => (element.textContent = text ?? "") };
 }
 
-/** Runs `save` after typing pauses, and at once when the field is left. */
+/**
+ * Runs `save` after typing pauses, and at once when the field is left. While
+ * something is unsaved it is kept in `logic/saving.ts` too, so closing the
+ * window saves it first.
+ */
 export function autosave<V>(save: (value: V) => Promise<unknown>, delay = 400): { change: (value: V) => void; flush: () => Promise<void> } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: { value: V } | undefined;
   let chain: Promise<unknown> = Promise.resolve();
+  let forget: (() => void) | null = null;
   const flush = async () => {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
@@ -89,10 +95,15 @@ export function autosave<V>(save: (value: V) => Promise<unknown>, delay = 400): 
     pending = undefined;
     chain = chain.then(() => save(value)).catch(() => undefined);
     await chain;
+    if (!pending && forget) {
+      forget();
+      forget = null;
+    }
   };
   return {
     change: (value) => {
       pending = { value };
+      forget ??= keepUntilSaved(flush);
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(() => void flush(), delay);
     },

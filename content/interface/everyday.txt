@@ -356,6 +356,56 @@ Backups
 [settings.no-backups]
 No copies yet. One is made each day you open Waystone.
 
+# ---- updates (ADR-0034): only when asked; the data is backed up before anything is installed
+
+[settings.updates]
+Updates
+
+[settings.update-current]
+Version {version}
+
+[settings.update-check]
+Check for updates
+
+[settings.update-checking]
+Checking…
+
+[settings.update-none]
+Version {version} is the newest.
+
+[settings.update-offline]
+Couldn't check just now. Are you online?
+
+[settings.update-available]
+Version {version} is ready. Your data is backed up before it installs.
+
+[settings.update-install]
+Install version {version}
+
+[settings.update-downloading]
+Downloading…
+
+[settings.update-downloading-percent]
+Downloading… {percent}%
+
+[settings.update-installing]
+Backing up your data, then restarting…
+
+[settings.update-download-failed]
+Couldn't download the update. Try again in a moment.
+
+[settings.update-backup-failed]
+Your data couldn't be backed up, so nothing was installed.
+
+[settings.update-install-failed]
+Couldn't install the update. Your data is as it was.
+
+[settings.update-save-failed]
+Something you typed couldn't be saved, so nothing was installed.
+
+[settings.update-by-hand]
+Version {version} is out. Download it from the releases page.
+
 # ---- preview a date (ADR-0031): dev mode only, temporary, while the goals haven't started
 
 [dev.preview]

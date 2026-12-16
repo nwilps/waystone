@@ -313,7 +313,8 @@ textarea.writing {
   padding: var(--space-tight) var(--space-small);
 }
 
-.button:disabled {
+.button:disabled,
+.icon-button:disabled {
   opacity: var(--opacity-disabled);
   cursor: default;
 }

@@ -2,7 +2,8 @@
 
 *Decided 2026-12-08 with Noah. Amended by ADR-0003; automatic backups are added by ADR-0014. "Never
 reads a report back" is relaxed by ADR-0032: reports now carry a full record for a later import (not
-built).*
+built). ADR-0034: an update never reaches the app-data folder, and the data is backed up before one
+installs.*
 
 Waystone's working data (meeting answers, the daily log, categories, goals, the trajectory,
 settings, time-capsule questions, which questions have been drawn) lives in the platform's normal

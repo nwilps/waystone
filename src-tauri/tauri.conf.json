@@ -32,5 +32,11 @@
     "category": "Productivity",
     "shortDescription": "A local-first life review application.",
     "longDescription": "Waystone walks you through yearly and quarterly reviews of your life, tracks your goals day by day, and writes each meeting out as a Markdown report you keep."
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/nwilps/waystone/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlGNjhBRTFBQjk0QkQ0MzYKUldRMjFFdTVHcTVvbjduUE9KYUZhalBtbUptTnlkOHYwZmZVK3VDL0l2TmJqYjhlUis4K3dmSVgK"
+    }
   }
 }

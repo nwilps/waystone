@@ -231,4 +231,34 @@ mod tests {
         assert!(again.backup_problem.is_some());
         std::fs::remove_dir_all(folder).unwrap();
     }
+
+    #[test]
+    fn a_fresh_install_holds_nothing_but_its_own_device_id() {
+        // What a first launch makes, through the same `open` the shell calls:
+        // no example data, no dev data, nothing seeded but the device's ID.
+        let folder =
+            std::env::temp_dir().join(format!("waystone-test-fresh-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let connection = open(&folder.join(FILE_NAME)).unwrap().connection;
+        let tables: Vec<String> = connection
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert!(tables.len() > 10, "{tables:?}");
+        for table in tables {
+            let rows: i64 = connection
+                .query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |row| row.get(0))
+                .unwrap();
+            let expected = match table.as_str() {
+                "this_device" => 1,
+                "schema_migrations" => MIGRATIONS.len() as i64,
+                _ => 0,
+            };
+            assert_eq!(rows, expected, "{table}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }

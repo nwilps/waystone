@@ -1,0 +1,194 @@
+# A release: Waystone built for Windows, macOS and Linux, with the signed
+# files the in-app updater reads, put in a DRAFT release on GitHub. Nothing is
+# published until Noah publishes the draft by hand. See docs/RELEASING.md.
+#
+# - Pushing a tag `v0.1.0` (the version in tauri.conf.json) makes the draft.
+#   It needs the two TAURI_SIGNING_* secrets, and stops before building
+#   without them.
+# - A pull request that changes the build, or a run by hand (Actions ▸
+#   Release ▸ Run workflow, once this file is on main), is a proof build: the
+#   same three builds, kept as the run's artifacts. No tag, no release,
+#   nothing published. Without the secrets the updater's files are left out
+#   (tauri.proof.conf.json); with them they are signed, as for a release.
+#
+# Modelled on Write-ist's release workflow. The Windows installer and the Mac
+# app are not code-signed, so SmartScreen and Gatekeeper warn on the first
+# install (docs/installing-the-beta.md). The updater's files ARE signed.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - src-tauri/**
+      - scripts/**
+      - package.json
+      - package-lock.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Before anything is built: on a tag, both secrets are there and the tag is
+  # the app's version. Each fails with a plain message rather than half a release.
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      signed: ${{ steps.secrets.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The signing secrets are set
+        id: secrets
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          missing=()
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then missing+=(TAURI_SIGNING_PRIVATE_KEY); fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then missing+=(TAURI_SIGNING_PRIVATE_KEY_PASSWORD); fi
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            for name in "${missing[@]}"; do
+              echo "::error::The secret $name is missing. Add it under Settings > Secrets and variables > Actions; see docs/RELEASING.md, step 1. Nothing was built or published."
+            done
+            exit 1
+          fi
+          echo "::notice::No signing key here, so this is a proof build: the three apps without the updater's files, kept as this run's artifacts. Nothing is published."
+          echo "signed=false" >> "$GITHUB_OUTPUT"
+
+      - name: The tag is the app's version
+        if: github.event_name == 'push'
+        run: |
+          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::The tag ${GITHUB_REF_NAME} does not match the app's version ${version} (src-tauri/tauri.conf.json). Tag v${version}, or bump the version first; see docs/RELEASING.md, step 2."
+            exit 1
+          fi
+
+  build:
+    needs: preflight
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The AppImage, built as scripts/build-linux.sh builds it: on Ubuntu
+          # 24.04 with dconf's settings backend, the tools changed by
+          # `appimage-wayland.sh prepare` in Waystone's own tools folder, and
+          # checked after (docs/BUILDING.md, "The AppImage on Wayland").
+          - platform: ubuntu-24.04
+            artifact: waystone-linux-appimage
+            args: --bundles appimage --config src-tauri/tauri.appimage.conf.json
+            files: src-tauri/target/release/bundle/appimage/*.AppImage
+          # The NSIS installer, for the one user: no administrator password.
+          - platform: windows-latest
+            artifact: waystone-windows
+            args: --bundles nsis
+            files: src-tauri/target/release/bundle/nsis/*-setup.exe
+          # One app for Apple Silicon and Intel.
+          - platform: macos-latest
+            artifact: waystone-macos-universal
+            args: --target universal-apple-darwin --bundles app,dmg
+            files: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    env:
+      LINUX_PACKAGES: >-
+        libwebkit2gtk-4.1-dev
+        libjavascriptcoregtk-4.1-dev
+        libsoup-3.0-dev
+        libgtk-3-dev
+        librsvg2-dev
+        patchelf
+        dconf-gsettings-backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: WebKitGTK and its dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          printf '%s\n' \
+            'Acquire::Retries "5";' \
+            'Acquire::http::Timeout "30";' \
+            'Acquire::https::Timeout "30";' \
+            | sudo tee /etc/apt/apt.conf.d/80-retries
+          for attempt in 1 2 3; do
+            if sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES; then
+              exit 0
+            fi
+            echo "::warning::apt attempt $attempt failed; retrying"
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin, x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - name: The AppImage chooses Wayland or X11, and carries no libwayland
+        if: runner.os == 'Linux'
+        run: scripts/appimage-wayland.sh prepare
+
+      # A tag: a draft release named for it, with latest.json for the updater.
+      # Otherwise no tag and no release name, so the action only builds.
+      - name: Build
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tauriScript: npx tauri
+          args: ${{ matrix.args }} --config ${{ needs.preflight.outputs.signed == 'true' && 'src-tauri/tauri.release.conf.json' || 'src-tauri/tauri.proof.conf.json' }}
+          tagName: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          releaseName: ${{ github.event_name == 'push' && format('Waystone {0}', github.ref_name) || '' }}
+          releaseBody: "A draft. Check the files, write the notes, then publish. See docs/RELEASING.md."
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+
+      - name: The AppImage built chooses Wayland or X11
+        if: runner.os == 'Linux'
+        run: |
+          shopt -s nullglob
+          built=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          if [ "${#built[@]}" -ne 1 ]; then
+            echo "::error::Expected one AppImage, found ${#built[@]}."
+            exit 1
+          fi
+          scripts/appimage-wayland.sh check "${built[0]}"
+
+      - name: Keep the proof build's app
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 14
