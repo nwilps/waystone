@@ -36,7 +36,6 @@ Think of a moment from this year that has stuck with you. Please describe it.
 [body]
 Think back to a day this year where you were the most physically active. What did you do that day?
 + How did you feel as that day came to an end?
-+ Only if you'd like: was there a day your body needed more care than it got? What might have helped?
 
 [work]
 How has your day-to-day changed over the year, if it has changed at all?
@@ -52,12 +51,10 @@ Looking back on the year, how well did you look after your money?
 What surprising thing did you learn about someone close to you?
 + Has this changed how you feel about them?
 + Why do you think it surprised you?
-+ What do you miss about them?
 
 [home]
 Where did you feel most at home this year? (Your actual home is vaild, but a home away from home might give you more insight)
 + What does it mean for someplace to feel like home at all?
-+ Was there somewhere other than your home that gave you that feeling, even for an afternoon? What was it about that place?
 
 [play]
 When did you lose track of time this year: making something, playing, or learning something new?

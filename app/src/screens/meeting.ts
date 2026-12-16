@@ -147,6 +147,12 @@ function script(context: Context, section: string): string[] {
   return parseScript(contentText(`meetings/${slot.kind}-script.txt`), fill).get(section) ?? [];
 }
 
+/** A moment's words for its page, its `= ` line as the heading if it has one. */
+function scripted(context: Context, section: string): { heading?: string; lines: string[] } {
+  const { heading, lines } = headed(script(context, section));
+  return heading === undefined ? { lines } : { heading, lines };
+}
+
 async function pageFor(step: string, context: Context, goTo: (step: string) => Promise<void>): Promise<Page> {
   const { client, meeting, slot } = context;
   const index = questionIndex(step);
@@ -164,7 +170,7 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
   const onward = (name: string) => () => goTo(nextStep(context.steps, name) ?? name);
   switch (step) {
     case "opening":
-      return { lines: script(context, "opening"), body: [cairn(slot.kind === "yearly" ? 3 : 1)], nextText: t("common.begin") };
+      return { ...scripted(context, "opening"), body: [cairn(slot.kind === "yearly" ? 3 : 1)], nextText: t("common.begin") };
     case "felt-overall":
       return feltOverallPage(context);
     case "felt-categories":
@@ -188,18 +194,19 @@ async function pageFor(step: string, context: Context, goTo: (step: string) => P
       };
     }
     case "day-two":
-      return { lines: script(context, "day-two"), body: [], nextText: t("common.begin") };
+      return { ...scripted(context, "day-two"), body: [], nextText: t("common.begin") };
     case "tasks":
       return tasksPage(context);
     case "targets":
       return targetsPage(context);
     case "changes":
-      return { lines: script(context, "changes"), body: [planEditor({ client, today: context.today, meeting: { id: meeting.id, planStart: slot.planStart, planQuarter: slot.planQuarter } })] };
+      return { ...scripted(context, "changes"), body: [planEditor({ client, today: context.today, meeting: { id: meeting.id, planStart: slot.planStart, planQuarter: slot.planQuarter } })] };
     case "vision":
     case "ten-year":
     case "five-year": {
       const areas: AreaLine[] = activeItems(await client.listCategories(), slot.planStart).map(({ item, version }) => ({ id: item.id, name: version.name, level: version.level }));
-      return trajectoryStep(client, step, where, undefined, script(context, step), ageLine(context, step), areas);
+      const { heading, lines } = headed(script(context, step));
+      return trajectoryStep(client, step, where, heading, lines, ageLine(context, step), areas);
     }
     case "stones-far":
     case "stones-near": {
@@ -258,7 +265,7 @@ function feltField(context: Context, state: Awaited<ReturnType<typeof feltState>
 async function feltOverallPage(context: Context): Promise<Page> {
   const field = feltField(context, await feltState(context), "overall", null, t("common.how-felt", { name: context.slot.label }), false);
   return {
-    lines: script(context, "felt-overall"),
+    ...scripted(context, "felt-overall"),
     body: [field.element],
     save: field.save,
     ready: async () => (field.value() === null ? t("common.move-slider") : null),
@@ -288,7 +295,7 @@ async function feltAreasPage(context: Context, onward: () => Promise<void>): Pro
     },
     onward,
   });
-  return { ...page, lines: script(context, "felt-categories") };
+  return { ...page, ...scripted(context, "felt-categories") };
 }
 
 /** Each area's goals on its page. */
@@ -319,7 +326,7 @@ async function feltGoalsPage(context: Context, onward: () => Promise<void>): Pro
     },
     onward,
   });
-  return { ...page, lines: script(context, "felt-goals") };
+  return { ...page, ...scripted(context, "felt-goals") };
 }
 
 /**
@@ -400,7 +407,7 @@ async function revealPage(context: Context): Promise<Page> {
   };
   if (seen) for (const beat of beats) list.append(beatRow(beat));
   return {
-    lines: script(context, "reveal"),
+    ...scripted(context, "reveal"),
     body: [list, seen ? null : rest],
     shown: () => {
       if (!seen) timer = setTimeout(play, beats[0]?.pause ?? 0);
@@ -459,7 +466,7 @@ async function tasksPage(context: Context): Promise<Page> {
   };
   await draw();
   return {
-    lines: script(context, "tasks"),
+    ...scripted(context, "tasks"),
     body: [list],
     ready: async () => (allDecided(tasksToReview(await client.listTasks(), slot.reviewQuarters, meeting.id)) ? null : t("tasks.undecided")),
   };
@@ -538,7 +545,7 @@ async function focusPage(context: Context): Promise<Page> {
   let picked: string | undefined = chosen ? chosen.categoryId ?? "" : undefined;
   const why = h("input", { type: "text", class: "wide", "aria-label": t("focus.why-label"), placeholder: t("focus.why-placeholder"), value: chosen?.reason ?? "" });
   return {
-    lines: script(context, "focus"),
+    ...scripted(context, "focus"),
     body: [segmented(t("focus.label", { quarter: quarterLabel(slot.planQuarter) }), options, picked, (id) => (picked = id)), h("label", { class: "field" }, t("common.why") + " ", why)],
     save: async () => {
       if (picked === undefined || (picked && !why.value.trim())) return;

@@ -22,21 +22,17 @@ Your cairn is a record of where you have been, and a marker for where you are go
 
 [opening]
 = Welcome to you first meeting, {name}!
-Welcome to your first meeting, {name}!
 First, you will reflect on {year}: a few small questions, answered from memory, about the moments that mattered. Looking back is often the best way to give clarity to the path ahead.
 Each of those questions is a reflection: something to answer slowly, in writing. There are no right answers, nothing is graded, and everything saves as you type.
 Then, you will look ahead: what matters to you, where you would like to be, and the first few steps toward it.
-Halfway there is a natural place to rest, if you would like to split it over two days. This meeting lays the first stone on your cairn.
 
 [memory]
 Describe one memory from {year} in a single sentence.
 
 [felt]
 = How {year} felt
-One more thing before the halfway point: how did {year} feel, as a whole?
 This is a felt score. It comes from instinct, not from adding things up. Move the slider until it sits where the year felt, and let go.
 At later meetings, Waystone sets what you tracked beside how things felt. The gap between the two is often the most interesting part.
-You can change it until you lay your first stone.
 
 [halfway]
 = Halfway
@@ -48,12 +44,10 @@ Click next if you are ready to dive into: the areas of your life, your long-term
 = Areas
 An area is a part of your life you want to look after: your health, your work, the people close to you.
 Waystone gathers your goals by area. It can also simply watch an area that has no goals yet, and that is fine.
-Four to six is a good place to start. You can add more at any meeting.
 
 [categories]
 = Your areas
 Let's find the natural areas to organise your life into. Think about where you have the most room to grow.
-Not every area needs a goal to start. You can watch an area for a season, and see how it goes.
 
 [category-felt]
 Before you plan anything: how did {year} feel in this part of your life?
@@ -116,7 +110,6 @@ A goal is something you would like to do in {next-year}, clear enough to keep tr
 In Waystone, each goal lives in one of your areas. As the weeks go by you check in on it, a few seconds at a time, and at each quarterly meeting it shapes that area's score. A score of 100 means you did all you set out to do.
 Between meetings the scores stay out of sight. At the meeting you say how things felt first, and only then does Waystone show what you tracked.
 Next, you will go area by area. For each goal you write one sentence, then pick how it is tracked from a few cards.
-One goal an area is plenty to start. An area can have none, and simply be watched.
 
 [focus]
 = The quarter's focus (optional)
