@@ -31,6 +31,13 @@ export function dayMonth(day: Day): string {
   return `${monthName(month)} ${ordinal(date)}`;
 }
 
+/** "Feb. 10th", "May 3rd": the month cut to three letters, with a full stop where it was cut. */
+export function shortDayMonth(day: Day): string {
+  const { month, date } = parts(day);
+  const name = monthName(month);
+  return `${name.length > 3 ? `${name.slice(0, 3)}.` : name} ${ordinal(date)}`;
+}
+
 /** "December 30th–31st", or "December 24th" for one day. Across a month's end, both months. */
 export function dayMonthRange(start: Day, end: Day): string {
   if (start === end) return dayMonth(start);

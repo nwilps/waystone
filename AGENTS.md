@@ -9,7 +9,8 @@ SQLite database with its migrations, typed data commands, automatic backups and 
 guided goals, load check and review of ADR-0018), missed meetings waiting until held or skipped
 (ADR-0019), the
 dashboard (ADR-0015), the quarterly and yearly meetings with the felt-vs-tracked reveal
-(ADR-0010), the Markdown reports (ADR-0002, ADR-0013), the onboarding's start-small tone (ADR-0020),
+(ADR-0010), the Markdown reports (ADR-0002, ADR-0013) in the master layout with Suggestions, a full
+record for a later import (no importer yet) and the Meeting report slide (ADR-0032), the onboarding's start-small tone (ADR-0020),
 the faith and spirituality preference (ADR-0021), and the onboarding redesigned after its dry run
 (ADR-0026): felt scores set at one calm moment on a slider (ADR-0023), memory prompts, the memory of
 the day and the memories pool (ADR-0024), and the trajectory by area with stepping stones in two
@@ -27,7 +28,8 @@ Don't build ahead of the design.
 **`docs/adr/` is the source of truth.** ADR-0001 to ADR-0016 restate the decisions made with Noah on
 2026-12-08; later ones are dated in their own text. Read the ADRs your work touches, not all of them:
 
-- Data and storage: 0001 (where data lives), 0002 (reports), 0003 (SQLite, check-ins as entries),
+- Data and storage: 0001 (where data lives), 0002 (reports), 0032 (the report's layout, its
+  Suggestions and full record, and the Meeting report slide), 0003 (SQLite, check-ins as entries),
   0005 (dated history), 0014 (saving, crashes and backups), 0024 (memories, with or without a
   meeting), 0025 (the trajectory by area, stones by stage).
 - Content: 0004 (meeting scripts and the question pool), 0021 (the faith preference and the
@@ -38,7 +40,7 @@ Don't build ahead of the design.
   missing days), 0008 (qualitative), 0009 (1–10 goals and Signals), 0011 (tasks).
 - What the user sees, and when: 0010 (the blind felt score), 0023 (felt scores set at one calm
   moment, on a slider), 0012 (onboarding), 0026 (the onboarding redesigned), 0013 (what a
-  report contains), 0015 (app layout), 0016 (smaller decisions: backfill, trajectory, day end,
+  report contains, changed by 0032), 0015 (app layout), 0016 (smaller decisions: backfill, trajectory, day end,
   name and birthday, and more), 0017 (a fresh install opens on the dashboard), 0018 (the
   onboarding's guided goals, load check and review), 0019 (a missed meeting waits), 0020 (the
   onboarding starts small: one goal an area, or none, watched), 0028 (the onboarding's second
@@ -88,7 +90,10 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     the day (`memories.ts`), active time (`time.ts`), the trajectory by area (`trajectory.ts`); for
     meetings:
     availability windows and missed meetings, the question draw, the reveal's staging in
-    `reveal.ts`, task review, period scores and the report's Markdown in `report.ts`). No DOM;
+    `reveal.ts`, task review, period scores and the report's Markdown in `report.ts`, its
+    Suggestions in `report-suggestions.ts`, its full record in `full-record.ts` (format in
+    `docs/report-record.md`), and the report's Markdown read for the Meeting report slide in
+    `markdown.ts`, drawn by `ui/markdown.ts`). No DOM;
     unit-tested in `test/app/logic/`.
   - `src/screens/` and `src/ui/` — the screens, and the small pieces they share. Every meeting,
     the onboarding included, runs in `stepper.ts`; steps both use are in `shared-steps.ts`. A step

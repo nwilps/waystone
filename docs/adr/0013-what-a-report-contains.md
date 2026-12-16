@@ -1,6 +1,8 @@
 # What a report contains
 
-*Decided 2026-12-08 with Noah. Fills in ADR-0002.*
+*Decided 2026-12-08 with Noah. Fills in ADR-0002. Changed by ADR-0032: the master layout, Gap and
+Suggestions, changes split by when they were made, and a full record at the end, raw daily data
+included, so "Left out" below no longer holds.*
 
 A report reads like a record of the meeting, top to bottom:
 

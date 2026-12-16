@@ -48,4 +48,5 @@ Anything to change for {next-quarter}? Areas, levels, goals, targets. Each chang
 Pick one area to lead {next-quarter}, if one should.
 
 [close]
+= Meeting report
 That's the meeting. Lay the stone, and Waystone writes it out as your report.

@@ -5,7 +5,7 @@ import { fieldsOf, headed, parsePrompts, parseScript } from "../../app/src/logic
 import { copyFrom } from "../../app/src/logic/copy.ts";
 import { dayMonth, longDate } from "../../app/src/logic/dates-format.ts";
 import { forPreference } from "../../app/src/logic/faith.ts";
-import { whatHundredMeans } from "../../app/src/logic/guided-goals.ts";
+import { feltDraftText, readFeltDraft } from "../../app/src/logic/felt.ts";
 import { areaCount, goalsAcross } from "../../app/src/logic/load.ts";
 import { MEMORY } from "../../app/src/logic/memories.ts";
 
@@ -167,6 +167,20 @@ const clickText = async (text: string) => {
   if (!b) throw new Error(`no button "${text}" in: ${document.body.textContent?.slice(0, 400)}`);
   b.click();
   await tick();
+};
+/** A closing slide: the way on is the plain round arrow, Continue, as on every other step, with no words beside it. */
+const expectPlainArrow = () => {
+  const onward = $$(".step-onward button");
+  expect(onward).toHaveLength(1);
+  expect(onward[0]!.className).toBe("icon-button step-arrow step-next");
+  expect(onward[0]!.textContent).toBe("");
+  expect(onward[0]!.getAttribute("aria-label")).toBe(CONTINUE);
+  expect(onward[0]!.title).toBe(CONTINUE);
+  expect(document.querySelector(".step-statement")).toBeNull();
+};
+/** A way on with its own words keeps them, on a text button. */
+const expectTextOnward = (words: string) => {
+  expect($$(".step-onward button.button").some((b) => b.textContent?.trim() === words)).toBe(true);
 };
 const type = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) => {
   el.value = value;
@@ -811,45 +825,37 @@ describe("the interface, end to end", () => {
     expect($$(".step-load .actions button, .step-load .step-onward button").filter((b) => b.textContent !== "")).toHaveLength(0);
     await clickText(CONTINUE);
 
-    // The review: plain Edit buttons whose names say what they edit; Areas and Levels apart.
+    // The Meeting report (ADR-0032): the report as it will be written, with nothing to change on it.
     expect(step()).toBe("review");
-    const edits = $$(".step-review .edit-link");
-    const editOf = (key: string, fill: Record<string, string> = {}) => onboarding("review.edit-label", { what: onboarding(key, fill) });
-    expect(edits.every((b) => b.textContent!.trim() === onboarding("review.edit"))).toBe(true);
-    expect(edits.map((b) => b.getAttribute("aria-label"))).toEqual(expect.arrayContaining([
-      editOf("review.edit-areas"), editOf("review.edit-levels"), editOf("review.edit-each-area-felt"), editOf("review.edit-felt"), editOf("review.edit-vision"), editOf("review.edit-goals-for", { area: "Body" }),
-    ]));
-    // The whole slide: the card, and the line beside Continue.
+    expect($("h1").textContent).toBe(script(ONBOARDING, "review").heading);
+    expect($$(".step-review .edit-link")).toHaveLength(0);
+    const paper = $(".step-review .report-paper");
+    expect(paper.querySelector("h2")!.textContent).toBe(meetings("report.title-yearly", { label: "2026" }));
     const review = $(".step-review").closest(".slide-frame")!.textContent!;
-    const deepWork = whatHundredMeans("Deep work", { config: { style: "frequency", times: 3, per: "week" } });
-    for (const part of ["Sam", `Career Core, ${onboarding("review.is-focus")}`, "A quiet house by the sea", "Ten", "Five", "Move to the coast", "Learn to sail", "Save a deposit", onboarding("review.goals-for", { year: 2027 }), "Deep work", deepWork, `${HIGH}: Deep work`, `${LOW}: Extra 3`, onboarding("review.none-elevated")]) {
+    // The felt scores still drafts, as they stand; the trajectory and the plan.
+    for (const part of [meetings("report.felt-only"), "A quiet house by the sea", "Ten", "Five", "Move to the coast", "Learn to sail", "Save a deposit", "Deep work", meetings("report.watching")]) {
       expect(review).toContain(part);
     }
-    expect(review).toContain(`Housekeeping, ${watching}`);
-    expect(review).toContain(onboarding("review.no-goals", { watching }));
-    expect(review).toContain(script(ONBOARDING, "review-felt").lines[0]);
-    expect(review).not.toMatch(/NaN|undefined/);
+    expect(paper.querySelector("table")!.textContent).toContain("64");
+    // The way on is the plain arrow, and no note beside it.
+    expectPlainArrow();
+    expect($(".step-review").closest(".slide-frame")!.querySelector(".step-onward .quiet")).toBeNull();
+    // Never the full record: that is the file's alone.
+    expect(review).not.toContain(meetings("report.full-record"));
+    expect(paper.querySelector("pre")).toBeNull();
+    expect(review).not.toMatch(/NaN|undefined|\*\*/);
     expect(review).not.toContain(everyday("check-in.signals"));
-    // Felt scores can still change, right up to the stone.
-    await clickText(editOf("review.edit-felt"));
-    expect(step()).toBe("felt");
-    expect($(".led-number").textContent).toBe("64");
-    $("[role='slider']").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    await clickText(BACK_TO_REVIEW);
-    expect(step()).toBe("review");
-    await clickText(editOf("review.edit-goals-for", { area: "Body" }));
-    expect($(".paged h2").textContent).toBe("Body");
-    for (const extra of ["Extra 1", "Extra 2", "Extra 3", "Extra 4"]) await clickText(onboarding("common.remove", { what: extra }));
-    await clickText(BACK_TO_REVIEW);
-    expect($(".step-review").textContent).not.toContain("Extra");
-    await clickText(editOf("review.edit-vision"));
-    type(labelled<HTMLTextAreaElement>(shared("trajectory.vision")), "A quiet house by the sea, near friends");
-    await clickText(BACK_TO_REVIEW);
-    expect($(".step-review").textContent).toContain("A quiet house by the sea, near friends");
-    expect($$("button").some((b) => b.textContent === BACK_TO_REVIEW)).toBe(false);
+    // To change something, the user goes back through the meeting; here, the changes made there.
+    const overallDraft = readFeltDraft(db.drafts["felt:m:overall"])!;
+    handlers.save_draft!({ key: "felt:m:overall", text: feltDraftText({ ...overallDraft, score: 65 }) });
+    for (const g of db.goals.filter((x: any) => x.versions.at(-1).name.startsWith("Extra"))) {
+      handlers.save_goal_version!({ input: { ...g.versions.at(-1), goalId: g.id, effectiveOn: "2027-01-01", retired: true, reason: null, meetingId: null } });
+    }
+    const visionItem = db.trajectory.find((i: any) => i.kind === "vision" && !i.categoryId);
+    handlers.save_trajectory_version!({ input: { itemId: visionItem.id, kind: "vision", text: "A quiet house by the sea, near friends", effectiveOn: "2027-01-01" } });
     // A vision line kept for an area before marks were one field (2026-12-14): it still reaches the report.
     handlers.save_trajectory_version!({ input: { itemId: null, kind: "vision", categoryId: db.categories[0].id, text: "Work I'm proud of, on my own terms", effectiveOn: "2027-01-01" } });
-    await clickText(onboarding("review.lay-stone"));
+    await clickText(CONTINUE);
 
     // The stone sets the felt scores for good (ADR-0023), then the report is kept.
     expect(db.meeting.finishedAt).not.toBeNull();
@@ -862,19 +868,23 @@ describe("the interface, end to end", () => {
     const md = db.reports[0].markdown;
     expect(md).toContain(`# ${meetings("report.title-yearly", { label: "2026" })}`);
     expect(md).toContain(meetings("report.felt-only"));
-    expect(md).toContain(`| **${meetings("report.overall")}** | 65 |`);
-    expect(md).toContain("| Housekeeping | 55 | Fine |");
+    expect(md).toContain(`| **${meetings("report.overall")}** | **65** |`);
+    expect(md).toContain(`**${meetings("report.vision")}**  \n*"A quiet house by the sea, near friends"*`);
+    expect(md).toContain(`### Housekeeping\n\n| | ${meetings("report.col-felt")} |\n|---|---:|\n| **Housekeeping** | **55** |\n\n*${meetings("report.felt-note", { note: "Fine" })}*`);
+    // The slide showed everything above the full record; the file holds the record too.
+    expect(md).toContain(`## ${meetings("report.full-record")}\n\n\`\`\`text\nSam · born 1990-04-12`);
     // Each follow-up sits under its own question.
     const [q, f, next] = [fieldsOf(reflections[0]!)[0]!, fieldsOf(reflections[0]!)[1]!, fieldsOf(reflections[1]!)[0]!].map((t) => md.indexOf(`**${t}**`));
     expect(q).toBeGreaterThan(0);
     expect(q < f! && f! < next!).toBe(true);
     for (const field of fieldsOf(reflections.find((p) => p.tags.includes("faith:christian"))!)) expect(md).toContain(field);
-    expect(md).toContain(`**${meetings("report.memories-year", { year: 2026 })}**\n\n- A long lunch by the lake`);
-    expect(md).toContain("  - Career: Work I'm proud of, on my own terms");
-    expect(md).toContain(`- **${meetings("report.stones-far")}**\n  - Move to the coast`);
+    expect(md).toContain(`**${meetings("report.memories-year", { year: 2026 })}**\n\n> A long lunch by the lake`);
+    // Area marks are no longer part of the design (ADR-0032).
+    expect(md).not.toContain("Work I'm proud of, on my own terms");
+    expect(md).toContain(`**${meetings("report.ten-year")}**  \n*"Ten"*\n\n> **${meetings("report.stones-far")}**\n>\n> - *Move to the coast*`);
     expect(md).toContain(`**Housekeeping** (Important)\n\n- ${meetings("report.watching")}`);
     expect(md).not.toContain("Gym");
-    expect(md).not.toContain("1990");
+    expect(md.slice(0, md.indexOf(meetings("report.full-record")))).not.toContain("1990");
     expect(md).not.toMatch(/NaN|@spiritual|@faith/);
     await clickText(shared("stone.back-to-dashboard"));
     expect(document.body.textContent).toContain(everyday("check-in.goals-start", { date: longDate("2027-01-01") }));
@@ -1189,14 +1199,15 @@ describe("the interface, end to end", () => {
 
     expect(step()).toBe("close");
     // If keeping the report fails, the meeting stays open and the button works again.
+    expectPlainArrow();
     db.failNextFinish = "The disk is full.";
-    await clickText(meetings("close.lay"));
+    await clickText(CONTINUE);
     expect(meeting.finishedAt).toBeNull();
     expect(db.reports.some((r: any) => r.meetingId === meeting.id)).toBe(false);
     expect($(".step > .note").textContent).toContain("The disk is full.");
     // The folder can't take the file: Waystone's copy is kept, and it says so quietly.
     db.folderProblem = "The file couldn't be written (no space left).";
-    await clickText(meetings("close.lay"));
+    await clickText(CONTINUE);
     db.folderProblem = null;
     expect(meeting.finishedAt).not.toBeNull();
     expect($("h1").textContent).toBe(meetings("close.laid"));
@@ -1205,17 +1216,26 @@ describe("the interface, end to end", () => {
     const report = db.reports.find((r: any) => r.meetingId === meeting.id);
     expect(report.fileName).toBe(`${meetings("report.file-quarterly", { date: "2027-03-24", label: "Q1 2027" })}.md`);
     expect(report.markdown).toContain(`# ${meetings("report.title-quarterly", { label: "Q1 2027" })}`);
-    expect(report.markdown).toContain(`| **${meetings("report.overall")}** | 70 |`);
-    expect(report.markdown).toContain(`| Housekeeping | 60 | – | ${meetings("reveal.watched")} |`);
+    expect(report.markdown).toContain(`| **${meetings("report.overall")}** | **70** |`);
+    // A watched area: no tracked score and no gap, never an error (ADR-0020).
+    expect(report.markdown).toContain("| **Housekeeping** | **60** | **–** |  |  |");
     expect(report.markdown).not.toMatch(/NaN/);
     expect(report.markdown).toContain("Answer 1");
     // The meeting's memory, under the year the meeting looked back on (ADR-0024).
-    expect(report.markdown).toContain(`**${meetings("report.memories-year", { year: 2027 })}**\n\n- A long walk on the first warm day`);
-    expect(report.markdown).toContain(`${meetings("report.changed", { name: "Career", on: "29 Mar", parts: meetings("report.renamed", { name: "Craft" }) })}: It is more than the job`);
-    expect(report.markdown).toContain(`${meetings("report.task-carried", { title: "File the taxes", quarter: "Q2 2027" })}: Waiting on a form`);
+    expect(report.markdown).toContain(`**${meetings("report.memories-year", { year: 2027 })}**\n\n> A long walk on the first warm day`);
+    // Changes made in the meeting, each its own quote block with its details and reason.
+    const inMeeting = report.markdown.slice(report.markdown.indexOf(`### ${meetings("report.in-meeting")}`));
+    expect(inMeeting).toContain(`> **${meetings("report.change-area-changed", { on: "Mar. 29th" })}** Craft\n>\n> - **${meetings("report.detail-name")}** Career → Craft\n> - *"It is more than the job"*`);
+    expect(inMeeting).toContain(`> **${meetings("report.change-task-carried", { on: "Mar. 24th" })}** File the taxes (Craft)\n>\n> - **${meetings("report.detail-to")}** Q2 2027\n> - *"Waiting on a form"*`);
+    // The full record, last: the setup, the scores and the daily log.
+    const record = report.markdown.slice(report.markdown.indexOf(`## ${meetings("report.full-record")}`));
+    expect(record).toMatch(/\nMeeting: quarterly Q1 2027 · 2027-01-04 to 2027-03-24 · started 2027-03-24 /);
+    expect(record).toContain("\nDaily log, 4 Jan to 24 Mar.");
+    expect(record).toMatch(/\nDeep work +·2·+\n/);
+    expect(report.markdown.trimEnd().endsWith("```")).toBe(true);
     expect(report.markdown).toContain(meetings("report.focus", { focus: "**Body**" }));
     expect(report.markdown).not.toContain(meetings("report.elevated"));
-    expect(report.markdown).not.toMatch(/1990|04-12|12 April/);
+    expect(report.markdown.slice(0, report.markdown.indexOf(meetings("report.full-record")))).not.toMatch(/1990|04-12|12 April/);
     await clickText(shared("stone.back-to-dashboard"));
     expect($(".countdown").textContent).toBe(countdown(91, "2027-06-23"));
   });
@@ -1268,7 +1288,9 @@ describe("the interface, end to end", () => {
     expect(step()).toBe("send-off");
     expect($("h1").textContent).toBe(script("meetings/yearly-script.txt", "send-off").heading);
     expect($(".duration").textContent).toMatch(shape(meetings("send-off.so-far")));
+    expectTextOnward(meetings("send-off.carry-on"));
     await clickText(meetings("send-off.carry-on"));
+    expectTextOnward(meetings("common.begin"));
     await clickText(meetings("common.begin"));
     expect(step()).toBe("tasks");
     type(labelled(meetings("tasks.why-label", { title: "File the taxes" })), "Done another way");
@@ -1306,15 +1328,19 @@ describe("the interface, end to end", () => {
     await clickText(CONTINUE);
     expect(db.focus.at(-1)).toMatchObject({ quarter: "2028-Q1", categoryId: null });
     expect(step()).toBe("close");
-    await clickText(meetings("close.lay-yearly"));
+    expectPlainArrow();
+    await clickText(CONTINUE);
     expect($("h1").textContent).toBe(meetings("close.laid-yearly"));
     const report = db.reports.find((r: any) => r.meetingId === meeting.id);
     expect(report.fileName).toBe(`${meetings("report.file-yearly", { date: "2027-12-30", label: "2027" })}.md`);
     expect(report.markdown).toContain(`# ${meetings("report.title-yearly", { label: "2027" })}`);
     expect(report.markdown).toContain(`*${meetings("report.kind-yearly")} · ${longDate("2027-12-30")} · ${meetings("report.age", { age: 37 })}`);
-    expect(report.markdown).toContain(`${meetings("report.task-dropped", { title: "File the taxes" })}: Done another way`);
-    expect(report.markdown).toContain(`${meetings("report.trajectory-changed", { what: meetings("report.your-vision"), text: "A quiet house by the sea, with a boat" })}: Sailing stuck`);
+    expect(report.markdown).toContain(`> **${meetings("report.change-task-dropped", { on: "Dec. 30th" })}** File the taxes (Craft)\n>\n> - *"Done another way"*`);
+    expect(report.markdown).toContain(`> **${meetings("report.change-vision-changed", { on: "Jan. 1st" })}** *"A quiet house by the sea, with a boat"*\n>\n> - *"Sailing stuck"*`);
+    expect(report.markdown).toContain(`**${meetings("report.vision")}**  \n*"A quiet house by the sea, with a boat"*`);
     expect(report.markdown).toContain("### 2028");
-    expect(report.markdown).not.toMatch(/1990|04-12|12 April/);
+    // A yearly report's daily log: one block a quarter.
+    for (const quarter of ["Q1 2027", "Q2 2027", "Q3 2027", "Q4 2027"]) expect(report.markdown).toContain(`\n${quarter}\n`);
+    expect(report.markdown.slice(0, report.markdown.indexOf(meetings("report.full-record")))).not.toMatch(/1990|04-12|12 April/);
   });
 });

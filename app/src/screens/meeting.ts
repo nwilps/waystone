@@ -46,10 +46,11 @@ import { cairn } from "../ui/cairn.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
 import { feltSlider } from "../ui/felt-slider.ts";
 import { segmented } from "../ui/inputs.ts";
+import { reportPaper } from "../ui/markdown.ts";
 import { ALL_WORDS } from "../ui/term.ts";
 import { pagedStep } from "./paged.ts";
 import { planEditor } from "./plan-editor.ts";
-import { finishWithReport, trackedAt } from "./report-writer.ts";
+import { finishWithReport, reportFor, trackedAt } from "./report-writer.ts";
 import { NUDGES, asInContent, meetingQuestions, preferenceIn } from "./questions.ts";
 import { memoryStep, stonesStep, trajectoryStep, writingStep, type AreaLine } from "./shared-steps.ts";
 import { stoneLaid } from "./stone-laid.ts";
@@ -552,13 +553,20 @@ async function focusPage(context: Context): Promise<Page> {
 
 // ---------------------------------------------------------------- the close
 
-function closePage(context: Context): Page {
+/**
+ * The Meeting report (ADR-0032): the report drawn exactly as its file will
+ * look, above its full record, with nothing to change here. Laying the stone
+ * keeps it and writes it out.
+ */
+async function closePage(context: Context): Promise<Page> {
   const { client, meeting, slot } = context;
   const yearly = slot.kind === "yearly";
+  const { heading, lines } = headed(script(context, "close"));
+  const { preview } = await reportFor(client, meeting);
   return {
-    lines: script(context, "close"),
-    body: [cairn(yearly ? 3 : 1)],
-    nextText: yearly ? t("close.lay-yearly") : t("close.lay"),
+    heading,
+    lines,
+    body: [reportPaper(preview)],
     finish: async () => {
       const finished = await finishWithReport(client, meeting);
       const minutes = activeMinutes(context.reached);

@@ -39,6 +39,12 @@ export interface TrackedGoal extends ReviewedGoal {
   readonly tracked: number | null;
   /** The real percentage, overflow kept (ADR-0007). */
   readonly actual: number | null;
+  /** Consistency and volume over the period, weighted by known days, for the styles that have them (ADR-0007, ADR-0008). */
+  readonly consistency?: number | null;
+  readonly volume?: number | null;
+  /** Days the goal was active in the period, and those with nothing logged. */
+  readonly activeDays?: number;
+  readonly missingDays?: number;
 }
 
 export interface TrackedArea {
@@ -95,7 +101,20 @@ export function trackedScores(input: {
       tasks: scored?.tasks?.score ?? null,
       goals: area.goals.map((g) => {
         const s = result.goals.get(g.id);
-        return { ...g, tracked: s?.score ?? null, actual: s?.actual ?? null };
+        const mix = (key: "consistency" | "volume") => {
+          const parts = (s?.stretches ?? []).filter((x) => x[key] !== null && x[key] !== undefined && x.knownDays > 0);
+          const known = parts.reduce((sum, x) => sum + x.knownDays, 0);
+          return known === 0 ? null : parts.reduce((sum, x) => sum + x[key]! * x.knownDays, 0) / known;
+        };
+        return {
+          ...g,
+          tracked: s?.score ?? null,
+          actual: s?.actual ?? null,
+          consistency: mix("consistency"),
+          volume: mix("volume"),
+          activeDays: (s?.stretches ?? []).reduce((sum, x) => sum + x.days.length, 0),
+          missingDays: s?.missingDays.length ?? 0,
+        };
       }),
     };
   });

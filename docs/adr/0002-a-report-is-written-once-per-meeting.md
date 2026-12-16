@@ -1,6 +1,7 @@
 # A report is written once, at the end of each meeting
 
-*Decided 2026-12-08 with Noah.*
+*Decided 2026-12-08 with Noah. Its layout, and a full record kept in every report for a later
+import, are ADR-0032.*
 
 At the end of each meeting Waystone writes one Markdown report into the folder the user chose. It is
 a dated snapshot of how the user was doing that day, and the app never rewrites it. Once written it

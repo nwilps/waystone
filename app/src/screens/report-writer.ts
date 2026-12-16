@@ -5,17 +5,19 @@
  */
 import { addDays, type Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
-import type { Category, Goal, Meeting, ReportWrite, StepReached, Task } from "../data/types.ts";
+import type { Category, FeltScore, Goal, Meeting, ReportWrite, StepReached, Task } from "../data/types.ts";
 import { ageOn } from "../logic/ages.ts";
 import { currentTask } from "../logic/check-in.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { quarterLabel, scoredUpTo, slotOf } from "../logic/meetings.ts";
 import { activeMinutes } from "../logic/time.ts";
 import { FIELD_ORDER } from "./questions.ts";
-import { markText, stonesOf, type Mark } from "../logic/trajectory.ts";
+import { markText, stonesOf } from "../logic/trajectory.ts";
 import { onboardingYears } from "../logic/onboarding.ts";
 import { asOf, isWatched, loggedBy, revealedAt, trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
-import { buildReport, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
+import { buildReportParts, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
+import { retargetOf } from "../logic/report-suggestions.ts";
+import type { RecordInput } from "../logic/full-record.ts";
 import { RATING_TARGET, growthWords, recentRatings } from "../logic/rating-goals.ts";
 import { describeConfig } from "../logic/styles.ts";
 import { currentDay, localDay } from "../logic/today.ts";
@@ -79,8 +81,20 @@ function inFieldOrder<A extends { readonly prompt: string }>(answers: readonly A
   return answers.map((a, i) => ({ a, i })).sort((x, y) => at(x.a) - at(y.a) || x.i - y.i).map((x) => x.a);
 }
 
-export async function reportFor(client: Client, meeting: Meeting): Promise<{ fileName: string; markdown: string }> {
-  const [all, state, profile, felt, answers, memories, categories, goals, signals, tasks, trajectory] = await Promise.all([
+/** "2027-03-27 09:58", in local time. */
+function localMinute(at: string): string {
+  const d = new Date(at);
+  return `${localDay(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/**
+ * A meeting's report: its file name, the whole Markdown the file holds, and
+ * `preview`, everything above the full record, for the meeting's last slide
+ * (ADR-0032). `felt` stands in for the kept felt scores while they are still
+ * drafts (the onboarding's, before its stone is laid: ADR-0023).
+ */
+export async function reportFor(client: Client, meeting: Meeting, options: { felt?: readonly FeltScore[] } = {}): Promise<{ fileName: string; markdown: string; preview: string }> {
+  const [all, state, profile, keptFelt, answers, memories, categories, goals, signals, tasks, trajectory, spots, draws] = await Promise.all([
     client.listMeetings(),
     client.getMeeting(meeting.id),
     client.getProfile(),
@@ -92,7 +106,10 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     client.listSignals(),
     client.listTasks(),
     client.listTrajectory(),
+    client.listMemorySpots(meeting.id),
+    client.listQuestionDraws(meeting.kind),
   ]);
+  const felt = options.felt ?? keptFelt;
   const frame = frameOf(meeting, all);
   const date = meeting.finishedAt ? localDay(new Date(meeting.finishedAt)) : currentDay();
   // The report is built just before the meeting is marked finished: until
@@ -104,6 +121,7 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
   const feltOf = (scope: string, id: string | null) =>
     felt.find((f) => f.scope === scope && (scope === "overall" || f.categoryId === id || f.goalId === id)) ?? null;
   let scores: ReportInput["scores"];
+  let tracked: Awaited<ReturnType<typeof trackedAt>> | null = null;
   if (frame.first) {
     // An area merged away or removed after its felt score isn't part of the plan.
     const rated = categories.filter((c) => felt.some((f) => f.categoryId === c.id) && !latest(c)?.retired);
@@ -112,16 +130,39 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
       areas: rated.map((c) => ({ name: latest(c)!.name, felt: feltOf("category", c.id)?.score ?? null, tracked: null, note: feltOf("category", c.id)?.note ?? null, goals: [] })),
     };
   } else {
-    const tracked = await trackedAt(client, meeting, state.steps, { categories, goals, tasks });
+    const scored = await trackedAt(client, meeting, state.steps, { categories, goals, tasks });
+    tracked = scored;
+    const slot = slotOf(meeting)!;
+    const periodEnd = scoredUpTo(slot, date)?.end ?? meeting.periodEnd;
+    const signalsOf = (id: string) => {
+      const goal = goals.find((g) => g.id === id);
+      if (!goal) return {};
+      const versions = [...goal.versions].sort((a, b) => (a.recordedAt < b.recordedAt ? -1 : 1));
+      const last = versions.at(-1)!;
+      const stoppedOn = last.retired && last.effectiveOn >= meeting.periodStart && last.effectiveOn <= periodEnd ? last.effectiveOn : null;
+      // A new target set in this meeting, against the one the period had.
+      const before = versions.filter((v) => v.recordedAt < meeting.startedAt && !v.retired).at(-1);
+      const after = versions.filter((v) => v.recordedAt >= meeting.startedAt && !v.retired).at(-1);
+      return { stoppedOn, config: before?.config ?? last.config, retarget: before && after ? retargetOf(before.config, after.config) : null };
+    };
     scores = {
-      overall: { felt: feltOf("overall", null)?.score ?? null, tracked: tracked.overall },
-      areas: tracked.areas.map((a) => ({
+      overall: { felt: feltOf("overall", null)?.score ?? null, tracked: scored.overall },
+      areas: scored.areas.map((a) => ({
         name: a.name,
         felt: feltOf("category", a.id)?.score ?? null,
         tracked: a.tracked,
         watched: isWatched(a),
         note: feltOf("category", a.id)?.note ?? null,
-        goals: a.goals.map((g) => ({ name: g.name, felt: feltOf("goal", g.id)?.score ?? null, tracked: g.tracked, overflow: g.actual !== null && g.actual > 100 ? Math.round(g.actual) : null })),
+        goals: a.goals.map((g) => ({
+          name: g.name,
+          felt: feltOf("goal", g.id)?.score ?? null,
+          tracked: g.tracked,
+          overflow: g.actual !== null && g.actual > 100 ? Math.round(g.actual) : null,
+          consistency: g.consistency ?? null,
+          volume: g.volume ?? null,
+          unlogged: g.activeDays ? { missing: g.missingDays ?? 0, days: g.activeDays } : null,
+          ...signalsOf(g.id),
+        })),
       })),
     };
   }
@@ -132,7 +173,7 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     .map((m) => m.finishedAt!)
     .sort()
     .at(-1);
-  const changes = frame.first || !since ? [] : describeChanges({ categories, goals, signals, tasks, trajectory }, since, until);
+  const changes = frame.first || !since ? [] : describeChanges({ categories, goals, signals, tasks, trajectory }, since, until, meeting.startedAt);
 
   // The plan: the areas, goals and tasks in effect when the next period starts.
   const planGoals = activeItems(goals, frame.planStart);
@@ -156,12 +197,38 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
         return { title: v.title, dueOn: v.dueOn, carried, addedOn: !carried && t.plannedAt === null ? t.addedOn : null };
       }),
   }));
-  const text = (kind: Mark, categoryId: string | null = null) => markText(trajectory, kind, categoryId) || null;
-  const stones = stonesOf(trajectory, "near").map((i) => latest(i)!.text);
-  const farStones = stonesOf(trajectory, "far").map((i) => latest(i)!.text);
-  const areaLines = activeItems(categories, frame.planStart)
-    .map(({ item, version }) => ({ name: version.name, vision: text("vision", item.id), tenYear: text("ten-year", item.id), fiveYear: text("five-year", item.id) }))
-    .filter((a) => a.vision || a.tenYear || a.fiveYear);
+  // The whole-life trajectory only: area marks are no longer part of the design (ADR-0032).
+  const text = (kind: "vision" | "ten-year" | "five-year") => markText(trajectory, kind) || null;
+  const stones = stonesOf(trajectory, "near").filter((i) => !i.categoryId).map((i) => latest(i)!.text);
+  const farStones = stonesOf(trajectory, "far").filter((i) => !i.categoryId).map((i) => latest(i)!.text);
+
+  // The full record (ADR-0032): everything as it stood at the meeting's end, and the days logged by then.
+  const finishedAt = meeting.finishedAt ?? new Date().toISOString();
+  const logSpan = frame.first ? null : scoredUpTo(slotOf(meeting)!, date);
+  const [logged, ratings] = logSpan ? await Promise.all([client.listCheckIns(logSpan.start, logSpan.end), client.listSignalRatings(logSpan.start, logSpan.end)]) : [[], []];
+  const drawn = draws.filter((d) => d.meetingId === meeting.id).sort((a, b) => a.position - b.position).map((d) => d.bucket);
+  const record: RecordInput = {
+    profile,
+    meeting: {
+      kind: meeting.kind,
+      label: frame.label,
+      periodStart: meeting.periodStart,
+      periodEnd: logSpan?.end ?? meeting.periodEnd,
+      started: localMinute(meeting.startedAt),
+      finished: localMinute(finishedAt),
+    },
+    categories: asOf(categories, until),
+    goals: asOf(goals, until),
+    signals: asOf(signals, until),
+    tasks: asOf(tasks, until),
+    trajectory: asOf(trajectory, until),
+    focus: focus ? { quarter: frame.planQuarter, categoryId: focus.categoryId } : null,
+    felt,
+    tracked,
+    questions: [...new Set(drawn.length > 0 ? drawn : answers.map((a) => a.bucket))],
+    nudges: [...spots].sort((a, b) => a.position - b.position).map((s) => ({ nudge: s.nudge, position: s.position })),
+    log: logSpan ? { span: logSpan, checkIns: loggedBy(logged, finishedAt), ratings: ratings.filter((r) => r.loggedAt <= finishedAt) } : null,
+  };
 
   const input: ReportInput = {
     kind: meeting.kind,
@@ -172,6 +239,7 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
     // Active time (ADR-0026). The review ends the onboarding (ADR-0018); before it, the reveal did.
     minutes: frame.first ? activeMinutes(state.steps, "review") ?? activeMinutes(state.steps, "reveal") : activeMinutes(state.steps, "close"),
     scores,
+    trajectory: { vision: text("vision"), tenYear: text("ten-year"), fiveYear: text("five-year"), stones, farStones },
     // Each follow-up beside its question, in the order the content asks them.
     answers: inFieldOrder(answers).map((a) => ({ prompt: a.prompt, answer: a.answer })),
     // Each with its stored year, so a report written later says the same.
@@ -181,10 +249,11 @@ export async function reportFor(client: Client, meeting: Meeting): Promise<{ fil
       label: frame.planLabel,
       focus: focus?.categoryId ? latest(categories.find((c) => c.id === focus.categoryId)!)?.name ?? null : null,
       areas,
-      trajectory: { vision: text("vision"), tenYear: text("ten-year"), fiveYear: text("five-year"), stones, farStones, areas: areaLines },
     },
+    record,
   };
-  return { fileName: reportFileName(input), markdown: buildReport(input) };
+  const { body, record: full } = buildReportParts(input);
+  return { fileName: reportFileName(input), markdown: body + full, preview: body };
 }
 
 /**
