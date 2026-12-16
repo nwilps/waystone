@@ -528,9 +528,6 @@ You can add more at each quarterly meeting.
 
 # ---- review
 
-[review.lay-stone]
-Lay the first stone
-
 [review.still-to-come]
 Still to come.
 

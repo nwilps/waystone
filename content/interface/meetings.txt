@@ -233,12 +233,6 @@ Say why this one, so the record shows it.
 
 # ---- close
 
-[close.lay-yearly]
-Lay this year's stone
-
-[close.lay]
-Lay the stone
-
 [close.took]
 This meeting took {duration}.
 

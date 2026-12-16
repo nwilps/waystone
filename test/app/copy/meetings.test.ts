@@ -65,8 +65,6 @@ const CASES: readonly Row[] = [
   ["common.why", {}],
   ["focus.unpicked", {}],
   ["focus.say-why", {}],
-  ["close.lay-yearly", {}],
-  ["close.lay", {}],
   ["close.took", { duration: "about an hour" }],
   ["close.laid-yearly", {}],
   ["close.laid", {}],

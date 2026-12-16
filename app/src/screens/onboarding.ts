@@ -1083,8 +1083,6 @@ async function reviewPage(context: Context): Promise<Page> {
     heading,
     lines,
     body: [reportPaper(preview)],
-    nextText: t("review.lay-stone"),
-    statement: true,
     finish: async () => {
       // Felt scores are set for good as the stone is laid (ADR-0023); then
       // the report is built and kept as the meeting finishes (ADR-0002).

@@ -114,7 +114,6 @@ const ROWS: readonly Row[] = [
   ["load.headline-good", { set: "3 goals across 3 areas" }],
   ["load.later", {}],
   // review
-  ["review.lay-stone", {}],
   ["review.still-to-come", {}],
   ["review.plan", { goals: "1 goal", areas: "1 area" }],
   ["review.plan-leading", { goals: "3 goals", areas: "2 areas", area: "Health" }],
