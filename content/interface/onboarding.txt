@@ -156,7 +156,7 @@ Add at least one area.
 What made it feel that way?
 
 [category-felt.why-question]
-What made it feel that way? (if you like)
+What made it feel that way? (optional)
 
 [category-felt.move-slider]
 Move the slider to where it felt, then let go.
@@ -479,7 +479,7 @@ Goals
 {count} Goals
 
 [load.onward]
-If you feel like that is the proper amount to carry for the next quarter, then proceed to your report by pressing next. If not, you may head back and make adjustments.
+If you feel like that is the proper amount to carry for this quarter, then proceed to your report by clicking next. If not, you may head back and make adjustments.
 
 [load.tasks-one]
 {count} one-off task

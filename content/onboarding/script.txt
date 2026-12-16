@@ -22,10 +22,10 @@ Your cairn is a record of where you have been, and a marker for where you are go
 
 [opening]
 = Your first meeting
-Welcome, {name}. This first meeting asks for some unhurried time. A few hours is about right.
-It has two halves. First, you look back at {year}: a few small questions, answered from memory, about the moments that mattered. Looking back is how you find where you are starting from, and what you have been caring about already.
+Welcome to your first meeting, {name}!
+First, you will reflect on {year}: a few small questions, answered from memory, about the moments that mattered. Looking back is often the best way to give clarity to the path ahead.
 Each of those questions is a reflection: something to answer slowly, in writing. There are no right answers, nothing is graded, and everything saves as you type.
-Then you look ahead: what matters to you, where you would like to be, and the first few steps toward it.
+Then, you will look ahead: what matters to you, where you would like to be, and the first few steps toward it.
 Halfway there is a natural place to rest, if you would like to split it over two days. This meeting lays the first stone on your cairn.
 
 [memory]
@@ -40,9 +40,9 @@ You can change it until you lay your first stone.
 
 [halfway]
 = Halfway
-You're halfway. That is the first half done: the looking back.
-This is a good moment to step away for a while. Stretch, take a walk, or sleep on it and come back tomorrow. Everything is saved, and you will pick up right here.
-The second half looks forward: the areas of your life, the direction you would like to take, and a few goals for {next-year}.
+This is the halfway point. Everything before this moment was about looking back, the next portion of this meeting is about looking forward!
+This is a good moment if you need a break. Stretch, take a walk, or sleep on it and come back tomorrow. Everything is saved, and you will pick up right here.
+Click next if you are ready to dive into: the areas of your life, your long-term direction, outlining priorities, and a few goals for {next-year}.
 
 [areas-intro]
 = Areas
@@ -59,37 +59,37 @@ Not every area needs a goal to start. You can watch an area for a season, and se
 Before you plan anything: how did {year} feel in this part of your life?
 
 [levels]
-= How much each area matters, right now
-Some parts of life matter more to you than others right now, and that is as it should be. It changes over the years.
-Give each area a level. Areas you mark as more important count more toward your scores. You can change this at any meeting.
+= How much each area matters, right now...
+Some parts of life might matter more to you than others. Give each area a level.
+Areas you mark as more important count more toward your scores. Waystone understands that your priorities may change over time, this is not final and you will have opportunites to adjust as life changes around you.
 
 [direction]
 = Direction
-Now that you have named the areas of your life, it is time to think about direction.
-Picture a long walk. Far off is the horizon: your vision, 30 years from now. Nearer are mountains you can already see: your mark at 10 years. Just ahead is a ridge: your mark at 5 years. Between here and there lie stepping stones.
-Thinking this far ahead can feel strange. It isn't about predicting your life. It gives today's small steps something to point at, so the goals you set for {next-year} lead somewhere you chose.
-You will start at the far horizon and work back toward today.
+Now that you have named the areas of your life, and given each one a level, it is time to think about direction... Picture a long walk:
+Far off, you can see the distant horizon: your 30-year vision. Nearer are the mountains, but still far: your 10-year mark. Just ahead is a hill: your 5-year mark. Between here and there lie stepping stones to help guide your path.
+Thinking this far ahead can feel strange. It isn't about predicting your life. It's about giving today's small steps something to point at, so the goals you set for {next-year} can lead in a direction you are proud to go.
+You will start at the distant horizon and work backwards to today.
 
 [vision]
 = Your 30-year vision
 Picture yourself 30 years from now. What does a good life look like?
-It is fine to be vague. It is fine to get it wrong, and fine not to cover everything. Thinking this far ahead is a skill, and it gets easier every December.
+It is fine to be vague. It is fine to get it wrong, and fine not to cover everything. Thinking this far ahead is a skill, and will get easier every year.
 
 [toward-ten]
 = Toward 10 years
-10 years is far away, but you can see it, the way you can see mountains in the distance.
+The mountains are far away, but you can see them.
 Read your vision again, then ask: for that life to be well on its way, what would be true 10 years from now? Where would you live, what would fill your days, who would be around you?
 Dream big and aim high. Be as specific as you can; it does not need to be right.
 
 [ten-year]
 = Your 10-year mark
-10 years from now: where would you like to be, for that vision to be well on its way?
+Where would you like to be, for that vision to be well on its way?
 
 [toward-five]
 = Toward 5 years
 5 years is close enough to plan for, and far enough to change a great deal.
 Read your 10-year mark again, then ask: what would I need to have done by 5 years to be halfway there? Think of things you could point to: a skill learned, a move made, a habit that stuck.
-Picture something you could really reach, if you stretched. Be as precise as you can.
+Picture something you could really reach, if you stretched. Be as precise as you are able.
 
 [five-year]
 = Your 5-year mark
@@ -119,25 +119,25 @@ Next, you will go area by area. For each goal you write one sentence, then pick 
 One goal an area is plenty to start. An area can have none, and simply be watched.
 
 [focus]
-= The quarter's focus
-This is optional. If one area needs a little extra push this quarter, you can make it your focus. It will count the most in your overall picture for these three months.
+= The quarter's focus (optional)
+If one area needs a little extra push this quarter, you can make it your focus. If you do, that area will count more toward you final score this quarter. This is a great way to light a fire under you.
 If nothing stands out, leave it. Most quarters don't need one.
 
 [order]
-= Order what matters
-This is optional. Some goals matter more to you than others. That is a goal's priority: higher ones count more within their area.
+= Order what matters (optional)
+Some goals matter more to you than others. That is a goal's priority: higher ones count more within their area.
 Everything starts in Medium. Move a goal up or down if it feels right, or leave them all as they are.
 
 [elevate]
 = Elevate a goal (optional)
 You don't need to do this. Most people don't, at least at first.
-If one goal matters so much that you would like it to count toward your overall score directly, not only through its area, you can elevate it. Just one.
+If one goal matters SO much that you would like it to count toward your overall score directly, not only through its area, you can elevate it. Just one.
 
 [load]
 = Quick overview
 
 [review]
-= Meeting report
+= Final Report
 Here is your report, as it will be written. To change anything, go back through the meeting; then lay the first stone.
 
 [reveal]
