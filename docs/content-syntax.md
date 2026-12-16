@@ -1,7 +1,7 @@
 # The content files' syntax
 
-How the text files in `content/` are written, in plain English. Made from the wording editor's
-Syntax help (`app/src/dev/cheat-sheet.ts`, ADR-0027) and checked against the real parsers by
+How the text files in `content/` are written, in plain English. Made from the syntax list in
+`app/src/dev/cheat-sheet.ts` (ADR-0027) and checked against the real parsers by
 `test/app/dev/cheat-sheet.test.ts`; change it there, not here. The examples are invented.
 
 ## Which file holds what
@@ -14,7 +14,7 @@ A meeting's pool (`meetings/<kind>-pool.txt`) is drawn from at random: 3 questio
 
 `glossary.txt` holds the Waystone words' reminders, `memory-nudges.txt` the memory prompts' nudges, and `interface/*.txt` the interface's own words: labels, buttons, hints, empty states.
 
-`brand/` holds the ASCII title, kept byte for byte; the wording editor leaves it alone.
+`brand/` holds the ASCII title, kept byte for byte; Edit words leaves it alone.
 
 ```
 [a-moment]
@@ -78,7 +78,7 @@ Every walk adds a stone.
 
 ## Placeholders: {name}
 
-A word in curly braces is filled in when the screen is drawn. A placeholder Waystone doesn't know stays as written, so the wording editor refuses it.
+A word in curly braces is filled in when the screen is drawn. A placeholder Waystone doesn't know stays as written, so Edit words refuses it.
 
 The onboarding's script knows `{name}`, `{year}`, `{next-year}`. The meetings' scripts know `{name}`, `{quarter}`, `{next-quarter}`, `{year}`, `{next-year}`; in a quarterly meeting `{year}` is the quarter's label.
 
@@ -93,7 +93,7 @@ Welcome back, {name}. Let's look at {year}.
 
 In a question file, a line starting with `+ ` (a plus and a space) under a question is a follow-up: its own field on the same screen, saved as its own answer under the same bucket.
 
-The space matters: `+Who?` is read as a question of its own (the wording editor adds the space quietly). A `+ ` line with no question above it in its bucket is read as a question.
+The space matters: `+Who?` is read as a question of its own (Edit words adds the space quietly). A `+ ` line with no question above it in its bucket is read as a question.
 
 A question drawn from a pool brings its follow-ups with it.
 
@@ -139,6 +139,8 @@ Each Waystone word is a section, written singular and lowercase; its reminder is
 
 The word is underlined wherever it appears after the screen that teaches it, in any letter case and with an "s" on the end, and the reminder shows on hover, focus or a tap.
 
+A word added in Edit words, by selecting it on the paper, has no screen to teach it, so it is underlined everywhere from then on, the first meeting included. Waystone's own words are listed in `app/src/logic/glossary.ts`.
+
 ```
 [waypoint]
 A place you stop on the way, to look around.
@@ -172,7 +174,7 @@ Change {what}
 
 ## The change list: editor-changes.md
 
-Not read by the app: notes for Claude, written by the wording editor and fine to edit by hand. Under `## Flagged screens`, one `###` section per screen, keyed by the screen's id (`onboarding/levels`, `quarterly/question:2`, `app/dashboard`).
+Not read by the app: notes for Claude, written by the flag in Edit words' bar and fine to edit by hand. Under `## Flagged screens`, one `###` section per screen, keyed by the screen's id (`onboarding/levels`, `quarterly/question:2`, `app/dashboard`).
 
 Each has `- Action:` (delete, merge, move or change), for a merge `- With:` the other screen's id, for a move `- To:` before or after a screen's id, `- Screen:` its name, `- Note:` for Claude (it may run on over several indented lines) and `- Date:`.
 
@@ -201,7 +203,7 @@ Field names can be in any case, bullets can be `-` or `*`, examples can be on on
 - Date: 2026-12-11
 ```
 
-## What the wording editor puts right by itself
+## What Edit words puts right by itself
 
 When it saves, it trims stray spaces, joins a line break typed into one line, drops a `+ ` or `= ` typed twice, gives a hand-written `+` its space, and makes mixed line ends one kind. It changes no line you didn't touch beyond that.
 

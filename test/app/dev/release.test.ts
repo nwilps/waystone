@@ -6,8 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { EDIT_WORDS_ID, SHORTCUT } from "../../../app/src/dev/edit-words.ts";
 
 /*
- * DEV-TOOLS (ADR-0029): a build for real use has no way to Edit words or the
- * wording editor, nor to Preview a date (ADR-0031) or see the window's size (ADR-0015). The webview is built exactly as `tauri build` builds it
+ * DEV-TOOLS (ADR-0029): a build for real use has no way to Edit words, nor to Preview a date (ADR-0031) or see the window's size (ADR-0015). The webview is built exactly as `tauri build` builds it
  * (`npm run build`, tauri.conf.json's beforeBuildCommand), and its files are
  * searched for the tools' own code. The same build in development mode is
  * searched too, so the search is shown to find them when they are there.
@@ -16,8 +15,8 @@ import { EDIT_WORDS_ID, SHORTCUT } from "../../../app/src/dev/edit-words.ts";
  * started with `npm run app:dev`, is tested by `cargo test` (dev_wording.rs).
  */
 
-/** Strings only the wording tools contain: Edit words' bar, its words, its shortcut and the key it listens for, the editor's search. */
-const TOOLS = [EDIT_WORDS_ID, "Edit words is on.", SHORTCUT, "KeyE", "listenForShortcut", "dev-wording-search", "Search every word"];
+/** Strings only Edit words contains: its bar, its words, its shortcut and the key it listens for, its flag and its new words. */
+const TOOLS = [EDIT_WORDS_ID, "Edit words is on.", SHORTCUT, "KeyE", "listenForShortcut", "Flag this screen for Claude", "Make these words a Waystone word"];
 
 /**
  * Preview a date's control and note (ADR-0031), by the class names only their code writes, and the
@@ -50,10 +49,10 @@ function build(mode: "production" | "development"): string {
 }
 
 describe("a build for real use", () => {
-  it("contains the app, and none of Edit words, the wording editor or Preview a date", () => {
+  it("contains the app, and none of Edit words or Preview a date", () => {
     const real = build("production");
     expect(real).toContain("renderDashboard");
-    expect(real).not.toMatch(/\/\/ (edit-words|wording-screen)-/);
+    expect(real).not.toMatch(/\/\/ edit-words-/);
     for (const tool of TOOLS) expect(real, tool).not.toContain(tool);
     for (const code of PREVIEW) expect(real).not.toMatch(code);
     for (const code of WINDOW) expect(real).not.toMatch(code);

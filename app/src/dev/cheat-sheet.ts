@@ -1,7 +1,6 @@
 /**
- * DEV-TOOLS (ADR-0027): the content files' syntax in plain English, for the
- * wording editor's Syntax help and for `docs/content-syntax.md`, both made
- * from this one list. Every rule here is read off the real parsers
+ * DEV-TOOLS (ADR-0027): the content files' syntax in plain English, for
+ * `docs/content-syntax.md`, made from this one list. Every rule here is read off the real parsers
  * (`logic/content.ts`, `logic/copy.ts`, `logic/glossary.ts`,
  * `logic/faith.ts`, `logic/memories.ts`, `dev/changes.ts`), and a test parses
  * every example with them. Invented example words only. Pure: no DOM.
@@ -31,7 +30,7 @@ export const SYNTAX: readonly SyntaxRule[] = [
       "`onboarding/day-one-prompts.txt` holds the reflections, asked in order. A meeting's questionnaire (`meetings/<kind>-questionnaire.txt`) is always asked, in order.",
       `A meeting's pool (\`meetings/<kind>-pool.txt\`) is drawn from at random: ${DRAW.count.quarterly} questions for a quarterly meeting, ${DRAW.count.yearly} for a yearly one, avoiding any asked at the last ${DRAW.avoidMeetings} meetings of the same kind while others remain.`,
       "`glossary.txt` holds the Waystone words' reminders, `memory-nudges.txt` the memory prompts' nudges, and `interface/*.txt` the interface's own words: labels, buttons, hints, empty states.",
-      "`brand/` holds the ASCII title, kept byte for byte; the wording editor leaves it alone.",
+      "`brand/` holds the ASCII title, kept byte for byte; Edit words leaves it alone.",
     ],
     example: "[a-moment]\nWhat Waystone says first.\nAnd then a second paragraph.",
     file: "onboarding/script.txt",
@@ -81,7 +80,7 @@ export const SYNTAX: readonly SyntaxRule[] = [
     id: "placeholders",
     title: "Placeholders: {name}",
     says: [
-      "A word in curly braces is filled in when the screen is drawn. A placeholder Waystone doesn't know stays as written, so the wording editor refuses it.",
+      "A word in curly braces is filled in when the screen is drawn. A placeholder Waystone doesn't know stays as written, so Edit words refuses it.",
       `The onboarding's script knows ${braces(SCRIPT_FILLS["onboarding/script.txt"]!)}. The meetings' scripts know ${braces(SCRIPT_FILLS["meetings/quarterly-script.txt"]!)}; in a quarterly meeting \`{year}\` is the quarter's label.`,
       "An interface file's words can use the placeholders their own line already has. Questions, nudges and glossary reminders aren't filled in at all.",
     ],
@@ -93,7 +92,7 @@ export const SYNTAX: readonly SyntaxRule[] = [
     title: "Follow-ups: + ",
     says: [
       "In a question file, a line starting with `+ ` (a plus and a space) under a question is a follow-up: its own field on the same screen, saved as its own answer under the same bucket.",
-      "The space matters: `+Who?` is read as a question of its own (the wording editor adds the space quietly). A `+ ` line with no question above it in its bucket is read as a question.",
+      "The space matters: `+Who?` is read as a question of its own (Edit words adds the space quietly). A `+ ` line with no question above it in its bucket is read as a question.",
       "A question drawn from a pool brings its follow-ups with it.",
     ],
     example: "[weather]\nWhat was the sky like today?\n+ Who saw it with you?\n+ What did it make you think of?",
@@ -126,6 +125,7 @@ export const SYNTAX: readonly SyntaxRule[] = [
     says: [
       "Each Waystone word is a section, written singular and lowercase; its reminder is the line under it. Lines under one word are joined with spaces into one reminder.",
       "The word is underlined wherever it appears after the screen that teaches it, in any letter case and with an \"s\" on the end, and the reminder shows on hover, focus or a tap.",
+      "A word added in Edit words, by selecting it on the paper, has no screen to teach it, so it is underlined everywhere from then on, the first meeting included. Waystone's own words are listed in `app/src/logic/glossary.ts`.",
     ],
     example: "[waypoint]\nA place you stop on the way, to look around.",
     file: "glossary.txt",
@@ -154,7 +154,7 @@ export const SYNTAX: readonly SyntaxRule[] = [
     id: "change-list",
     title: "The change list: editor-changes.md",
     says: [
-      "Not read by the app: notes for Claude, written by the wording editor and fine to edit by hand. Under `## Flagged screens`, one `###` section per screen, keyed by the screen's id (`onboarding/levels`, `quarterly/question:2`, `app/dashboard`).",
+      "Not read by the app: notes for Claude, written by the flag in Edit words' bar and fine to edit by hand. Under `## Flagged screens`, one `###` section per screen, keyed by the screen's id (`onboarding/levels`, `quarterly/question:2`, `app/dashboard`).",
       "Each has `- Action:` (delete, merge, move or change), for a merge `- With:` the other screen's id, for a move `- To:` before or after a screen's id, `- Screen:` its name, `- Note:` for Claude (it may run on over several indented lines) and `- Date:`.",
       "Under `## Mockup cards`, one `###` section per card, titled with the card's title: `- Group:`, `- Icon:` (a Lucide name, as lucide.dev writes it), `- Description:`, `- Examples:` with one `  - ` line each, `- Note:` and `- Date:`.",
       "Field names can be in any case, bullets can be `-` or `*`, examples can be on one line split by `;`. Anything else is kept as written.",
@@ -164,7 +164,7 @@ export const SYNTAX: readonly SyntaxRule[] = [
   },
   {
     id: "quiet-corrections",
-    title: "What the wording editor puts right by itself",
+    title: "What Edit words puts right by itself",
     says: [
       "When it saves, it trims stray spaces, joins a line break typed into one line, drops a `+ ` or `= ` typed twice, gives a hand-written `+` its space, and makes mixed line ends one kind. It changes no line you didn't touch beyond that.",
       "It refuses, saying which line and what to do, a line that is empty, starts with `#`, looks like a `[section]`, ends in what would read as an `@tag`, turns a question into a follow-up or a paragraph into a heading, or uses a placeholder nothing fills in.",
@@ -179,8 +179,8 @@ export function syntaxMarkdown(): string {
   const out = [
     "# The content files' syntax",
     "",
-    "How the text files in `content/` are written, in plain English. Made from the wording editor's",
-    "Syntax help (`app/src/dev/cheat-sheet.ts`, ADR-0027) and checked against the real parsers by",
+    "How the text files in `content/` are written, in plain English. Made from the syntax list in",
+    "`app/src/dev/cheat-sheet.ts` (ADR-0027) and checked against the real parsers by",
     "`test/app/dev/cheat-sheet.test.ts`; change it there, not here. The examples are invented.",
     "",
   ];

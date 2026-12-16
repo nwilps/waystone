@@ -70,14 +70,14 @@ describe("the syntax cheat sheet", () => {
   it.each(SYNTAX.map((r) => [r.id, r] as const))("is true to the parsers: %s", (id, r) => {
     expect(CHECKS[id], `no check for ${id}`).toBeDefined();
     CHECKS[id]!(r.example);
-    // Every example is something the wording editor can read too.
+    // Every example is something Edit words can read too.
     if (r.file !== "editor-changes.md") {
       expect(kindOf(r.file), r.file).not.toBeNull();
       expect(entriesOf(r.file, r.example).length, id).toBeGreaterThan(0);
     }
   });
 
-  it("is the same in the editor and in docs/content-syntax.md", () => {
+  it("is the same in docs/content-syntax.md", () => {
     expect(readFileSync("docs/content-syntax.md", "utf8")).toBe(syntaxMarkdown());
   });
 

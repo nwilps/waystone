@@ -34,8 +34,9 @@ Don't build ahead of the design.
   meeting), 0025 (the trajectory by area, stones by stage).
 - Content: 0004 (meeting scripts and the question pool), 0021 (the faith preference and the
   content files' quiet tags), 0026 (follow-up lines and drawn screens, the glossary), 0027 (the
-  interface's words in `content/interface/`, the wording editor and the change list for Claude),
-  0029 (Edit words: changing words where they stand, in dev mode only).
+  interface's words in `content/interface/` and the change list for Claude; its wording editor
+  removed by 0033), 0029 (Edit words: changing words where they stand, in dev mode only), 0033
+  (Edit words' flag and new Waystone words; the reminder's card, no scroll bars, scroll chevrons).
 - Scoring: 0005, 0006 (the rollup tree), 0007 (frequency, negative frequency, calendar weeks,
   missing days), 0008 (qualitative), 0009 (1–10 goals and Signals), 0011 (tasks).
 - What the user sees, and when: 0010 (the blind felt score), 0023 (felt scores set at one calm
@@ -67,8 +68,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 
 - `npm run app` — the app, through `tauri dev`.
 - `npm run app:dev` — the same with the temporary dev tools on (DEV-TOOLS, ADR-0022): reset a
-  meeting, wipe everything, the flow map, the wording editor (ADR-0027), Edit words (ADR-0029),
-  Preview a date (ADR-0031).
+  meeting, wipe everything, the flow map, Edit words (ADR-0029, ADR-0033), Preview a date
+  (ADR-0031).
   Don't build on them; they are to be deleted.
 - `npm run app:build:linux` — the `.deb` and the AppImage, the AppImage made to run on Wayland and
   checked (`docs/BUILDING.md`).
@@ -100,7 +101,7 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     can page within itself (`advance`/`retreat`, one area a page, in `paged.ts`) and jump to another
     (`goTo`, the review's Edit buttons). The felt-score slider is `ui/felt-slider.ts`, used
     everywhere a felt score is set, but the onboarding's, on its hundred-bar `feltGauge` (colours in
-    `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`. Every dashboard card is made by `ui/panel.ts`, its plus too. The LED gauge (Signals) is `ui/led-gauge.ts`. Every dropdown is `ui/dropdown.ts`, wrapping a hidden `<select>`; the pictures are drawn by
+    `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`, its reminder placed by `logic/tip-place.ts`. A box that scrolls gets its chevrons from `ui/scroll-chevrons.ts` (no scroll bars anywhere). Every dashboard card is made by `ui/panel.ts`, its plus too. The LED gauge (Signals) is `ui/led-gauge.ts`. Every dropdown is `ui/dropdown.ts`, wrapping a hidden `<select>`; the pictures are drawn by
     hand with `ui/sketch.ts` (`ui/cairn.ts`, `ui/scenes.ts`). The marks' pictures are `ui/scenes.ts`. Enter in a field is `enterMove` in `logic/keys.ts`. Every date shown is written by `logic/dates-format.ts`. `questions.ts` holds every shipped question, filtered by the faith
     preference; `faith-picker.ts` asks it, on the first screen and in Settings.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
