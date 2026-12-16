@@ -54,7 +54,7 @@ import { choices } from "../ui/inputs.ts";
 import { dropdown } from "../ui/dropdown.ts";
 import { cairnScene } from "../ui/cairn.ts";
 import { writingField } from "../ui/writing.ts";
-import { ALL_WORDS } from "../ui/term.ts";
+import { allWords } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
 import { taskQuarter } from "./check-in.ts";
 import { NUDGES, onboardingPrompts, preferenceIn } from "./questions.ts";
@@ -138,12 +138,13 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
       screen,
       client,
       meetingId: meeting.id,
+      kind: "onboarding",
       get steps() {
         return context.steps;
       },
       reached: context.reached,
       pageFor: (step, arrived, goTo) => pageFor(step, context, goTo, arrived),
-      words: (step) => taughtBefore(context.steps, step, ALL_WORDS),
+      words: (step) => taughtBefore(context.steps, step, allWords()),
       // Everything is saved already: leaving only closes the screen.
       leave: { label: t("common.leave-for-now"), run: onDone },
     },

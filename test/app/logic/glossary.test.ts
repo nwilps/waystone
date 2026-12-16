@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { TAUGHT_ON, linkWords, parseGlossary, taughtBefore } from "../../../app/src/logic/glossary.ts";
+import { TAUGHT_ON, isBuiltIn, linkWords, parseGlossary, taughtBefore } from "../../../app/src/logic/glossary.ts";
 import { onboardingSteps } from "../../../app/src/logic/onboarding.ts";
 
 const glossary = parseGlossary(readFileSync("content/glossary.txt", "utf8"));
@@ -26,6 +26,12 @@ describe("the Waystone words (ADR-0026)", () => {
     expect(taughtBefore(steps, "stones-far", words)).toContain("stepping stone");
     // Signal is taught at the first check-in, not here.
     expect(taughtBefore(steps, "review", words)).not.toContain("signal");
+  });
+
+  it("link a word made in Edit words on every step, the first included (ADR-0033)", () => {
+    const steps = onboardingSteps(3, [1]);
+    expect(isBuiltIn("waypoint")).toBe(false);
+    for (const step of [steps[0]!, "cairn", "review"]) expect(taughtBefore(steps, step, ["waypoint", "signal"])).toEqual(["waypoint"]);
   });
 
   it("link each word once, in any case and with an s, the longer word first", () => {

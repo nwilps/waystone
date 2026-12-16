@@ -4,11 +4,13 @@
  * The title is a heading, or a header of its own (the calendar's, with its
  * arrows). A panel that scrolls does so inside itself where the dashboard
  * fills the window, and grows with the rest where the dashboard scrolls.
+ * A panel that can scroll shows chevrons while there is more (ui/scroll-chevrons.ts).
  * With `plus`, a small plus in the title's top-right corner adds one more of
  * what the panel holds, the same on every panel.
  */
 import { Plus } from "lucide";
 import { button, h } from "./dom.ts";
+import { scrollChevrons } from "./scroll-chevrons.ts";
 
 type Body = Node | null | (Node | null)[];
 
@@ -30,5 +32,7 @@ export function panel(
   }
   const classes = ["panel", options.scroll ? "panel-scroll" : null, options.className ?? null].filter(Boolean).join(" ");
   const label = options.label ?? (typeof title === "string" ? title : undefined);
-  return h("section", { class: classes, "aria-label": label }, heading, ...(Array.isArray(body) ? body : [body]));
+  const element = h("section", { class: classes, "aria-label": label }, heading, ...(Array.isArray(body) ? body : [body]));
+  if (options.scroll) scrollChevrons(element);
+  return element;
 }

@@ -47,7 +47,7 @@ import { autosave, button, fill, h, note } from "../ui/dom.ts";
 import { feltSlider } from "../ui/felt-slider.ts";
 import { segmented } from "../ui/inputs.ts";
 import { reportPaper } from "../ui/markdown.ts";
-import { ALL_WORDS } from "../ui/term.ts";
+import { allWords } from "../ui/term.ts";
 import { pagedStep } from "./paged.ts";
 import { planEditor } from "./plan-editor.ts";
 import { finishWithReport, reportFor, trackedAt } from "./report-writer.ts";
@@ -121,11 +121,12 @@ export async function renderMeeting(root: HTMLElement, client: Client, meeting: 
       screen,
       client,
       meetingId: meeting.id,
+      kind: meeting.kind,
       steps,
       reached: context.reached,
       pageFor: (step, _arrived, goTo) => pageFor(step, context, goTo),
       // Every Waystone word was taught at the onboarding (ADR-0026).
-      words: () => ALL_WORDS,
+      words: allWords,
       // Everything is saved already: leaving only closes the screen.
       leave: { label: t("common.leave"), run: onDone },
     },

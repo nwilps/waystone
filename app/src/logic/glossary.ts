@@ -2,7 +2,12 @@
  * The Waystone words (ADR-0026): each one taught on its own screen the first
  * time it comes up, and after that underlined wherever it appears, with a
  * one-line reminder from `content/glossary.txt`. A word is never linked
- * before the screen that teaches it. Pure: no DOM.
+ * before the screen that teaches it.
+ *
+ * A word made in Edit words (ADR-0033) has no screen to teach it, so it is
+ * linked everywhere, the onboarding included: any word in the glossary that
+ * isn't one of Waystone's own (`TAUGHT_ON`, `TAUGHT_AFTER_ONBOARDING`).
+ * Pure: no DOM.
  */
 import { parseSections } from "./content.ts";
 
@@ -13,8 +18,7 @@ export function parseGlossary(text: string): Map<string, string> {
 
 /**
  * The onboarding step that teaches each word, by the step's base name
- * ("memory" for every `memory:N`). A word with no step here (Signal) is
- * taught outside the onboarding, so it is linked only once that is over.
+ * ("memory" for every `memory:N`).
  */
 export const TAUGHT_ON: Readonly<Record<string, string>> = {
   meeting: "cairn",
@@ -33,6 +37,12 @@ export const TAUGHT_ON: Readonly<Record<string, string>> = {
   focus: "focus",
 };
 
+/** Waystone's own words taught outside the onboarding: linked only once it is over. */
+export const TAUGHT_AFTER_ONBOARDING: ReadonlySet<string> = new Set(["signal"]);
+
+/** Whether a word is one of Waystone's own; any other in the glossary was made in Edit words, and is linked everywhere. */
+export const isBuiltIn = (word: string) => word in TAUGHT_ON || TAUGHT_AFTER_ONBOARDING.has(word);
+
 /**
  * Words whose screen teaches them in a few short lines and leaves the longer
  * explanation to the reminder (ADR-0028): linked on that screen too.
@@ -41,10 +51,14 @@ export const LINKED_WHERE_TAUGHT: ReadonlySet<string> = new Set(["level"]);
 
 const base = (step: string) => step.split(":")[0]!;
 
-/** The words taught on a step before `current` in `steps`, and those linked where taught: the ones that may be linked there. */
+/**
+ * The words that may be linked on `current` in `steps`: those taught on a
+ * step before it, those linked where taught, and those made in Edit words.
+ */
 export function taughtBefore(steps: readonly string[], current: string, words: Iterable<string>): string[] {
   const here = steps.indexOf(current);
   return [...words].filter((word) => {
+    if (!isBuiltIn(word)) return true;
     const on = TAUGHT_ON[word];
     if (!on) return false;
     const at = steps.findIndex((s) => base(s) === on);
