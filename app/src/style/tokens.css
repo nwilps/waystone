@@ -368,6 +368,9 @@
   --distance-card-in: calc(10 * var(--unit));
   --delay-card-step: 50ms;
   --duration-hover: 120ms;
+  /* The scroll chevrons' nudge: how far, and how long one takes (borrowed from Write-ist). */
+  --distance-chevron-nudge: calc(2 * var(--unit));
+  --duration-chevron-nudge: 1600ms;
   /* A part of a card growing in underneath (the faith question's traditions). */
   --duration-unfold: 220ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -402,6 +405,8 @@
   --width-date-part: calc(52 * var(--unit));
   --width-date-year: calc(76 * var(--unit));
   --width-term-tip: calc(280 * var(--unit));
+  /* The pointer over a Waystone word: the system's help pointer until ui/term.ts draws Lucide's question mark. */
+  --cursor-term: help;
   --size-dot: calc(10 * var(--unit));
   /* What lies further off is drawn fainter: the far stage of stepping stones. */
   --opacity-distant: 0.65;

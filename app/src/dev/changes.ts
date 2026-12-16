@@ -1,6 +1,6 @@
 /**
  * DEV-TOOLS (ADR-0027): the change list, `content/editor-changes.md`, where
- * the wording editor keeps what Noah wants changed beyond words: screens
+ * Edit words' flag keeps what Noah wants changed beyond words: screens
  * flagged to delete, merge, move or change, and mockup cards for new option
  * cards. Nothing in it changes the app; Claude works through it in a later
  * session. Temporary. Pure: no DOM.
@@ -37,13 +37,6 @@ import { currentDay } from "../logic/today.ts";
 
 export type Action = "delete" | "merge" | "move" | "change";
 export const ACTIONS: readonly Action[] = ["delete", "merge", "move", "change"];
-
-export const ACTION_WORDS: Readonly<Record<Action, string>> = {
-  delete: "Delete",
-  merge: "Merge with another screen",
-  move: "Move to another place",
-  change: "Change",
-};
 
 export interface Flag {
   /** The screen's id: `onboarding/levels`, `quarterly/question:2`, `app/dashboard`. */
@@ -90,7 +83,7 @@ export const DEFAULT_GROUP = "goal-kinds";
 const INTRO = [
   "# Changes for Claude",
   "",
-  "Noah's notes from the wording editor (ADR-0027), for Claude to work through in a later",
+  "Noah's notes from Edit words (ADR-0027), for Claude to work through in a later",
   "session. Nothing here changes the app by itself. Edit it by hand as you like: one `###`",
   "section per flagged screen, keyed by the screen's id, and one per mockup card. The format",
   "is explained in docs/content-syntax.md.",
@@ -284,25 +277,6 @@ export function setFlag(list: ChangeList, flag: Omit<Flag, "date" | "extra"> & {
 
 export const clearFlag = (list: ChangeList, screen: string): ChangeList => ({ ...list, flags: list.flags.filter((f) => f.screen !== screen) });
 
-export function saveCard(list: ChangeList, index: number | null, card: Omit<Card, "date" | "extra"> & { date?: string }): ChangeList {
-  const old = index === null ? null : list.cards[index] ?? null;
-  const next: Card = { extra: old?.extra ?? [], ...card, date: card.date ?? today() };
-  const cards = [...list.cards];
-  if (old) cards[index!] = next;
-  else cards.push(next);
-  return { ...list, cards };
-}
-
-export function moveCard(list: ChangeList, index: number, by: -1 | 1): ChangeList {
-  const to = index + by;
-  if (to < 0 || to >= list.cards.length) return list;
-  const cards = [...list.cards];
-  [cards[index], cards[to]] = [cards[to]!, cards[index]!];
-  return { ...list, cards };
-}
-
-export const removeCard = (list: ChangeList, index: number): ChangeList => ({ ...list, cards: list.cards.filter((_, i) => i !== index) });
-
 /** A flag in a few words, for the editor's list and the flow map. */
 export function flagWords(flag: Flag): string {
   const action = flag.action as Action;
@@ -311,12 +285,4 @@ export function flagWords(flag: Flag): string {
   if (action === "delete") return "Delete";
   if (action === "change") return "Change";
   return flag.action;
-}
-
-/** Why a flag can't be saved yet, or null. */
-export function flagProblem(flag: Pick<Flag, "action" | "with" | "to" | "note">): string | null {
-  if (flag.action === "merge" && !flag.with) return "Pick the screen to merge it with.";
-  if (flag.action === "move" && !flag.to) return "Pick where it should go.";
-  if (flag.action === "change" && !flag.note.trim()) return "Say what should change, in the note.";
-  return null;
 }

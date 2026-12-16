@@ -19,7 +19,8 @@ import { copyFrom } from "../logic/copy.ts";
 import { arrowMove, enterMove, plainEnter, type KeyTarget } from "../logic/keys.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { slideIn, type Travel } from "../ui/motion.ts";
-import { linked } from "../ui/term.ts";
+import { scrollChevrons } from "../ui/scroll-chevrons.ts";
+import { keepLinked } from "../ui/term.ts";
 
 const t = copyFrom("interface/shared.txt");
 
@@ -66,14 +67,17 @@ export interface Stepper {
   readonly leave?: { readonly label: string; readonly run: () => void };
   /** The Waystone words that may be underlined on a step (ADR-0026): those already taught. */
   readonly words?: (step: string) => readonly string[];
+  /** "onboarding", "quarterly" or "yearly": the first half of a step's id in the dev tools' change list. */
+  readonly kind?: string;
 }
 
 /**
  * DEV-TOOLS (ADR-0029): the step on screen, and how to draw it again after
  * saving it, so Edit words can be turned on and off inside a meeting without
- * leaving it. Never set in a build for real use.
+ * leaving it; and its id and name, for a flag on it (`quarterly/question:2`).
+ * Never set in a build for real use.
  */
-export const devStep: { current: { article: HTMLElement; redraw: () => Promise<void> } | null } = { current: null };
+export const devStep: { current: { article: HTMLElement; redraw: () => Promise<void>; screen: string; name: string | null } | null } = { current: null };
 
 export async function runSteps(stepper: Stepper, start: string): Promise<void> {
   const { screen, client, meetingId } = stepper;
@@ -157,10 +161,12 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
       "article",
       { class: `step step-${step.replace(/:.*/, "")} panel` },
       page.heading ? h("h1", {}, page.heading) : null,
-      (page.lines ?? []).map((line) => h("p", { class: "script" }, linked(line, words))),
+      (page.lines ?? []).map((line) => h("p", { class: "script" }, line)),
       page.body,
       problem.element,
     );
+    // Every Waystone word on the card is linked, its heading, questions and labels too, as the card draws.
+    keepLinked(article, words);
     // Back and Continue sit outside the card, so they never scroll away with it.
     // Plain, they are arrows only; a Continue with its own words keeps them.
     const onward = page.nextText ?? (page.nextStep ? t("stepper.back-to-review") : null);
@@ -180,10 +186,12 @@ export async function runSteps(stepper: Stepper, start: string): Promise<void> {
       ),
     );
     fill(screen, frame);
+    // The card scrolls when it must (the Meeting report slide): its chevrons say so.
+    scrollChevrons(article);
     keys = { article, back: goBack, next: goOn };
     if (arrived) slideIn(article, travel);
     // DEV-TOOLS (ADR-0029): temporary.
-    if (import.meta.env.DEV) devStep.current = { article, redraw: async () => (await page.save?.(), await draw(step, false)) };
+    if (import.meta.env.DEV) devStep.current = { article, redraw: async () => (await page.save?.(), await draw(step, false)), screen: `${stepper.kind ?? "meeting"}/${step}`, name: page.heading ?? null };
     screen.querySelector<HTMLElement>("[autofocus], textarea, input")?.focus();
     page.shown?.();
   };

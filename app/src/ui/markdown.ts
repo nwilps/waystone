@@ -1,7 +1,9 @@
 /**
  * The report drawn as it will look (ADR-0032): the blocks `logic/markdown.ts`
  * reads, as plain DOM inside one paper. Task boxes are drawn, not ticked:
- * nothing on the paper can be changed.
+ * nothing on the paper can be changed. Its headings and its tables' heads are
+ * Waystone's words, where a Waystone word may be linked; everything else is
+ * marked as the user's own (`data-own`), as most of it is.
  */
 import { Square } from "lucide";
 import { parseMarkdown, type Block, type Inline } from "../logic/markdown.ts";
@@ -26,13 +28,13 @@ function block(b: Block): HTMLElement {
     case "rule":
       return h("hr", { class: "report-rule" });
     case "paragraph":
-      return h("p", {}, inline(b.content));
+      return h("p", { "data-own": true }, inline(b.content));
     case "quote":
-      return h("blockquote", { class: "report-quote" }, b.blocks.map(block));
+      return h("blockquote", { class: "report-quote", "data-own": true }, b.blocks.map(block));
     case "list":
       return h(
         "ul",
-        { class: "report-list" },
+        { class: "report-list", "data-own": true },
         b.items.map((item) => h("li", { class: item.task ? "report-task" : null }, item.task ? icon(Square, "icon report-box") : null, inline(item.content))),
       );
     case "table":
@@ -43,7 +45,7 @@ function block(b: Block): HTMLElement {
           "table",
           { class: "report-table" },
           h("thead", {}, h("tr", {}, b.head.map((c, i) => h("th", { class: b.align[i] === "right" ? "number" : null }, inline(c))))),
-          h("tbody", {}, b.rows.map((row) => h("tr", {}, row.map((c, i) => h("td", { class: b.align[i] === "right" ? "number" : null }, inline(c)))))),
+          h("tbody", { "data-own": true }, b.rows.map((row) => h("tr", {}, row.map((c, i) => h("td", { class: b.align[i] === "right" ? "number" : null }, inline(c)))))),
         ),
       );
     case "code":

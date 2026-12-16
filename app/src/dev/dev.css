@@ -70,7 +70,7 @@
   }
 }
 
-/* DEV-TOOLS (ADR-0027): the wording editor. Temporary. */
+/* DEV-TOOLS (ADR-0027): a flagged screen on the flow map. Temporary. */
 
 .dev-flag {
   color: var(--colour-accent);
@@ -82,165 +82,12 @@
   height: var(--size-small);
 }
 
-.dev-unsaved {
-  color: var(--colour-muted);
-  font-size: var(--size-small);
-}
+/* DEV-TOOLS (ADR-0029): Edit words. Temporary. */
 
-.dev-wording {
-  padding: var(--space-page);
-}
-
-.dev-wording-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr);
-  gap: var(--space-large);
-  align-items: start;
-}
-
-.dev-wording-list h3 {
-  margin: var(--space-gap) 0 var(--space-small);
-  font-size: var(--size-small);
-  color: var(--colour-muted);
-  letter-spacing: var(--tracking-label);
-}
-
-.dev-wording-items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.dev-wording-pick {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: var(--space-tight) var(--space-small);
-  border: none;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--colour-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.dev-wording-pick:hover,
-.dev-wording-pick.current {
-  background: var(--colour-raised);
-}
-
-.dev-wording-pick.current {
-  font-weight: var(--weight-bold);
-}
-
-.dev-wording-edit h2,
-.dev-wording-preview h2 {
-  margin-top: 0;
-  font-size: var(--size-step-heading);
-}
-
-.dev-wording-line {
-  margin-bottom: var(--space-gap);
-}
-
-.dev-wording-field {
-  width: 100%;
-  font-size: var(--size-heading);
-  line-height: var(--leading-body);
-}
-
-.dev-wording-label {
-  color: var(--colour-muted);
-}
-
-.dev-wording-save {
-  position: sticky;
-  bottom: 0;
-  padding: var(--space-small) 0;
-  background: var(--colour-base);
-}
-
-.dev-wording-status {
-  color: var(--colour-muted);
-}
-
-.dev-wording-flag {
-  margin-top: var(--space-large);
-  padding-top: var(--space-gap);
-  border-top: var(--border-width) solid var(--colour-border);
-}
-
-.dev-wording-paper {
-  padding: var(--space-gap);
-  border: var(--border-width) solid var(--colour-border);
-  border-radius: var(--radius);
-  background: var(--colour-base);
-  max-height: var(--height-window);
-  overflow: auto;
-}
-
-.dev-wording-syntax {
-  margin-bottom: var(--space-large);
-  padding: var(--space-gap);
-  border: var(--border-width) solid var(--colour-border);
-  border-radius: var(--radius);
-  background: var(--colour-raised);
-  max-height: var(--height-dialog);
-  overflow: auto;
-}
-
-.dev-wording-example {
-  padding: var(--space-small);
-  background: var(--colour-base);
-  white-space: pre-wrap;
-}
-
-.dev-mockups {
-  list-style: none;
-  padding: 0;
-}
-
-.dev-mockup-row {
-  display: flex;
-  gap: var(--space-gap);
-  align-items: flex-start;
-  margin-bottom: var(--space-gap);
-}
-
-.dev-mockup {
-  cursor: default;
-}
-
-.dev-mockup-meta {
-  flex: 1;
-}
-
-.dev-icon-preview .icon {
-  width: var(--size-icon-button);
-  height: var(--size-icon-button);
-}
-
-.dev-icon-matches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight);
-}
-
-.dev-icon-matches .current {
-  border-color: var(--colour-accent);
-}
-
-/* DEV-TOOLS (ADR-0029): Edit words, and the wording editor's search and highlight. Temporary. */
-
-.dev-ew-hover,
-.dev-ew-highlight {
+.dev-ew-hover {
   outline: var(--focus-width) dashed var(--colour-accent);
   outline-offset: var(--space-tight);
   cursor: text;
-}
-
-.dev-ew-highlight {
-  outline-style: solid;
 }
 
 .dev-ew-bar {
@@ -276,11 +123,45 @@
   z-index: var(--layer-menu);
   width: var(--width-wide);
   margin-top: var(--space-tight);
+  box-sizing: border-box;
   padding: var(--space-gap);
   background: var(--colour-raised);
-  border: var(--border-width) solid var(--colour-accent);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-pill);
   text-align: left;
+}
+
+/* The flag's box (ADR-0033): over the bar, at its right, where the flag is. */
+.dev-ew-flag-box {
+  top: auto;
+  left: auto;
+  right: var(--space-gap);
+  bottom: var(--dev-ew-bottom);
+  margin: 0 0 var(--space-tight);
+}
+
+.dev-ew-flag-box .actions,
+.dev-ew-editor .actions {
+  gap: var(--space-tight);
+}
+
+/* On while the screen on show has a flag: filled in, in the accent. */
+.dev-ew-flag-on {
+  color: var(--colour-accent);
+}
+
+.dev-ew-flag-on .icon {
+  fill: currentColor;
+}
+
+/* The small book by selected words, to make them a Waystone word. */
+.icon-button.dev-ew-pick {
+  position: fixed;
+  z-index: var(--layer-menu);
+  left: var(--dev-ew-left);
+  top: var(--dev-ew-top);
+  background: var(--colour-raised);
+  box-shadow: var(--shadow-pill);
 }
 
 .dev-ew-editor p {
@@ -298,21 +179,6 @@
 
 .dev-ew-choice {
   text-align: left;
-}
-
-.dev-wording-search {
-  width: 100%;
-  margin-bottom: var(--space-small);
-}
-
-.dev-wording-advanced > summary {
-  cursor: pointer;
-  color: var(--colour-muted);
-  margin-top: var(--space-gap);
-}
-
-.dev-wording-where {
-  color: var(--colour-muted);
 }
 
 /* Previewing a date (ADR-0031), dev mode only: quiet, under the title, with the way back beside it. */

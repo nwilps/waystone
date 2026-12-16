@@ -4,6 +4,9 @@
 way into the same saving, and an upgraded list) and to ADR-0022 (a fourth dev tool, removed with the
 others).*
 
+*Added to by ADR-0033: the wording editor's list is removed; Edit words' bar has a flag for the
+screen on show, a Waystone word's reminder can be changed, and selected words made a new one.*
+
 *Since ADR-0030, Back and Continue have keys too: the bare left and right arrows. Ctrl+Shift+E is
 still free.*
 

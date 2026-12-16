@@ -54,7 +54,7 @@ import { choices } from "../ui/inputs.ts";
 import { dropdown } from "../ui/dropdown.ts";
 import { cairnScene } from "../ui/cairn.ts";
 import { writingField } from "../ui/writing.ts";
-import { ALL_WORDS } from "../ui/term.ts";
+import { allWords } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
 import { taskQuarter } from "./check-in.ts";
 import { NUDGES, onboardingPrompts, preferenceIn } from "./questions.ts";
@@ -138,12 +138,13 @@ export async function renderOnboarding(root: HTMLElement, client: Client, onDone
       screen,
       client,
       meetingId: meeting.id,
+      kind: "onboarding",
       get steps() {
         return context.steps;
       },
       reached: context.reached,
       pageFor: (step, arrived, goTo) => pageFor(step, context, goTo, arrived),
-      words: (step) => taughtBefore(context.steps, step, ALL_WORDS),
+      words: (step) => taughtBefore(context.steps, step, allWords()),
       // Everything is saved already: leaving only closes the screen.
       leave: { label: t("common.leave-for-now"), run: onDone },
     },
@@ -427,7 +428,7 @@ async function areaFeltPage(context: Context, goTo: (step: string) => Promise<vo
       return {
         body: [
           h("p", { class: "progress" }, areaProgress(index, areas.length)),
-          h("h2", {}, name),
+          h("h2", { "data-own": true }, name),
           slider.element,
           h("label", { class: "field stacked" }, h("span", {}, t("category-felt.why-question")), why),
         ],
@@ -463,7 +464,7 @@ async function categoriesPage(context: Context): Promise<Page> {
         return h(
           "li",
           { class: "chip chosen-area" },
-          h("span", {}, v.name),
+          h("span", { "data-own": true }, v.name),
           button(t("common.remove", { what: v.name }), async () => {
             await client.saveCategoryVersion({ categoryId: c.id, name: v.name, level: v.level, effectiveOn: context.today, retired: true, reason: setupRemoval() });
             await draw();
@@ -521,7 +522,7 @@ async function levelsPage(context: Context): Promise<Page> {
           return h(
             "li",
             { class: "level-card" },
-            h("header", { class: "review-header" }, h("h3", {}, v.name), feltNumber(feltOf(felt, meeting.id, c.id)?.score ?? null, t("common.how-felt", { name: v.name }))),
+            h("header", { class: "review-header" }, h("h3", { "data-own": true }, v.name), feltNumber(feltOf(felt, meeting.id, c.id)?.score ?? null, t("common.how-felt", { name: v.name }))),
             choices(t("levels.level-of", { area: v.name }), levels(), v.level, (level) =>
               void client.saveCategoryVersion({ categoryId: c.id, name: v.name, level, effectiveOn: context.today }).then(() => problem.say(null), (e) => problem.say(String(e))),
             ),
@@ -788,7 +789,7 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
         return h(
           "li",
           { class: "plan-item" },
-          h("span", {}, label, h("span", { class: "entry-detail" }, ` ${detail}`)),
+          h("span", {}, h("span", { "data-own": true }, label), h("span", { class: "entry-detail" }, ` ${detail}`)),
           button(t("area-goals.change", { what: label }), () => openComposer(row), { icon: Pencil, iconOnly: true, className: "icon-button" }),
           button(t("common.remove", { what: label }), async () => (await remove(), redraw()), { icon: X, iconOnly: true, className: "icon-button" }),
         );
@@ -798,7 +799,7 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
       return {
         body: [
           h("p", { class: "progress" }, areaProgress(index, areas.length)),
-          h("h2", {}, name),
+          h("h2", { "data-own": true }, name),
           stone ? quoted(t("goals.nearest-stone"), stone) : null,
           rows.length > 0 ? h("ul", { class: "plan-list" }, rows.map(rowItem)) : null,
           slot,
@@ -897,7 +898,7 @@ async function orderPage(context: Context): Promise<Page> {
                 "li",
                 { class: "priority-goal", draggable: "true" },
                 icon(GripVertical),
-                h("span", {}, name, h("span", { class: "entry-detail" }, ` ${areaOf(goal)}`)),
+                h("span", { "data-own": true }, name, h("span", { class: "entry-detail" }, ` ${areaOf(goal)}`)),
                 up ? button(t("order.up", { what: name }), () => void move(goal, up), { icon: ChevronUp, iconOnly: true, className: "icon-button" }) : null,
                 down ? button(t("order.down", { what: name }), () => void move(goal, down), { icon: ChevronDown, iconOnly: true, className: "icon-button" }) : null,
               );
@@ -991,7 +992,7 @@ async function loadPage(context: Context): Promise<Page> {
         h(
           "tr",
           {},
-          h("th", { scope: "row" }, r.v.name),
+          h("th", { scope: "row", "data-own": true }, r.v.name),
           h("td", { class: "load-level" }, levels().find((l) => l.value === r.v.level)?.text ?? r.v.level),
           pips(r.ownTasks, tasksCount(r.ownTasks)),
           pips(r.own, goalsCount(r.own)),
@@ -1028,8 +1029,8 @@ function plan(goals: number, areas: number, focusName: string | null): string {
 /** The path from the 30-year vision down to the year ahead: shown as the first stone is laid. */
 function pathOf(context: Context, items: readonly TrajectoryItem[], goals: number, areas: number, focusName: string | null): HTMLElement {
   const mark = (kind: Mark) =>
-    h("li", { class: "path-mark" }, h("span", { class: "chips-label" }, `${MARK_WORDS[kind]}${ageLine(context, kind) ? ` · ${ageLine(context, kind)}` : ""}`), h("p", {}, markText(items, kind) || t("review.still-to-come")));
-  const stones = (stage: "near" | "far") => [...stonesOf(items, stage)].reverse().map((s) => h("li", { class: "path-stone" }, h("p", {}, latest(s)!.text)));
+    h("li", { class: "path-mark" }, h("span", { class: "chips-label" }, `${MARK_WORDS[kind]}${ageLine(context, kind) ? ` · ${ageLine(context, kind)}` : ""}`), markText(items, kind) ? h("p", { "data-own": true }, markText(items, kind)) : h("p", {}, t("review.still-to-come")));
+  const stones = (stage: "near" | "far") => [...stonesOf(items, stage)].reverse().map((s) => h("li", { class: "path-stone" }, h("p", { "data-own": true }, latest(s)!.text)));
   return h(
     "ol",
     { class: "path", reversed: true },

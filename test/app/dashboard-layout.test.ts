@@ -91,10 +91,12 @@ describe("the dashboard's grid", () => {
     expect(units("--space-title-art")).toBeGreaterThan(units("--space-panels"));
   });
 
-  it("gives the narrow cards no scrollbar of their own, so none looks narrower than the calendar", () => {
+  it("draws no scroll bar anywhere, so no narrow card looks narrower than the calendar (ADR-0033)", () => {
     const css = readFileSync("app/src/style/app.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const rule = css.match(/((?:\.[\w-]+,\s*)+\.[\w-]+)\s*\{\s*scrollbar-width: none;\s*\}/);
-    expect(rule?.[1]!.split(/,\s*/).sort()).toEqual([".calendar", ".meeting-panel", ".memory-panel", ".signals-panel", ".tasks-panel"]);
+    expect(css).toMatch(/(^|\n)\*\s*\{\s*scrollbar-width: none;\s*\}/);
+    expect(css).toMatch(/(^|\n)\*::-webkit-scrollbar\s*\{\s*display: none;/);
+    // Nothing turns them back on.
+    expect(css).not.toMatch(/scrollbar-width:\s*(auto|thin)/);
   });
 
   it("never sets Next meeting beside the title, at any width", () => {

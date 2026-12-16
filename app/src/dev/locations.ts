@@ -1,6 +1,6 @@
 /**
  * DEV-TOOLS (ADR-0029): where each line of words shows up, in plain English
- * ("Levels screen, button"), for Edit words and the wording editor's list.
+ * ("Levels screen, button"), for Edit words.
  * Temporary. Pure: no DOM.
  *
  * What a line is (a button, a heading, words read aloud and never shown) is
@@ -176,15 +176,4 @@ export function locationOf(entry: Entry, uses: Uses): string {
   if (kind === "glossary") return `Reminder for “${entry.section}”, shown when the pointer rests on the underlined word`;
   if (kind === "nudges") return "Nudge under a memory prompt";
   return entry.path;
-}
-
-/**
- * Lines rarely needed, kept under Advanced: words never shown (read aloud,
- * the report file's name), and words saved with the data or read as a list.
- */
-export function isAdvanced(entry: Entry, uses: Uses): boolean {
-  if (kindOf(entry.path) !== "copy") return false;
-  if (UNMARKED.has(`${entry.path}|${entry.section}`)) return true;
-  const use = useOf(entry, uses);
-  return use === "read-aloud" || use === "file";
 }

@@ -13,7 +13,8 @@ never turn it on: `cfg!(debug_assertions)` is the constant `false` there. The de
 compiled into a release build (the commands must exist to be registered), but it is unreachable,
 and the optimiser drops what it can.
 
-*Added to by ADR-0027: a third dev tool, the wording editor, with its own removal list.*
+*Added to by ADR-0027: a third dev tool, the wording editor, with its own removal list. The wording
+editor itself was removed by ADR-0033; Edit words (ADR-0029) remains.*
 
 ## Reset the current meeting
 

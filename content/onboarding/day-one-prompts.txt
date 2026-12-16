@@ -30,41 +30,38 @@
 # while some question carries its tag.
 
 [looking-back]
-Think of one moment from this year that has stayed with you. It can be any kind of moment. What happened?
-+ Of all the moments in the year, why do you think this is the one that stayed?
+Think of a moment from this year that has stuck with you. Please describe it.
++ Why do you think that this moment, in particular, has stuck with you?
 
 [body]
-Think back to a day this year when your body felt really alive. What were you doing?
+Think back to a day this year where you were the most physically active. What did you do that day?
 + How did you feel as that day came to an end?
-+ Only if you'd like: was there a day your body needed more care than it got? What might have helped?
 
 [work]
-How has your day-to-day work changed over the year, if it has changed at all?
+How has your day-to-day changed over the year, if it has changed at all?
 + What is one piece of work you are proud of?
 + What wore you down?
 
 [money]
 Looking back on the year, how well did you look after your money?
-+ When you think about money now, what do you feel: calm, unsure, stretched, hopeful, or something else?
++ When you think about money, how do you feel: calm, unsure, stretched, hopeful, or something else?
 + What is one thing you learned about money this year?
 
 [people]
-What did you learn this year about someone close to you?
-+ Did anything about them surprise you?
-+ Who did you miss?
-+ What do you miss about them?
+What surprising thing did you learn about someone close to you?
++ Has this changed how you feel about them?
++ Why do you think it surprised you?
 
 [home]
-Where did you feel most at home this year?
-+ What made it feel that way?
-+ Was there somewhere other than your home that gave you that feeling, even for an afternoon? What was it about that place?
+Where did you feel most at home this year? (Your actual home is fine, but someplace else may give more insight)
++ What does it mean for someplace to feel like home at all?
 
 [play]
 When did you lose track of time this year: making something, playing, or learning something new?
-+ What were you doing, exactly?
++ Describe this activity to me as though you are teaching it to a child.
 
 [inner-life] draw 4
-Now a few quieter questions, about what went on inside you.
+Now a few quieter questions...
 + What small thing brought you joy?
 + What worry kept coming back?
 + What made you laugh every time you thought of it?
@@ -76,8 +73,8 @@ Now a few quieter questions, about what went on inside you.
 
 [stillness] @spiritual
 When did you feel most still, or most at peace, this year?
-+ What brought you there?
-+ How might you find your way back there?
++ With the power of hindsight, what variables led to that feeling?
++ Could you reliably re-create it? If so, tell me how.
 
 [faith] @faith
 When did you feel closest to God this year?
@@ -88,8 +85,8 @@ Did a prayer or a passage of Scripture stay with you this year? Which one?
 + What was it about those words that stayed with you?
 
 [gratitude]
-What are you grateful for from this year, big or small?
+What are you grateful for this year, big or small?
 
 [carry-forward]
-What do you want to carry with you into next year?
+What would you like to carry into next year?
 + What would you like to leave behind?

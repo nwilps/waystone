@@ -4,20 +4,18 @@
  * here once, on lines marked DEV-TOOLS.
  *
  * The menu resets the current meeting or wipes everything (a backup is made
- * first, by the shell), opens the flow map or the wording editor (ADR-0027),
- * turns Edit words on and off (ADR-0029, also by its shortcut, from anywhere),
+ * first, by the shell), opens the flow map, turns Edit words on and off (ADR-0029, also by its shortcut, from anywhere),
  * and leaves a scratch run. Settings' Dev section also holds Preview a date
  * (ADR-0031, `preview.ts`) and the window's size (ADR-0015, `window-size.ts`). The
  * shell refuses every one of these outside dev mode, whatever the page shows.
  *
  * Two locks keep it from real use. In a build for real use
  * `import.meta.env.DEV` is false, so the Dev button is never drawn and the
- * wording tools (`wording-screen.ts`, `edit-words.ts`), loaded only behind
- * it, are left out of the build altogether (`test/app/dev/release.test.ts`
- * builds it and looks). In the dev server the button still waits for the
+ * wording tool (`edit-words.ts`), loaded only behind it, is left out of the
+ * build altogether (`test/app/dev/release.test.ts` builds it and looks). In the dev server the button still waits for the
  * shell to say dev mode is on.
  */
-import { Map as MapIcon, PenLine, RotateCcw, TextCursorInput, Trash2, Wrench } from "lucide";
+import { Map as MapIcon, RotateCcw, TextCursorInput, Trash2, Wrench } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { devStep } from "../screens/stepper.ts";
@@ -44,8 +42,7 @@ let redrawMenu: (() => void) | null = null;
 
 export const CONFIRM = "This can't be undone, though a backup is saved first.";
 
-/** The wording tools, loaded only in a dev build: a build for real use has no way to them. */
-const wordingEditor = () => (import.meta.env.DEV ? import("./wording-screen.ts") : Promise.reject(new Error("The dev tools are off.")));
+/** The wording tool, loaded only in a dev build: a build for real use has no way to it. */
 const editWords = () => (import.meta.env.DEV ? import("./edit-words.ts") : Promise.reject(new Error("The dev tools are off.")));
 
 /** Draws again whatever is on screen, for Edit words' shortcut: a meeting's step where it stands, else the dashboard; and the Dev menu, if open. */
@@ -77,10 +74,7 @@ export function devButton(root: HTMLElement, client: Client, restart: () => void
     slot.append(button("Dev", () => void openDevMenu(), { icon: Wrench, className: "button quiet" }));
     const words = await editWords();
     words.listenForShortcut(client, redrawHere);
-    // After the paper is loaded again: the wording editor where it was (ADR-0027), Edit words still on (ADR-0029).
-    const wording = await wordingEditor();
-    const reopen = wording.reopenWanted();
-    if (reopen) return void wording.renderWordingEditor(root, client, restart, reopen);
+    // After the paper is loaded again: Edit words still on (ADR-0029).
     if (words.wantedOn() && !words.editWordsOn()) words.turnOn(client, () => context?.restart());
   });
   return slot;
@@ -168,16 +162,6 @@ async function openDevMenu(): Promise<void> {
             closeOthers();
             if (context) void renderFlowMap(context.root, client, context.restart);
           }, { icon: MapIcon, className: "button quiet" }),
-        ),
-        h(
-          "li",
-          { class: "plan-item" },
-          h("span", {}, "Wording editor", h("span", { class: "entry-detail" }, " Every word Waystone says, to change and save, with the screen beside it.")),
-          button("Open", () => {
-            closeOthers();
-            if (words.editWordsOn()) words.turnOff();
-            if (context) void wordingEditor().then((w) => context && w.renderWordingEditor(context.root, client, context.restart));
-          }, { icon: PenLine, className: "button quiet" }),
         ),
         h(
           "li",

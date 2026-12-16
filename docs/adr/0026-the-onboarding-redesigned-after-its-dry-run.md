@@ -10,6 +10,10 @@ memories are ADR-0024; the trajectory and stones are ADR-0025.*
 optional screens, the halfway point and the second half merged, levels explained on the levels
 screen, and the stones now to five years first.*
 
+*Changed by ADR-0033: a Waystone word made in Edit words is underlined everywhere, as no screen
+teaches it; the reminder is a card placed inside the panel and window; the pointer over a word shows
+Lucide's question mark.*
+
 **Teach the Waystone words gradually.** Each word is taught on its own screen the first time it
 comes up, and only after that is it underlined; hovering, focusing or tapping it shows a one-line
 reminder from `content/glossary.txt` (a draft). No "?" icon and no caption.

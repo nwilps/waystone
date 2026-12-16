@@ -106,7 +106,7 @@ Back to the dashboard
 # ---- faith
 
 [faith.question]
-Waystone shapes itself to the way you live. Some questions may include themes of spirituality, faith, or God. How much of that are you comfortable with?
+Waystone shapes itself to the way you live. Questions can include themes of spirituality, faith, or God. How much of that are you comfortable with?
 
 [faith.none]
 None

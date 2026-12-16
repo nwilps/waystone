@@ -95,6 +95,11 @@ describe("content files (ADR-0004)", () => {
     expect(script.get("opening")).toEqual(["Welcome, Sam.", "This is 2026, not {other}."]);
   });
 
+  it("fill a heading's placeholders too", () => {
+    const script = parseScript("[opening]\n= Hello, {name}: {year}\nWelcome.", { name: "Sam", year: "2026" });
+    expect(headed(script.get("opening")!)).toEqual({ heading: "Hello, Sam: 2026", lines: ["Welcome."] });
+  });
+
   it("never ask to lock anything in (ADR-0023)", () => {
     for (const file of ["onboarding/script", "meetings/quarterly-script", "meetings/yearly-script"]) {
       expect(readFileSync(`content/${file}.txt`, "utf8"), file).not.toMatch(/\block|locked|once it's in, it stays/i);

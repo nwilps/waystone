@@ -95,9 +95,8 @@ async function showDashboard(): Promise<void> {
 }
 
 describe("the dev tools", () => {
-  // The wording tools load only when first wanted (ADR-0029): load them once up front, so the first click doesn't wait on it.
+  // Edit words loads only when first wanted (ADR-0029): load it once up front, so the first click doesn't wait on it.
   beforeAll(async () => {
-    await import("../../../app/src/dev/wording-screen.ts");
     await import("../../../app/src/dev/edit-words.ts");
   });
   beforeEach(() => {

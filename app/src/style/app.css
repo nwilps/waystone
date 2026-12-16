@@ -17,6 +17,79 @@ body {
 }
 
 /*
+ * No scroll bars anywhere (ADR-0033): the wheel, a trackpad and the keys
+ * scroll as before, and a box that scrolls shows small chevrons instead
+ * (ui/scroll-chevrons.ts). `scrollbar-width` for the WebKit that knows it,
+ * `::-webkit-scrollbar` for the one that doesn't.
+ */
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/*
+ * The chevrons that say a box scrolls: up while words have scrolled off its
+ * top, down while words wait under its bottom. Laid over the box's padding or
+ * the room past its edge, beside it in its parent, and for the eye only: the
+ * pointer goes straight through. Each nudges gently the way the words are;
+ * still, for anyone who asked for less motion.
+ */
+.scroll-chevron-host {
+  position: relative;
+}
+
+.scroll-chevron {
+  position: absolute;
+  z-index: var(--layer-menu);
+  left: var(--chevron-left);
+  top: var(--chevron-top);
+  display: block;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin-left: calc(var(--size-icon) / -2);
+  color: var(--colour-faint);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  animation: var(--duration-chevron-nudge) ease-in-out infinite;
+}
+
+.scroll-chevron[hidden] {
+  display: none;
+}
+
+.scroll-chevron-up {
+  animation-name: chevron-up;
+}
+
+.scroll-chevron-down {
+  animation-name: chevron-down;
+}
+
+.scroll-chevron-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes chevron-up {
+  50% {
+    translate: 0 calc(-1 * var(--distance-chevron-nudge));
+  }
+}
+
+@keyframes chevron-down {
+  50% {
+    translate: 0 var(--distance-chevron-nudge);
+  }
+}
+
+/*
  * The quiet topographic map behind everything (topo.svg): drawn as a mask in
  * the contour colour, so it follows light and dark, at watermark strength so
  * the cards and the words always win.
@@ -472,27 +545,6 @@ textarea.writing {
   align-self: start;
 }
 
-/*
- * The narrow columns are exactly the calendar's width, and a scrollbar inside
- * one would take its right-hand side: the card would look narrower than the
- * rest. They scroll as the calendar does, by wheel, touch and keys, with none.
- */
-.meeting-panel,
-.memory-panel,
-.signals-panel,
-.tasks-panel,
-.calendar {
-  scrollbar-width: none;
-}
-
-.meeting-panel::-webkit-scrollbar,
-.memory-panel::-webkit-scrollbar,
-.signals-panel::-webkit-scrollbar,
-.tasks-panel::-webkit-scrollbar,
-.calendar::-webkit-scrollbar {
-  display: none;
-}
-
 /* The lane and Next meeting never give up height to the cards under them. */
 .brand,
 .meeting-panel {
@@ -909,11 +961,19 @@ button.day-future {
   box-shadow: var(--shadow-card);
 }
 
+/* Open, the header stays and the body scrolls under it. */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .dialog::backdrop {
   background: var(--colour-shade);
 }
 
 .dialog-header {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -929,7 +989,14 @@ button.day-future {
 }
 
 .dialog-body {
+  min-height: 0;
+  overflow-y: auto;
   gap: var(--space-large);
+}
+
+/* The body scrolls; nothing in it is squeezed to fit. */
+.dialog-body > * {
+  flex-shrink: 0;
 }
 
 .goal-form {
@@ -1675,35 +1742,55 @@ button.day-future {
   font-size: var(--size-small);
 }
 
-/* A Waystone word, once taught: a quiet underline, and its reminder on hover, focus or tap. */
+/*
+ * A Waystone word, once taught: a quiet underline, Lucide's question mark on
+ * the pointer (ui/term.ts sets it, in the theme's ink), and its reminder on
+ * hover, focus or tap.
+ */
 .term {
-  position: relative;
   text-decoration: underline dotted var(--colour-faint);
   text-underline-offset: var(--space-tight);
-  cursor: help;
+  cursor: var(--cursor-term);
 }
 
-.term::after {
-  content: attr(data-tip);
-  display: none;
-  position: absolute;
+/*
+ * The reminder: a card on its own layer, like a dropdown's list (the same
+ * paper, corners and shadow), in the interface's face and the quieter ink so
+ * it doesn't outweigh the words around it. Placed by logic/tip-place.ts; the
+ * scroll margin is only the gap it keeps from the word, read back in pixels.
+ */
+.term-tip {
+  position: fixed;
   z-index: var(--layer-menu);
-  left: 0;
-  top: 100%;
-  width: var(--width-term-tip);
-  margin-top: var(--space-tight);
-  padding: var(--space-small);
-  border: var(--border-width) solid var(--colour-border);
+  left: var(--tip-left);
+  top: var(--tip-top);
+  width: max-content;
+  max-width: min(var(--width-term-tip), var(--tip-room));
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-small) var(--space-gap);
   border-radius: var(--radius);
   background: var(--colour-raised);
-  color: var(--colour-text);
+  box-shadow: var(--shadow-pill);
+  color: var(--colour-muted);
+  font-family: var(--face-interface);
   font-size: var(--size-small);
+  font-weight: var(--weight-regular);
+  font-style: normal;
+  line-height: var(--leading-body);
+  text-align: start;
+  scroll-margin-top: var(--space-tight);
+  animation: tip-in var(--duration-hover) ease-out;
 }
 
-.term:hover::after,
-.term:focus::after,
-.term-open::after {
-  display: block;
+.term-tip[hidden] {
+  display: none;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* The typed birth date. */

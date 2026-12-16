@@ -107,12 +107,6 @@ const type = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, va
   el.value = value;
   el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input"));
 };
-const pick = async (title: string) => {
-  const b = $$(".dev-wording-pick").find((p) => p.firstChild!.textContent === title);
-  if (!b) throw new Error(`no item ${title}`);
-  b.click();
-  await tick();
-};
 
 const MARKS = /[⁢⁣⁤]/;
 const everydayFile = "interface/everyday.txt";
@@ -155,7 +149,6 @@ const changedLines = (before: string, after: string) => after.split("\n").map((l
 
 describe("Edit words", () => {
   beforeAll(async () => {
-    await import("../../../app/src/dev/wording-screen.ts");
     await import("../../../app/src/dev/edit-words.ts");
   });
   beforeEach(() => {
@@ -371,5 +364,73 @@ describe("Edit words", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "E", code: "KeyE", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
     await tick(50);
     expect($("#dev-edit-words-bar")).toBeNull();
+  });
+
+  it("flags the screen on show for Claude from its bar, opens with the note to edit, and clears it (ADR-0033)", async () => {
+    reset(true);
+    await turnOn();
+    const { parseChangeList } = await import("../../../app/src/dev/changes.ts");
+    const flag = () => byText("Flag this screen for Claude", $("#dev-edit-words-bar"));
+    expect(flag().classList.contains("dev-ew-flag-on")).toBe(false);
+    flag().click();
+    await tick();
+    type(editor().querySelector("textarea")!, "Example: fewer words here.");
+    await clickText("Save the flag", editor());
+    const saved = parseChangeList(state.files.get("editor-changes.md") as string).flags;
+    expect(saved).toMatchObject([{ screen: "app/dashboard", action: "change", note: "Example: fewer words here." }]);
+    expect(editor()).toBeNull();
+    expect(flag().classList.contains("dev-ew-flag-on")).toBe(true);
+    // Opened again, it holds the note; clearing it takes the flag away.
+    flag().click();
+    await tick();
+    expect((editor().querySelector("textarea") as HTMLTextAreaElement).value).toBe("Example: fewer words here.");
+    await clickText("Clear the flag", editor());
+    expect(parseChangeList(state.files.get("editor-changes.md") as string).flags).toEqual([]);
+    expect(flag().classList.contains("dev-ew-flag-on")).toBe(false);
+  });
+
+  it("changes a Waystone word's reminder from the reminder itself, saving its glossary line (ADR-0033)", async () => {
+    reset(true);
+    await turnOn();
+    const { entriesOf } = await import("../../../app/src/dev/wording.ts");
+    const { term } = await import("../../../app/src/ui/term.ts");
+    const entry = entriesOf("glossary.txt", disk("glossary.txt"))[0]!;
+    const word = term(entry.section, entry.section);
+    $("#app").append(word);
+    await tick();
+    word.dispatchEvent(new Event("pointerenter"));
+    const tip = $(".term-tip");
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent).toBe(entry.words);
+    press(tip);
+    expect(editorField().value).toBe(entry.words);
+    type(editorField(), "An invented example reminder.");
+    await clickText("Save", editor());
+    expect(changedLines(readFileSync("content/glossary.txt", "utf8"), state.files.get("glossary.txt") as string)).toEqual([[entry.line, "An invented example reminder."]]);
+  });
+
+  it("makes selected words a new Waystone word, at the glossary's end, linked everywhere (ADR-0033)", async () => {
+    reset(true);
+    await turnOn();
+    Range.prototype.getBoundingClientRect ??= () => new DOMRect(10, 10, 40, 16);
+    const words = $("#app h3") ?? $("#app h2");
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    words.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    await tick();
+    await clickText("Make these words a Waystone word");
+    const box = editor();
+    type(box.querySelector("input")!, "waypoint");
+    type(box.querySelector("textarea")!, "An invented example reminder.");
+    await clickText("Save the word", box);
+    const original = readFileSync("content/glossary.txt", "utf8");
+    expect(state.files.get("glossary.txt")).toBe(`${original.trimEnd()}\n\n[waypoint]\nAn invented example reminder.\n`);
+    const { parseGlossary, taughtBefore } = await import("../../../app/src/logic/glossary.ts");
+    const now = parseGlossary(state.files.get("glossary.txt") as string);
+    expect(now.get("waypoint")).toBe("An invented example reminder.");
+    // Linked on the first screen of all, where no built-in word is.
+    expect(taughtBefore(["profile", "cairn"], "profile", now.keys())).toEqual(["waypoint"]);
   });
 });

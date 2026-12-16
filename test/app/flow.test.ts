@@ -6,6 +6,8 @@ import { copyFrom } from "../../app/src/logic/copy.ts";
 import { dayMonth, longDate } from "../../app/src/logic/dates-format.ts";
 import { forPreference } from "../../app/src/logic/faith.ts";
 import { feltDraftText, readFeltDraft } from "../../app/src/logic/felt.ts";
+import { linkWords, parseGlossary, taughtBefore } from "../../app/src/logic/glossary.ts";
+import { onboardingSteps } from "../../app/src/logic/onboarding.ts";
 import { areaCount, goalsAcross } from "../../app/src/logic/load.ts";
 import { MEMORY } from "../../app/src/logic/memories.ts";
 
@@ -31,6 +33,9 @@ const script = (path: string, moment: string, fill: Record<string, string> = {})
 const ONBOARDING = "onboarding/script.txt";
 /** Words with `{placeholders}` left in, as a pattern that any filling matches. */
 const shape = (words: string) => new RegExp(`^${words.split(/\{[a-z-]+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`);
+/** The Waystone words a line should show linked, given the words that may be linked where it is. */
+const linkable = (text: string, words: readonly string[]) => linkWords(text, words).flatMap((p) => (typeof p === "string" ? [] : [p.text]));
+const glossaryWords = () => [...parseGlossary(contentText("glossary.txt")).keys()];
 const CONTINUE = shared("stepper.continue");
 const BACK = shared("stepper.back");
 const BACK_TO_REVIEW = shared("stepper.back-to-review");
@@ -559,6 +564,9 @@ describe("the interface, end to end", () => {
     expect(step()).toBe("ten-year");
     expect($(".above").textContent).toContain("A quiet house by the sea");
     expect($(".step-ten-year .scene-ten-year")).not.toBeNull();
+    // The heading's Waystone words are linked too, every one taught before this screen (ADR-0026).
+    const tenHeading = $(".step-ten-year h1").textContent!;
+    expect($$(".step-ten-year h1 .term").map((t) => t.textContent)).toEqual(linkable(tenHeading, taughtBefore(onboardingSteps(3, [1]), "ten-year", glossaryWords())));
     type(labelled<HTMLTextAreaElement>(shared("trajectory.ten-year")), "Ten");
     await clickText(BACK);
     await clickText(BACK);
@@ -1084,6 +1092,8 @@ describe("the interface, end to end", () => {
         memories += 1;
         // A meeting's memory prompt keeps its nudge toward a kind of memory.
         expect($$(".step-memory .script").some((p) => shape(shared("memory.perhaps")).test(p.textContent!))).toBe(true);
+        // Every Waystone word on a meeting's screen is linked, its heading and lines alike.
+        for (const line of $$(".step-memory h1, .step-memory .script")) expect([...line.querySelectorAll(".term")].map((t) => t.textContent)).toEqual(linkable(line.textContent!, glossaryWords()));
         if (memories === 1) type($("textarea") as HTMLTextAreaElement, "A long walk on the first warm day");
         await clickText(CONTINUE);
         continue;
