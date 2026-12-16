@@ -1,6 +1,8 @@
 //! Automatic backups (ADR-0014): a copy of the database at most once a day
 //! when the app opens, and one before an update changes its structure. The
-//! last 14 of each are kept, in `backups/` beside the database.
+//! last 14 of each are kept, in `backups/` beside the database. And one before
+//! the in-app updater installs a new version (ADR-0034), checked before the
+//! install may go ahead; the last 5 of those are kept.
 //!
 //! Copies are made with `VACUUM INTO`, which writes a clean, consistent copy
 //! from the open connection, write-ahead log included.
@@ -11,16 +13,21 @@ use std::path::{Path, PathBuf};
 
 pub const FOLDER: &str = "backups";
 pub const KEEP: usize = 14;
+/// Copies made before an install: each is a whole database, so a few will do.
+pub const KEEP_BEFORE_INSTALL: usize = 5;
 const DAILY: &str = "daily-";
 const BEFORE_UPDATE: &str = "before-update-v";
 const BEFORE_RESTORE: &str = "before-restore-";
+const BEFORE_INSTALL: &str = "before-install-";
 const EXTENSION: &str = ".sqlite3";
 
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Backup {
     pub file_name: String,
-    /// 'daily', 'before-update' or 'before-restore'.
+    /// 'daily', 'before-update' or 'before-restore'. A copy made before the
+    /// updater installs is a 'before-update' one too: to the person, both are
+    /// "before an update".
     pub kind: String,
     /// When the copy was made, as the file system says (UTC, ISO 8601).
     pub made_at: Option<String>,
@@ -41,15 +48,15 @@ fn copy_to(connection: &Connection, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Removes the oldest copies whose names start with `prefix`, keeping `KEEP`.
+/// Removes the oldest copies whose names start with `prefix`, keeping `keep`.
 /// Names sort by date or version, so the oldest sort first.
-fn prune(folder: &Path, prefix: &str) -> Result<(), String> {
+fn prune(folder: &Path, prefix: &str, keep: usize) -> Result<(), String> {
     let mut names = names(folder)?
         .into_iter()
         .filter(|n| n.starts_with(prefix))
         .collect::<Vec<_>>();
     names.sort_by_key(|n| sort_key(n, prefix));
-    while names.len() > KEEP {
+    while names.len() > keep {
         std::fs::remove_file(folder.join(names.remove(0))).map_err(|e| e.to_string())?;
     }
     Ok(())
@@ -84,7 +91,7 @@ pub fn daily(connection: &Connection, folder: &Path) -> Result<Option<PathBuf>, 
         return Ok(None);
     }
     copy_to(connection, &path)?;
-    prune(folder, DAILY)?;
+    prune(folder, DAILY, KEEP)?;
     Ok(Some(path))
 }
 
@@ -98,7 +105,7 @@ pub fn before_update(
     if !path.exists() {
         copy_to(connection, &path)?;
     }
-    prune(folder, BEFORE_UPDATE)?;
+    prune(folder, BEFORE_UPDATE, KEEP)?;
     Ok(path)
 }
 
@@ -113,8 +120,56 @@ pub fn before_restore(connection: &Connection, folder: &Path) -> Result<PathBuf,
         .map_err(|e| e.to_string())?;
     let path = folder.join(format!("{BEFORE_RESTORE}{at}{EXTENSION}"));
     copy_to(connection, &path)?;
-    prune(folder, BEFORE_RESTORE)?;
+    prune(folder, BEFORE_RESTORE, KEEP)?;
     Ok(path)
+}
+
+/// A copy of the database before the updater installs version `to`
+/// (ADR-0034). The copy is opened again and checked whole before this
+/// answers: the install goes ahead only on `Ok`. Named by the moment, so the
+/// oldest sort first, and only the last `KEEP_BEFORE_INSTALL` are kept.
+pub fn before_install(connection: &Connection, folder: &Path, to: &str) -> Result<PathBuf, String> {
+    let at: String = connection
+        .query_row(
+            "SELECT strftime('%Y-%m-%dT%H-%M-%S', 'now', 'localtime')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    let to: String = to
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
+        .collect();
+    let path = folder.join(format!("{BEFORE_INSTALL}{at}-v{to}{EXTENSION}"));
+    // A copy from a try a moment ago, or half of one: made again, whole.
+    let _ = std::fs::remove_file(&path);
+    copy_to(connection, &path)?;
+    if let Err(problem) = check_copy(connection, &path) {
+        let _ = std::fs::remove_file(&path);
+        return Err(problem);
+    }
+    prune(folder, BEFORE_INSTALL, KEEP_BEFORE_INSTALL)?;
+    Ok(path)
+}
+
+/// Whether the copy at `path` opens, is whole, and has the schema of the
+/// database it was made from.
+fn check_copy(connection: &Connection, path: &Path) -> Result<(), String> {
+    let wrong = |e: String| format!("The backup couldn't be checked ({e}).");
+    let copy = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| wrong(e.to_string()))?;
+    let check: String = copy
+        .query_row("PRAGMA quick_check", [], |row| row.get(0))
+        .map_err(|e| wrong(e.to_string()))?;
+    if check != "ok" {
+        return Err(wrong(check));
+    }
+    let version = |c: &Connection| c.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0));
+    let (mine, its) = (version(connection), version(&copy));
+    match (mine, its) {
+        (Ok(mine), Ok(its)) if mine == its => Ok(()),
+        _ => Err(wrong("its schema is not the database's".into())),
+    }
 }
 
 /// The Back up button (ADR-0001): a zip of everything, written to `dest`.
@@ -160,6 +215,7 @@ pub fn list(folder: &Path) -> Result<Vec<Backup>, String> {
                 (DAILY, "daily"),
                 (BEFORE_UPDATE, "before-update"),
                 (BEFORE_RESTORE, "before-restore"),
+                (BEFORE_INSTALL, "before-update"),
             ]
             .into_iter()
             .find(|(prefix, _)| name.starts_with(prefix))?
@@ -241,7 +297,7 @@ mod tests {
         for day in 1..=20 {
             std::fs::write(backups.join(format!("daily-2020-01-{day:02}.sqlite3")), b"").unwrap();
         }
-        prune(&backups, DAILY).unwrap();
+        prune(&backups, DAILY, KEEP).unwrap();
         let kept = names(&backups).unwrap();
         assert_eq!(kept.len(), KEEP);
         assert!(!kept.contains(&"daily-2020-01-07.sqlite3".to_string()));
@@ -311,6 +367,94 @@ mod tests {
             .filter(|n| n.starts_with('.'))
             .count();
         assert_eq!(stray, 0);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn copies_the_data_whole_before_an_install_and_keeps_the_last_five() {
+        let folder = scratch("install");
+        let path = folder.join(database::FILE_NAME);
+        let connection = database::open(&path).unwrap().connection;
+        connection
+            .execute_batch(
+                "INSERT INTO categories (id, created_at, device_id) VALUES ('body', 't', 'd');",
+            )
+            .unwrap();
+        let backups = folder_for(&path);
+        let copy = before_install(&connection, &backups, "0.2.0").unwrap();
+        let name = copy.file_name().unwrap().to_string_lossy().to_string();
+        assert!(name.starts_with(BEFORE_INSTALL) && name.ends_with("-v0.2.0.sqlite3"), "{name}");
+        // The copy holds what the database held, and Settings offers it to restore.
+        let held: i64 = Connection::open(&copy)
+            .unwrap()
+            .query_row("SELECT count(*) FROM categories WHERE id = 'body'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(held, 1);
+        let listed = list(&backups).unwrap();
+        assert!(listed.iter().any(|b| b.file_name == name && b.kind == "before-update"));
+        assert!(resolve(&backups, &name).is_ok());
+        // Made again at once (a second try, perhaps in the same second): whole again.
+        let again = before_install(&connection, &backups, "0.2.0").unwrap();
+        assert!(check_copy(&connection, &again).is_ok());
+
+        for second in 0..10 {
+            std::fs::write(
+                backups.join(format!("{BEFORE_INSTALL}2020-01-01T00-00-{second:02}-v0.1.{second}.sqlite3")),
+                b"",
+            )
+            .unwrap();
+        }
+        before_install(&connection, &backups, "0.3.0").unwrap();
+        let kept = names(&backups)
+            .unwrap()
+            .into_iter()
+            .filter(|n| n.starts_with(BEFORE_INSTALL))
+            .collect::<Vec<_>>();
+        assert_eq!(kept.len(), KEEP_BEFORE_INSTALL);
+        // The newest are kept: today's, then the newest of the old ones.
+        assert!(kept.contains(&name));
+        assert!(kept.iter().any(|n| n.ends_with("-v0.3.0.sqlite3")));
+        assert!(kept.contains(&format!("{BEFORE_INSTALL}2020-01-01T00-00-09-v0.1.9.sqlite3")));
+        assert!(!kept.contains(&format!("{BEFORE_INSTALL}2020-01-01T00-00-06-v0.1.6.sqlite3")));
+        // The other kinds are not counted against these, nor pruned by them.
+        assert!(names(&backups).unwrap().iter().any(|n| n.starts_with(DAILY)));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_backup_that_cannot_be_made_says_so_and_leaves_nothing() {
+        let folder = scratch("install-fails");
+        let path = folder.join(database::FILE_NAME);
+        let connection = database::open(&path).unwrap().connection;
+        // A file where the backups folder should be: no copy can go in it,
+        // whoever the tests run as.
+        let blocked = folder.join("blocked");
+        std::fs::write(&blocked, "not a folder").unwrap();
+        assert!(before_install(&connection, &blocked, "0.2.0").is_err());
+        assert!(std::fs::read(&blocked).unwrap() == b"not a folder");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_copy_that_is_not_whole_is_refused() {
+        let folder = scratch("install-check");
+        let path = folder.join(database::FILE_NAME);
+        let connection = database::open(&path).unwrap().connection;
+        let backups = folder_for(&path);
+        let good = before_install(&connection, &backups, "0.2.0").unwrap();
+        assert!(check_copy(&connection, &good).is_ok());
+        // Cut short, as a full disk would leave it.
+        let bytes = std::fs::read(&good).unwrap();
+        let cut = backups.join("cut.sqlite3");
+        std::fs::write(&cut, &bytes[..bytes.len() / 2]).unwrap();
+        assert!(check_copy(&connection, &cut).is_err());
+        // Not a database at all.
+        std::fs::write(&cut, b"not a database").unwrap();
+        assert!(check_copy(&connection, &cut).is_err());
+        // A database of another schema.
+        std::fs::remove_file(&cut).unwrap();
+        Connection::open(&cut).unwrap().execute_batch("PRAGMA user_version = 1; CREATE TABLE x (y);").unwrap();
+        assert!(check_copy(&connection, &cut).is_err());
         std::fs::remove_dir_all(folder).unwrap();
     }
 }
