@@ -297,8 +297,21 @@ textarea.writing {
   box-shadow: var(--shadow-pill);
 }
 
-.pill:hover {
-  background: var(--colour-hover-fill);
+.pill:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+/* Save in a small dialog: the meeting's way on, a darker, quieter green at rest and the full green on hover or focus. */
+.button.onward {
+  background: var(--colour-next-rest);
+  border-color: transparent;
+  color: var(--colour-on-accent);
+}
+
+.button.onward:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--colour-accent);
+  border-color: transparent;
 }
 
 .button.quiet,
@@ -571,9 +584,13 @@ textarea.writing {
   padding: 0;
   border: none;
   background: none;
-  color: var(--colour-faint);
+  color: var(--colour-quiet-icon);
   cursor: pointer;
   transition: color var(--duration-hover) ease-out;
+}
+
+.panel-plus[hidden] {
+  display: none;
 }
 
 .panel-plus .icon {
@@ -581,8 +598,59 @@ textarea.writing {
   height: var(--size-panel-plus);
 }
 
-.panel-plus:hover {
-  color: var(--colour-accent);
+/*
+ * The dashboard's quiet icons (a panel's plus, the pills, the quarter's
+ * arrows) brighten on hover, with no fill and no shape around them
+ * (2026-12-16). Focus from the keyboard brightens them the same way, and
+ * focus given back to one when a dialog closes leaves no square behind.
+ */
+.panel-plus:is(:hover, :focus-visible),
+.pills .pill:not(:disabled):is(:hover, :focus-visible),
+.calendar-header .icon-button:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--colour-quiet-icon-lit);
+  background-color: transparent;
+  background-image: none;
+}
+
+/* A small note in a panel's top-right corner: when a plan begins. */
+.panel-note {
+  font-size: var(--size-small);
+  color: var(--colour-faint);
+  text-align: right;
+}
+
+/* The small field under the Signals heading, with its own plus. */
+.signal-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.signal-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.signal-add .note {
+  flex-basis: 100%;
+}
+
+.signal-add-slot:empty {
+  display: none;
+}
+
+/* While the field is open, the empty panel's note gives way to it. */
+.signal-add-slot:not(:empty) + .check-in > .quiet {
+  display: none;
+}
+
+/* The coming quarter's goals before it begins: shown, greyed, nothing to press. */
+.plan-ahead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-large);
+  opacity: var(--opacity-disabled);
 }
 
 .skip-form[hidden] {
@@ -627,7 +695,8 @@ textarea.writing {
   padding: var(--space-today-panel);
 }
 
-.today-panel > h2 {
+.today-panel > h2,
+.today-panel > .panel-header > h2 {
   font-size: var(--size-today-heading);
 }
 
@@ -652,6 +721,7 @@ textarea.writing {
 
 .pills .pill {
   padding: var(--space-small);
+  color: var(--colour-quiet-icon);
 }
 
 .pills .dev-slot:empty {
@@ -945,6 +1015,34 @@ button.day-future {
   border-color: var(--colour-accent);
 }
 
+/* A day on hover: its own colour lifted, never a fill or a shape of its own (2026-12-16). */
+button.day:not(:disabled) {
+  transition:
+    background-color var(--duration-hover) ease-out,
+    border-color var(--duration-hover) ease-out,
+    color var(--duration-hover) ease-out;
+}
+
+button.day-full:not(:disabled):hover {
+  background-color: var(--colour-day-full-lit);
+}
+
+button.day-partial:not(:disabled):hover {
+  background-color: var(--colour-day-partial-lit);
+}
+
+button.day-empty:not(:disabled):hover {
+  background-color: var(--colour-day-empty-lit);
+}
+
+button.day-nothing-to-log:not(:disabled):hover {
+  color: var(--colour-text);
+}
+
+button.day.is-today:not(:disabled):hover {
+  border-color: var(--colour-accent-hover);
+}
+
 /* Dialogs and the right-click menu */
 
 .dialog {
@@ -968,6 +1066,174 @@ button.day-future {
 
 .dialog::backdrop {
   background: var(--colour-shade);
+}
+
+/* A small dialog: no title, fitted snugly to its few fields. */
+.dialog.dialog-small {
+  width: fit-content;
+  max-width: min(var(--width-dialog-small), 100%);
+  padding: var(--space-card);
+}
+
+.small-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+}
+
+.small-form .memory-box {
+  width: var(--width-wide);
+  max-width: 100%;
+}
+
+/* The year, if any, on the left; Save on the right. */
+.small-form-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.small-form-foot > .button {
+  margin-inline-start: auto;
+}
+
+/* Settings: its sections down the left, Updates apart at the foot; the one picked on the right. */
+.dialog.settings-dialog {
+  width: min(var(--width-settings), 100%);
+  height: min(var(--height-settings), var(--height-dialog));
+}
+
+.settings-dialog .dialog-body {
+  flex: 1;
+  overflow: hidden;
+}
+
+.settings-dialog .dialog-body > .settings-layout {
+  flex: 1;
+  min-height: 0;
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: var(--width-settings-nav) minmax(0, 1fr);
+  gap: var(--space-large);
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-gap);
+  padding-inline-end: var(--space-gap);
+  border-inline-end: var(--border-width) solid var(--colour-border);
+}
+
+.settings-nav-list,
+.settings-nav-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-gap);
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--colour-muted);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-hover) ease-out,
+    color var(--duration-hover) ease-out;
+}
+
+.settings-nav-item:hover {
+  background-color: var(--colour-hover-fill);
+  color: var(--colour-text);
+}
+
+.settings-nav-item[aria-current="true"] {
+  background-color: var(--colour-choice-picked);
+  color: var(--colour-text);
+  font-weight: var(--weight-medium);
+}
+
+.settings-pane {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settings-pane > [hidden] {
+  display: none;
+}
+
+/* The backups, folded under Reports until asked for. */
+.settings-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  width: fit-content;
+  padding: var(--space-tight) var(--space-small) var(--space-tight) 0;
+  border-radius: var(--radius);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-fold-chevron {
+  transition: transform var(--duration-unfold) var(--ease-out);
+}
+
+.settings-fold[open] .settings-fold-chevron {
+  transform: rotate(var(--turn-fold-open));
+}
+
+.settings-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+  padding-block-start: var(--space-gap);
+}
+
+/* Updates: what Waystone says, this copy's version dimmed beside it, and the buttons. */
+.update-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-gap);
+  padding: var(--space-gap) var(--space-card);
+  border-radius: var(--radius-card);
+  background: var(--colour-sunken);
+}
+
+.update-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-small);
+}
+
+.update-version {
+  font-size: var(--size-small);
+  color: var(--colour-faint);
+}
+
+.update-check.is-busy .icon {
+  animation: spin var(--duration-spin) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(var(--turn-full));
+  }
 }
 
 .dialog-header {

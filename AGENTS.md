@@ -49,7 +49,10 @@ Don't build ahead of the design.
   round: goal cards, rating targets, merged screens), 0030 (the first visual pass: light and dark,
   faces, cards, the dashboard's cards and pills, meeting slides and their arrow keys, motion), 0031
   (preview a date, temporary and dev mode only: `currentDay()` in `app/src/logic/today.ts` is the
-  only clock for today, and while a day is previewed the data client refuses every write).
+  only clock for today, and while a day is previewed the data client refuses every write), 0035
+  (clean-up round 1: click outside closes a dialog, Settings by section down the left, the small Add
+  memory and Add task dialogs, Signals added from a field in their panel, quiet hovers, the note when
+  a plan begins, Past greyed out).
 - Releases: 0034 (updates only when asked, a backup before every install, saving on close, the
   release workflow; how to release in `docs/RELEASING.md`, where the data lives there too).
 

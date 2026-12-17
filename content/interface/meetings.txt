@@ -259,6 +259,18 @@ Add a goal or Signal
 [plan.add-submit]
 Add
 
+[plan.add-goal-task]
+Add a goal or task
+
+[plan.task-priority]
+Priority of {name}
+
+[plan.drop-task]
+Drop {name}
+
+[plan.what-task]
+working on {name}
+
 [plan.area-detail]
 {level}, tasks {priority} priority
 

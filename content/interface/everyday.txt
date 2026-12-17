@@ -16,6 +16,12 @@ Add task
 [dashboard.add-signal]
 Add a Signal
 
+[dashboard.plan-begins]
+Your new plan begins {date}
+
+[dashboard.quarter-begins]
+The quarter begins on {date}
+
 [dashboard.past]
 Past
 
@@ -100,6 +106,9 @@ Signals
 [check-in.no-signals]
 No Signals yet.
 
+[check-in.signals-empty]
+Something you rate each day, like sleep or mood. Click + to add one.
+
 [check-in.no-tasks]
 No open tasks.
 
@@ -144,30 +153,6 @@ Nothing to log on this day.
 
 [check-in.clear-rating]
 Clear this rating
-
-[check-in.own-signal-label]
-A Signal of your own
-
-[check-in.own-signal-placeholder]
-One of your own
-
-[check-in.pick-one]
-Pick one, or name your own.
-
-[check-in.signal-explained]
-A Signal is something you notice each day and rate from 1 to 10 at your check-in. It is never scored: it shows the weather of your life, not how well you did.
-
-[check-in.signal-offer]
-One or two is plenty. Would you like to start with any of these?
-
-[check-in.suggested-label]
-Suggested Signals
-
-[check-in.start-rating]
-Start rating these
-
-[check-in.not-now]
-Not now
 
 # ---- week counts
 
@@ -251,38 +236,41 @@ Sat
 [calendar.sun]
 Sun
 
-# ---- add a Signal
+# ---- add a Signal: a small field under the Signals heading, on the dashboard and in Settings
 
-[add-signal.title]
-Add a Signal
+[add-signal.label]
+Name a Signal
 
-[add-signal.submit]
-Add Signal
+[add-signal.save]
+Add this Signal
 
 # ---- add task
-
-[add-task.title]
-Add task
 
 [add-task.no-areas]
 Tasks belong to an area. Add an area in Settings first.
 
-[add-task.submit]
-Add task
+[add-task.save]
+Save
 
 # ---- settings
 
 [settings.title]
 Settings
 
-[settings.plan]
-Areas, goals and Signals
+[settings.general]
+General
+
+[settings.areas]
+Areas
+
+[settings.goals]
+Goals
+
+[settings.signals]
+Signals
 
 [settings.plan-none]
 None yet. You set them up at your first meeting.
-
-[settings.you]
-You
 
 [settings.name]
 Name
@@ -294,7 +282,7 @@ Birthday
 Let the next meeting start early
 
 [settings.appearance]
-Light and dark
+Appearance
 
 [settings.appearance-system]
 System
@@ -306,7 +294,7 @@ Light
 Dark
 
 [settings.reports]
-Reports and meetings
+Reports
 
 [settings.report-folder]
 Reports are written to {folder}
@@ -361,50 +349,53 @@ No copies yet. One is made each day you open Waystone.
 [settings.updates]
 Updates
 
-[settings.update-current]
-Version {version}
+[settings.update-unchecked]
+Waystone
+
+[settings.update-version]
+v{version}
+
+[settings.update-none]
+You are up to date
 
 [settings.update-check]
 Check for updates
 
 [settings.update-checking]
-Checking…
-
-[settings.update-none]
-Version {version} is the newest.
+Checking for updates…
 
 [settings.update-offline]
-Couldn't check just now. Are you online?
+Couldn't reach the update server. Check your connection and try again.
 
 [settings.update-available]
-Version {version} is ready. Your data is backed up before it installs.
+Version {version} is available. Your data is backed up before it installs.
 
 [settings.update-install]
 Install version {version}
 
 [settings.update-downloading]
-Downloading…
+Downloading the update…
 
 [settings.update-downloading-percent]
-Downloading… {percent}%
+Downloading the update… {percent}%
 
 [settings.update-installing]
 Backing up your data, then restarting…
 
 [settings.update-download-failed]
-Couldn't download the update. Try again in a moment.
+The download didn't finish. Try again in a moment.
 
 [settings.update-backup-failed]
 Your data couldn't be backed up, so nothing was installed.
 
 [settings.update-install-failed]
-Couldn't install the update. Your data is as it was.
+The update couldn't be installed. Your data is unchanged.
 
 [settings.update-save-failed]
 Something you typed couldn't be saved, so nothing was installed.
 
 [settings.update-by-hand]
-Version {version} is out. Download it from the releases page.
+Version {version} is available. Download it from the releases page.
 
 # ---- preview a date (ADR-0031): dev mode only, temporary, while the goals haven't started
 
@@ -495,14 +486,8 @@ The year it belongs to
 [memories.describe]
 Describe one memory in a single sentence.
 
-[memories.from]
-From
-
-[memories.keep-change]
-Keep the change
-
-[memories.keep]
-Keep it
+[memories.save]
+Save
 
 [memories.needs-words]
 A memory needs a few words.

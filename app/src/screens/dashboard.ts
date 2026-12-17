@@ -3,8 +3,11 @@
  * plain counts (ADR-0010), the countdown to the next meeting, a memory of
  * the day (ADR-0024), the day's Signals and tasks, and the check-in
  * calendar, each on a panel (docs/design/visual-pass.md). Settings and the
- * Past view open as dialogs, from two icons at the bottom right; the plus on the
- * memory, Signals and Tasks panels opens the dialog that adds one.
+ * Past view open as dialogs, from two icons at the bottom right (Past greyed
+ * out for now); the plus on the memory and Tasks panels opens the dialog that
+ * adds one, and the Signals panel's opens a small field under its heading.
+ * Between a meeting and the day its plan begins, a small note in the corner
+ * of Today says when it does.
  *
  * A fresh install opens here too (ADR-0017). Until the first meeting (the
  * onboarding, ADR-0012) is finished, the check-in, Signals, tasks
@@ -22,24 +25,23 @@ import { devButton } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): tempora
 import { previewNote } from "../dev/preview.ts"; // DEV-TOOLS (ADR-0031): temporary.
 import type { Meeting, Onboarding } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
-import { meetingStatus, meetingWords, type MeetingSlot, type MeetingStatus } from "../logic/meetings.ts";
+import { meetingStatus, meetingWords, planAhead, type MeetingSlot, type MeetingStatus } from "../logic/meetings.ts";
 import { backupWords } from "../logic/notices.ts";
 import { currentDay, isPreviewing } from "../logic/today.ts";
 import { openDialog } from "../ui/dialog.ts";
-import { longDate } from "../logic/dates-format.ts";
+import { longDate, shortDayMonth } from "../logic/dates-format.ts";
 import { longDateElement } from "../ui/dates.ts";
 import { button, h, icon, note } from "../ui/dom.ts";
 import { panel } from "../ui/panel.ts";
 import { applyAppearance } from "../ui/theme.ts";
 import { title } from "../ui/title.ts";
-import { addSignalDialog } from "./add-signal.ts";
+import { signalAdder } from "./add-signal.ts";
 import { addTaskDialog } from "./add-task.ts";
 import { checkInCalendar } from "./calendar.ts";
 import { checkInPanel } from "./check-in.ts";
 import { renderMeeting, startMeeting } from "./meeting.ts";
 import { renderOnboarding } from "./onboarding.ts";
 import { addMemoryDialog, memoryOfTheDayCard } from "./memories.ts";
-import { pastDialog } from "./past.ts";
 import { settingsDialog } from "./settings.ts";
 
 const t = copyFrom("interface/everyday.txt");
@@ -112,6 +114,19 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
   const memory = memoryOfTheDayCard(client, today);
   // Adding needs the first meeting's areas (tasks) or its end (Signals); a memory can be added any time. Never while previewing.
   const adding = onboarded && !previewing;
+  // The Signals panel's plus gives way to a small field under its heading.
+  const adder = adding ? signalAdder(client, today, refreshAll) : null;
+  const signalsTitle = h("h3", { class: "panel-title" }, t("check-in.signals"));
+  const signalsPanel = panel(adder ? h("header", { class: "panel-header" }, signalsTitle, adder.plus) : signalsTitle, [adder?.slot ?? null, todayPanel.signals], {
+    scroll: true,
+    className: "signals-panel",
+    label: t("check-in.signals"),
+  });
+  // A plan made at a meeting and not yet begun: when it begins, in Today's corner.
+  const ahead = onboarded ? planAhead(meetings, today) : null;
+  const aheadNote = ahead
+    ? h("p", { class: "panel-note" }, ahead.first ? t("dashboard.quarter-begins", { date: shortDayMonth(ahead.start) }) : t("dashboard.plan-begins", { date: shortDayMonth(ahead.start) }))
+    : null;
 
   root.replaceChildren(
     h(
@@ -134,12 +149,12 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
         className: "memory-panel",
         plus: previewing ? null : { label: t("memories.add"), onClick: () => addMemoryDialog(client, today, () => void memory.refresh()) },
       }),
-      panel(t("check-in.signals"), todayPanel.signals, {
-        scroll: true,
-        className: "signals-panel",
-        plus: adding ? { label: t("dashboard.add-signal"), onClick: () => addSignalDialog(client, today, refreshAll) } : null,
-      }),
-      panel(h("h2", { class: "icon-text" }, icon(CalendarDays), longDateElement(today)), todayPanel.element, { scroll: true, className: "today-panel", label: t("dashboard.today-label") }),
+      signalsPanel,
+      panel(
+        h("header", { class: "panel-header" }, h("h2", { class: "icon-text" }, icon(CalendarDays), longDateElement(today)), aheadNote),
+        todayPanel.element,
+        { scroll: true, className: "today-panel", label: t("dashboard.today-label") },
+      ),
       panel(t("dashboard.tasks-heading"), todayPanel.tasks, {
         scroll: true,
         className: "tasks-panel",
@@ -150,7 +165,8 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
       h(
         "nav",
         { class: "pills" },
-        button(t("dashboard.past"), () => pastDialog(client), { icon: History, iconOnly: true, className: "pill" }),
+        // Greyed out for now: the Past view is still to be designed.
+        h("button", { type: "button", class: "pill", title: t("dashboard.past"), "aria-label": t("dashboard.past"), disabled: true }, icon(History)),
         button(t("dashboard.settings"), () => settingsDialog(client, today, onboarded, back), { icon: Settings, iconOnly: true, className: "pill" }),
         devButton(root, client, back), // DEV-TOOLS (ADR-0022): temporary; empty outside dev mode.
       ),

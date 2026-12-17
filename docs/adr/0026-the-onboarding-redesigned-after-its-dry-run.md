@@ -10,6 +10,9 @@ memories are ADR-0024; the trajectory and stones are ADR-0025.*
 optional screens, the halfway point and the second half merged, levels explained on the levels
 screen, and the stones now to five years first.*
 
+*Changed by ADR-0035: the Signals offer at the first check-in is gone; an empty Signals panel holds a
+short note, and its plus opens a small field.*
+
 *Changed by ADR-0033: a Waystone word made in Edit words is underlined everywhere, as no screen
 teaches it; the reminder is a card placed inside the panel and window; the pointer over a word shows
 Lucide's question mark.*

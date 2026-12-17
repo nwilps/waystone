@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { contentText } from "../../app/src/logic/content-files.ts";
 import { fieldsOf, headed, parsePrompts, parseScript } from "../../app/src/logic/content.ts";
 import { copyFrom } from "../../app/src/logic/copy.ts";
-import { dayMonth, longDate } from "../../app/src/logic/dates-format.ts";
+import { dayMonth, longDate, shortDayMonth } from "../../app/src/logic/dates-format.ts";
 import { forPreference } from "../../app/src/logic/faith.ts";
 import { feltDraftText, readFeltDraft } from "../../app/src/logic/felt.ts";
 import { linkWords, parseGlossary, taughtBefore } from "../../app/src/logic/glossary.ts";
@@ -297,8 +297,34 @@ describe("the interface, end to end", () => {
     expect(labelled(everyday("settings.name"), "dialog[open]")).not.toBeNull();
     const adds = ["plan.add-meeting", "plan.add", "plan.add-submit", "plan.add-area"].map((key) => meetings(key));
     expect($$("dialog[open] button").some((b) => adds.includes(b.textContent ?? ""))).toBe(false);
-    await clickText(CLOSE);
-    await clickText(everyday("dashboard.past"));
+    // Settings' sections down the left, Updates apart at the foot; the first shown, the rest hidden until picked.
+    const navItems = $$("dialog[open] .settings-nav-list .settings-nav-item");
+    expect(navItems.map((b) => b.textContent)).toEqual(["settings.general", "settings.areas", "settings.goals", "settings.signals", "settings.reports"].map((k) => everyday(k)));
+    expect($$("dialog[open] .settings-nav-foot .settings-nav-item").map((b) => b.textContent)).toEqual([everyday("settings.updates")]);
+    const shownSections = () => $$("dialog[open] .settings-pane > section:not([hidden])").map((s) => s.querySelector("h3")?.textContent);
+    expect(shownSections()).toEqual([everyday("settings.general")]);
+    navItems[2]!.click();
+    expect(shownSections()).toEqual([everyday("settings.goals")]);
+    expect(navItems[2]!.getAttribute("aria-current")).toBe("true");
+    ($(".settings-nav-foot .settings-nav-item") as HTMLButtonElement).click();
+    expect(shownSections()).toEqual([everyday("settings.updates")]);
+    // The backups fold away under Reports, folded to start.
+    expect(($("dialog[open] .settings-fold") as HTMLDetailsElement).open).toBe(false);
+    // A click on the empty space around a dialog closes it, as Escape does; one inside it doesn't.
+    const settings = $("dialog[open]");
+    settings.querySelector(".settings-pane")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 5, clientY: 5 }));
+    settings.querySelector(".settings-pane")!.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 }));
+    expect(settings.hasAttribute("open")).toBe(true);
+    // The test's window lays nothing out: the dialog is a box with no size, so any point is outside it.
+    settings.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 5, clientY: 5 }));
+    settings.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 }));
+    await tick();
+    expect($("dialog[open]")).toBeNull();
+    // Past is greyed out for now; drawn on its own, it has plain empty states.
+    expect((labelled<HTMLButtonElement>(everyday("dashboard.past"), ".pills")).disabled).toBe(true);
+    const { pastDialog } = await import("../../app/src/screens/past.ts");
+    const { createClient } = await import("../../app/src/data/client.ts");
+    await pastDialog(createClient());
     expect($("dialog[open]").textContent).toContain(everyday("past.nothing-yet"));
     expect($("dialog[open]").textContent).toContain(everyday("past.stones-to-come"));
     await clickText(CLOSE);
@@ -895,7 +921,11 @@ describe("the interface, end to end", () => {
     expect(md.slice(0, md.indexOf(meetings("report.full-record")))).not.toContain("1990");
     expect(md).not.toMatch(/NaN|@spiritual|@faith/);
     await clickText(shared("stone.back-to-dashboard"));
-    expect(document.body.textContent).toContain(everyday("check-in.goals-start", { date: longDate("2027-01-01") }));
+    // Before the quarter begins: its goals shown greyed, nothing in them to press, and when it begins in Today's corner.
+    expect($(".today-panel .panel-header .panel-note").textContent).toBe(everyday("dashboard.quarter-begins", { date: shortDayMonth("2027-01-01") }));
+    expect($(".today-panel .plan-ahead").hasAttribute("inert")).toBe(true);
+    expect($$(".today-panel .plan-ahead .entry-name > span:first-child").map((e) => e.textContent)).toEqual(["Deep work", "Words"]);
+    expect($$(".today-panel .plan-ahead .entry-count")).toHaveLength(0);
     expect($(".countdown").textContent).toBe(countdown(84, "2027-03-24"));
     // One memory a day, with no skipping and nothing to press under it.
     expect($(".memory-of-the-day .memory")).not.toBeNull();
@@ -915,15 +945,29 @@ describe("the interface, end to end", () => {
     await tick();
     expect($(".backup-problem")).toBeNull();
     expect($(".countdown").textContent).toBe(countdown(78, "2027-03-24"));
-    // The first check-in offers Signals (ADR-0026): Energy, Mood, Sleep, or one's own.
-    expect($(".signal-offer").textContent).toContain(everyday("check-in.signal-explained"));
-    expect($$(".signal-offer .choice-text").map((c) => c.textContent)).toEqual(["Energy", "Mood", "Sleep"]);
-    await pickChoice("Energy", $(".signal-offer"));
-    type(labelled(everyday("check-in.own-signal-label")), "Calm");
-    await clickText(everyday("check-in.start-rating"));
-    expect(db.signals.map((x: any) => x.versions[0].name)).toEqual(["Energy", "Calm"]);
+    // No Signals yet: the panel holds only its short note, and its plus.
+    expect($(".signals-panel .check-in").textContent).toBe(everyday("check-in.signals-empty"));
+    // The plus gives way to a small field under the heading: Escape lets it go, and the plus comes back.
+    const signalPlus = () => labelled<HTMLButtonElement>(everyday("dashboard.add-signal"), ".signals-panel");
+    const signalField = () => labelled<HTMLInputElement>(everyday("add-signal.label"), ".signals-panel");
+    signalPlus().click();
+    expect(signalPlus().hidden).toBe(true);
+    expect(document.activeElement).toBe(signalField());
+    signalField().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(signalField()).toBeNull();
+    expect(signalPlus().hidden).toBe(false);
+    expect(db.signals).toHaveLength(0);
+    // Enter keeps one; the field's own plus keeps the next.
+    signalPlus().click();
+    type(signalField(), "Energy");
+    await submit(signalField().form!);
+    expect(signalField()).toBeNull();
+    signalPlus().click();
+    type(signalField(), "Calm");
+    await clickText(everyday("add-signal.save"));
+    expect(db.signals.map((x: any) => [x.versions[0].name, x.versions[0].effectiveOn])).toEqual([["Energy", "2027-01-05"], ["Calm", "2027-01-05"]]);
+    // Adding one answers the first check-in's offer (ADR-0026).
     expect(db.settings.signalsOffered).toBe(true);
-    expect($(".signal-offer")).toBeNull();
     const names = (panel: string) => $$(`${panel} .entry`).map((e) => e.querySelector(".entry-name span")?.textContent ?? e.textContent);
     expect(names(".today-panel")).toEqual(["Deep work", "Words"]);
     expect(names(".signals-panel")).toEqual(["Energy", "Calm"]);
@@ -978,11 +1022,34 @@ describe("the interface, end to end", () => {
     await clickText(CLOSE);
     // One-off tasks come from the dashboard.
     await clickText(everyday("dashboard.add-task"));
+    // Small: no title, its words, its area, an optional due date, and Save. No priority to pick.
+    expect($$("dialog[open] h2")).toHaveLength(0);
+    expect($("dialog[open]").classList.contains("dialog-small")).toBe(true);
+    expect($("dialog[open]").textContent).toContain(onboarding("area-goals.done-default"));
+    expect(labelled(shared("goal-form.priority"), "dialog[open]")).toBeNull();
+    expect($("dialog[open] .small-form-foot .button").textContent).toBe(everyday("add-task.save"));
     type(labelled(shared("goal-form.name"), "dialog[open]"), "File the taxes");
-    await submit($("dialog[open] .goal-form") as HTMLFormElement);
+    await submit($("dialog[open] .task-form") as HTMLFormElement);
     // The one dropped while setting up the first meeting stays, dropped, on the record.
     expect(db.tasks.filter((x: any) => x.versions.at(-1).status === "open")).toHaveLength(1);
     expect(taxes().plannedAt).toBeNull();
+    // Low to start, with no due date: the end of this quarter.
+    expect(taxes().versions.at(-1)).toMatchObject({ priority: "Low", dueOn: null, quarter: "2027-Q1" });
+    // Its priority changes in Settings ▸ Goals, under its area, as a new version.
+    await clickText(everyday("dashboard.settings"));
+    const priority = $$("dialog[open] select").find((e) => e.getAttribute("aria-label") === meetings("plan.task-priority", { name: "File the taxes" })) as HTMLSelectElement;
+    expect(priority.closest(".plan-area")!.querySelector("h4")!.textContent).toBe(db.categories.find((c: any) => c.id === taxes().versions[0].categoryId).versions.at(-1).name);
+    expect(priority.value).toBe("Low");
+    type(priority, "High");
+    await tick();
+    expect(taxes().versions.map((v: any) => v.priority)).toEqual(["Low", "High"]);
+    // A Signal renamed in Settings ▸ Signals: a dated new version, nothing replaced.
+    await clickText(meetings("plan.change", { name: "Calm" }));
+    const rename = $("dialog[open] .goal-form") as HTMLFormElement;
+    type([...rename.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === meetings("plan.name"))!, "Calmness");
+    await submit(rename);
+    expect(db.signals[1].versions.map((v: any) => v.name)).toEqual(["Calm", "Calmness"]);
+    await clickText(CLOSE);
     // It shows in the Tasks card, under its area, not in Today's.
     expect($(".tasks-panel .task").textContent).toBe("File the taxes");
     expect($(".today-panel .task")).toBeNull();
@@ -1009,6 +1076,11 @@ describe("the interface, end to end", () => {
     expect($(".tasks-panel .tasks-completed")).toBeNull();
     // A memory added from the dashboard: no meeting, this year to start.
     await clickText(everyday("memories.add"));
+    // As a meeting asks for one: no title, the one line, the field, the year (this one to start), and Save.
+    expect($$("dialog[open] h2")).toHaveLength(0);
+    expect($("dialog[open] .memory-form > p.script").textContent).toBe(everyday("memories.describe"));
+    expect(labelled(everyday("memories.year-label"), "dialog[open]").value).toBe("2027");
+    expect($("dialog[open] .small-form-foot .button").textContent).toBe(everyday("memories.save"));
     type($("dialog[open] textarea") as HTMLTextAreaElement, "First snow on the hills");
     await submit($("dialog[open] .memory-form") as HTMLFormElement);
     expect(db.memories.at(-1)).toMatchObject({ meetingId: null, year: 2027, text: "First snow on the hills" });
@@ -1017,7 +1089,10 @@ describe("the interface, end to end", () => {
     expect(ofTheDay).toBeDefined();
     expect($("blockquote.memory .memory-year").textContent).toBe(String(ofTheDay.year));
     // Past: the stones, and the pool of every memory with its year and where it came from.
-    await clickText(everyday("dashboard.past"));
+    // Greyed out on the dashboard for now; drawn on its own here.
+    const { pastDialog } = await import("../../app/src/screens/past.ts");
+    await pastDialog(createClient());
+    await tick();
     expect($("dialog[open]").textContent).toContain(everyday("past.quarterly-to-come"));
     expect($("dialog[open] .past-stone").textContent).toContain(everyday("past.first-meeting"));
     const pool = $("dialog[open] .memories-pool").textContent!;

@@ -81,13 +81,14 @@ export function devButton(root: HTMLElement, client: Client, restart: () => void
 }
 
 /** The same button in Settings, Preview a date (ADR-0031) and the window's size. `close` closes Settings. */
-export function devSettingsSection(client: Client, today: Day, close: () => void): HTMLElement {
+export function devSettingsSection(client: Client, today: Day, close: () => void, onShown?: () => void): HTMLElement {
   const slot = h("section", { class: "dev-slot" });
   if (!import.meta.env.DEV) return slot;
   void status(client).then((found) => {
     if (!found) return;
     slot.className = "settings-section";
     slot.append(h("h3", {}, "Dev"), h("div", { class: "actions" }, button("Dev", () => void openDevMenu(), { icon: Wrench, className: "button quiet" })), previewControl(today, close), windowReadout());
+    onShown?.();
   });
   return slot;
 }

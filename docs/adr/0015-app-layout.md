@@ -6,6 +6,8 @@
 
 *Added to by ADR-0024: a memory of the day on the dashboard, and a Memories pool in Past.*
 
+*Changed by ADR-0035: Settings lists its sections down the left; Past is greyed out for now.*
+
 *Changed by ADR-0030: the dashboard as cards filling the window, the tools as pills, and the calendar
 as the quarter's three months.*
 

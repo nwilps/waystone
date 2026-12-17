@@ -4,7 +4,7 @@
  * panel's plus), with its year; and the pool of every memory, in Past. Every
  * memory can be the memory of the day (Noah, 2026-12-14).
  */
-import { Pencil, Plus } from "lucide";
+import { Pencil } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Meeting, Memory } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
@@ -33,23 +33,23 @@ export function memoryOfTheDayCard(client: Client, today: string): { element: HT
 }
 
 /**
- * Adding a memory from the dashboard: one sentence, and the year it belongs
- * to, this year to start. With `editing`, changing one added that way: its
- * words and its year.
+ * Adding a memory from the dashboard, as a meeting asks for one: the one
+ * line asking for it, the field, the year it belongs to (this year to
+ * start), and Save. With `editing`, changing one added that way: its words
+ * and its year.
  */
 export function addMemoryDialog(client: Client, today: string, onAdded: () => void, editing?: Memory): void {
-  const dialog = openDialog(t("memories.a-memory"));
+  const dialog = openDialog(null);
   const thisYear = Number(today.slice(0, 4));
   const { element, field } = memoryField(t("memories.field-label"), editing?.text ?? "");
   const year = h("input", { type: "text", inputMode: "numeric", class: "number", maxLength: 4, "aria-label": t("memories.year-label"), value: String(editing?.year ?? thisYear) });
   const problem = note();
   const form = h(
     "form",
-    { class: "goal-form memory-form" },
+    { class: "small-form memory-form" },
     h("p", { class: "script" }, t("memories.describe")),
     element,
-    h("label", { class: "field" }, t("memories.from") + " ", year),
-    h("div", { class: "actions" }, button(editing ? t("memories.keep-change") : t("memories.keep"), () => undefined, { icon: editing ? Pencil : Plus, type: "submit" })),
+    h("div", { class: "small-form-foot" }, year, button(t("memories.save"), () => undefined, { type: "submit", className: "button onward" })),
     problem.element,
   );
   form.addEventListener("submit", async (e) => {
