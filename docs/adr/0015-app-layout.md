@@ -130,7 +130,20 @@ at 1.6) is the design, and every window shows that same dashboard, larger or sma
   1650x928 are what they were before scaling. The title's narrow-lane size and the calendar's words,
   sized from their containers, had the same fault (on main too, hidden by WebKit's smallest font
   size at the reference): they are registered lengths as well, declared inside their containers. A
-  font-size never holds those units itself (`test/app/layout-scale.test.ts`).
+  font-size never holds those units itself (`test/app/layout-scale.test.ts`). Registered lengths
+  were then dropped: see the next point.
+- **Sizes as plain pixels (Noah, 2026-12-16).** The released AppImage, built on Ubuntu 24.04 with
+  WebKitGTK 2.52, drew everything, cards and words alike, 0.727 the size on Noah's laptop; Arch's
+  WebKitGTK 2.54 did not. WebKitGTK 2.52 zooms a length registered with `@property` by the page
+  zoom a second time (WebKit bug 314485, fixed in later WebKit), so the fix above became the fault.
+  Now nothing is registered and no font-size holds `vw`, `vh` or `cq` units, not even through a
+  custom property: `app/src/ui/sizes.ts` measures the window (`innerWidth`, `innerHeight`, what
+  `100vw` and `100vh` are) and the title's and the calendar's containers (their content box, what
+  `100cqw` and `100cqh` are) and sets them as pixels: `--window-width`, `--window-height`,
+  `--title-width`, `--calendar-width` and `--calendar-height`. The formulas are the same and stay in
+  the stylesheets; only where the sizes come from changed, so the layout is the same in every
+  WebKit and in Chrome. `test/app/layout-scale.test.ts` follows every font-size through its custom
+  properties and fails on a viewport or container unit, or on a registered length.
 
 **Branding.** Noah will make an ASCII "WAYSTONE" title, as in Write-ist, and it should sit well in
 the layout.

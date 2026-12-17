@@ -117,6 +117,16 @@ or later, its script needs the same change as this one: the GTK plugin's changes
 to where the new bundler takes the appimage plugin from, and the check checks the outcome. It would
 best use its own tools folder too, so that the two apps' wrappers never meet.
 
+**Everything too small on WebKitGTK 2.52.** The AppImage carries the build machine's WebKitGTK:
+2.52 on Ubuntu 24.04, where Arch has 2.54. WebKitGTK 2.52 applies the page zoom (the desktop's text
+size, 0.7273 on Omarchy) twice to a CSS length registered with `@property` (WebKit bug 314485), and
+every WebKitGTK applies it twice to a font size written in viewport or container units (`vw`,
+`cqw`). Waystone 0.1.0 used registered lengths to get round the second bug, so its AppImage drew
+everything about 0.73 the size, while a local build on Arch looked right. Waystone now uses neither:
+it measures the window and the containers that size words, and gives the page their sizes as plain
+pixels (`app/src/ui/sizes.ts`, ADR-0015). The layout no longer depends on which WebKitGTK the
+AppImage bundles; `test/app/layout-scale.test.ts` keeps it that way.
+
 **The release workflow** (`.github/workflows/release.yml`, `docs/RELEASING.md`) builds the AppImage
 the same way: on Ubuntu 24.04 with `dconf-gsettings-backend` installed, `scripts/appimage-wayland.sh
 prepare`, then `tauri build` through `tauri-action` with `--config src-tauri/tauri.appimage.conf.json`

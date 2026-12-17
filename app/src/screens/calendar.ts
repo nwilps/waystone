@@ -19,6 +19,7 @@ import { quarterLabel } from "../logic/meetings.ts";
 import { longDate, monthName } from "../logic/dates-format.ts";
 import { button, fill, h } from "../ui/dom.ts";
 import { panel } from "../ui/panel.ts";
+import { watchSize } from "../ui/sizes.ts";
 
 const t = copyFrom("interface/everyday.txt");
 
@@ -48,6 +49,8 @@ export function checkInCalendar(options: { client: Client; today: Day; onboarded
   );
   const weekdays = h("div", { class: "calendar-grid calendar-weekdays" });
   const body = h("div", { class: "calendar-body" }, weekdays, months);
+  // Its width and height, for its days' and words' size (app.css).
+  watchSize(body, "calendar");
   const element = panel(header, body, { scroll: true, className: "calendar", label: t("calendar.label") });
 
   const refresh = async () => {

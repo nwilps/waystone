@@ -92,7 +92,8 @@ Pick the version (for example `0.1.1`) and put it in all three places:
 - `src-tauri/Cargo.toml` (`version` under `[package]`), then `cargo build` in `src-tauri` so
   `Cargo.lock` follows.
 
-Merge that to `main` through a pull request as usual. The updater offers a version only when it is
+In the same change, move the lines under **Unreleased** in `CHANGELOG.md` to a new section for the
+version, with the date. Merge that to `main` through a pull request as usual. The updater offers a version only when it is
 higher than the one installed, so every release needs a new one.
 
 ## 3. Tag and push
@@ -118,7 +119,8 @@ Watch **Actions ▸ Release**. When the three builds are green, open **Releases*
 - Linux: an `.AppImage` (with its `.sig`);
 - `latest.json`.
 
-Write the release notes in the draft.
+Its notes say "See CHANGELOG.md for what changed.", and `latest.json` carries the same words, so
+change them in the draft only if you want more there; what changed is in `CHANGELOG.md`.
 
 ## 5. Publish
 
