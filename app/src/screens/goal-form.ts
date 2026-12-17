@@ -1,8 +1,10 @@
 /**
  * Adding or changing a goal, task or Signal: its name, category, priority,
- * tracking style and the style's settings. Used by Settings, the meetings'
- * plan editor and Add task; in Settings every change is dated and asks why
- * (ADR-0005). The onboarding has its own goal cards (ADR-0028).
+ * tracking style and the style's settings, each a row with its name on the
+ * left (ui/setting-row.ts). Used by Settings and the meetings' plan editor.
+ * A change takes effect from today in Settings, or when the next plan
+ * starts at a meeting, and asks why (ADR-0005, ADR-0036). The onboarding has
+ * its own goal cards (ADR-0028).
  */
 import type { StyleConfig } from "../../../src/scoring/types.ts";
 import type { Category, GoalVersion, Priority } from "../data/types.ts";
@@ -13,6 +15,7 @@ import { choiceOf, defaultConfig, STYLE_CHOICES, type StyleChoice } from "../log
 import { button, h, note } from "../ui/dom.ts";
 import { dropdown } from "../ui/dropdown.ts";
 import { segmented } from "../ui/inputs.ts";
+import { settingRow } from "../ui/setting-row.ts";
 
 const t = copyFrom("interface/shared.txt");
 
@@ -33,8 +36,7 @@ export interface GoalFormResult {
   readonly elevated?: boolean;
   /** For tasks. */
   readonly dueOn?: string | null;
-  /** When the change takes effect, and why (Settings only). */
-  readonly effectiveOn?: string;
+  /** Why, when it is asked. */
   readonly reason?: string;
 }
 
@@ -159,17 +161,17 @@ export function goalForm(options: {
   categoryId?: string;
   /** The version being changed; none adds a new one. */
   editing?: GoalVersion;
-  /** Which choices to offer: Settings leaves tasks to Add task. */
+  /** Which choices to offer. */
   choices?: readonly StyleChoice[];
-  /** Settings asks when the change takes effect and why (ADR-0005). */
-  dated?: { today: string };
-  /** At a meeting every change, an addition too, needs a reason (ADR-0005). */
+  /** Asks why, and needs it: every change at a meeting, an addition too, and every change in Settings (ADR-0005, ADR-0036). */
   whyRequired?: boolean;
+  /** Changing a goal keeps how it is tracked: no way to switch it (Settings, ADR-0036). */
+  keepStyle?: boolean;
   /** Shows what scoring 100 would take, kept up to date as it is filled in (ADR-0018). */
   showMeaning?: boolean;
   /** Hides the area: the guided goals add to one area at a time. */
   fixedCategory?: boolean;
-  /** Leaves Elevated out: the onboarding doesn't ask it; it is there at meetings and in Settings. */
+  /** Leaves Elevated out: the onboarding and Settings don't ask it; it is there at meetings. */
   noElevated?: boolean;
   submitText: string;
   onSubmit: (result: GoalFormResult) => Promise<void>;
@@ -181,7 +183,7 @@ export function goalForm(options: {
   let priority: Priority = editing?.priority ?? "Medium";
   const problem = note();
 
-  const name = h("input", { type: "text", class: "wide", "aria-label": t("goal-form.name"), placeholder: t("goal-form.name-placeholder"), value: editing?.name ?? "" });
+  const name = h("input", { type: "text", class: "setting-field", "aria-label": t("goal-form.name"), placeholder: t("goal-form.name-placeholder"), value: editing?.name ?? "" });
   const category = h(
     "select",
     { "aria-label": t("goal-form.area") },
@@ -196,14 +198,14 @@ export function goalForm(options: {
   const drawSettings = () => {
     if (choice === "task") {
       fields = undefined;
-      settings.replaceChildren(h("label", { class: "field" }, `${t("goal-form.due")} `, due));
+      settings.replaceChildren(settingRow(t("goal-form.due"), due, { field: true }));
     } else if (choice === "signal") {
       fields = undefined;
       settings.replaceChildren();
     } else {
       const start = editing && choiceOf(editing.config) === choice ? editing.config : defaultConfig(choice);
       fields = configFields(start);
-      settings.replaceChildren(fields.element);
+      settings.replaceChildren(settingRow(t("goal-form.target"), fields.element));
     }
     categoryRow.hidden = choice === "signal" || !!options.fixedCategory;
     priorityRow.hidden = choice === "signal";
@@ -228,25 +230,23 @@ export function goalForm(options: {
     drawSettings();
   });
 
-  const categoryRow = h("label", { class: "field" }, `${t("goal-form.area")} `, dropdown(category));
-  const priorityRow = h("div", { class: "field" }, `${t("goal-form.priority")} `, segmented(t("goal-form.priority"), PRIORITIES, priority, (p) => (priority = p)));
+  const categoryRow = settingRow(t("goal-form.area"), dropdown(category));
+  const priorityRow = settingRow(t("goal-form.priority"), segmented(t("goal-form.priority"), PRIORITIES, priority, (p) => (priority = p)));
   const elevated = h("input", { type: "checkbox", "aria-label": t("goal-form.elevated"), checked: editing?.elevated ?? false });
   const elevatedRow = h("label", { class: "field check" }, elevated, ` ${t("goal-form.elevated-detail")}`);
-  const effective = h("input", { type: "date", "aria-label": t("goal-form.from"), value: options.dated?.today ?? "" });
-  const reason = h("input", { type: "text", class: "wide", "aria-label": t("goal-form.why"), placeholder: t("goal-form.why-placeholder") });
+  const reason = h("input", { type: "text", class: "setting-field", "aria-label": t("goal-form.why"), placeholder: t("goal-form.why-placeholder") });
 
   const form = h(
     "form",
     { class: "goal-form" },
-    h("label", { class: "field" }, `${t("goal-form.name")} `, name),
-    h("label", { class: "field" }, `${t("goal-form.tracked-as")} `, dropdown(styles)),
+    settingRow(t("goal-form.name"), name, { field: true }),
+    editing && options.keepStyle ? null : settingRow(t("goal-form.tracked-as"), dropdown(styles)),
     settings,
     options.showMeaning ? meaning : null,
     categoryRow,
     priorityRow,
-    elevatedRow,
-    options.dated ? h("label", { class: "field" }, `${t("goal-form.from")} `, effective) : null,
-    (options.dated && editing) || options.whyRequired ? h("label", { class: "field" }, `${t("goal-form.why")} `, reason) : null,
+    options.noElevated ? null : elevatedRow,
+    options.whyRequired ? settingRow(t("goal-form.why"), reason, { field: true }) : null,
     h(
       "div",
       { class: "actions" },
@@ -260,7 +260,6 @@ export function goalForm(options: {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!name.value.trim()) return problem.say(t("goal-form.no-name"));
-    if (options.dated && !effective.value) return problem.say(t("goal-form.no-start"));
     if (options.whyRequired && !reason.value.trim()) return problem.say(t("goal-form.no-why"));
     try {
       await options.onSubmit({
@@ -271,7 +270,6 @@ export function goalForm(options: {
         config: fields?.current(),
         elevated: choice === "task" || choice === "signal" || options.noElevated ? undefined : elevated.checked,
         dueOn: choice === "task" ? due.value || null : undefined,
-        effectiveOn: options.dated ? effective.value : undefined,
         reason: reason.value.trim() || undefined,
       });
     } catch (error) {

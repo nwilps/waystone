@@ -193,7 +193,7 @@ describe("the dashboard on a previewed day", () => {
     expect($(".preview-note")).toBeNull();
     expect($(".today-panel h2").textContent).toBe(longDay("2026-12-13"));
     expect($(".today-panel .check-in").inert).toBe(false);
-    expect($$(".panel-plus").map((b) => b.closest(".panel")!.classList[2])).toEqual(["memory-panel", "signals-panel", "tasks-panel"]);
+    expect($$(".panel-plus").map((b) => [...b.closest(".panel")!.classList].find((c) => c !== "panel-scroll" && c.endsWith("-panel")))).toEqual(["memory-panel", "signals-panel", "tasks-panel"]);
     expect(ahead()).toEqual(["Example walks"]);
     vi.useRealTimers();
   });

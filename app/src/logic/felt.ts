@@ -1,9 +1,9 @@
 /**
- * Felt scores (ADR-0010, ADR-0023): set by feel on a slider, kept as drafts
+ * Felt scores (ADR-0010, ADR-0023): set by feel on the hundred-bar gauge, kept as drafts
  * while the meeting goes on, and set for good only at one moment: the first
  * stone at the onboarding, the calm screen before the reveal at a meeting.
- * Here: the words under the slider, its soft pull to every ten, the drafts'
- * keys, and which drafts to commit. Pure: no DOM.
+ * Here: the words for a score, the drafts' keys, and which drafts to
+ * commit. Pure: no DOM.
  */
 import type { Draft, FeltScope, FeltScore, FeltToCommit } from "../data/types.ts";
 import { copyFrom } from "./copy.ts";
@@ -11,7 +11,7 @@ import { copyFrom } from "./copy.ts";
 const t = copyFrom("interface/shared.txt");
 
 export const FELT = {
-  /** The word under the slider, by where it sits: each up to and including its number. */
+  /** A score's word, by where it sits: each up to and including its number. */
   words: [
     { upTo: 19, get word() { return t("felt-slider.word-rough"); } },
     { upTo: 39, get word() { return t("felt-slider.word-mixed"); } },
@@ -19,10 +19,6 @@ export const FELT = {
     { upTo: 79, get word() { return t("felt-slider.word-good"); } },
     { upTo: 100, get word() { return t("felt-slider.word-bright"); } },
   ],
-  /** A soft detent every this many… */
-  detentEvery: 10,
-  /** …pulling a value this close onto it. */
-  detentPull: 2,
 } as const;
 
 export function feltWord(score: number): string {
@@ -30,36 +26,6 @@ export function feltWord(score: number): string {
 }
 
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
-
-/** Where a released slider settles: a whole number from 0 to 100, drawn onto a nearby ten. */
-export function settle(raw: number): number {
-  const n = clamp(Math.round(raw));
-  const ten = Math.round(n / FELT.detentEvery) * FELT.detentEvery;
-  return Math.abs(n - ten) <= FELT.detentPull ? ten : n;
-}
-
-/** Where a key moves the slider from `value`: arrows by 1, Page keys by 10, Home and End to the ends. Null for other keys. */
-export function keyStep(value: number | null, key: string): number | null {
-  const from = value ?? 50;
-  switch (key) {
-    case "ArrowRight":
-    case "ArrowUp":
-      return clamp(from + 1);
-    case "ArrowLeft":
-    case "ArrowDown":
-      return clamp(from - 1);
-    case "PageUp":
-      return clamp(from + FELT.detentEvery);
-    case "PageDown":
-      return clamp(from - FELT.detentEvery);
-    case "Home":
-      return 0;
-    case "End":
-      return 100;
-    default:
-      return null;
-  }
-}
 
 /** A felt score not set for good yet. */
 export interface FeltDraft {

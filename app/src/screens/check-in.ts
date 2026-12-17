@@ -27,7 +27,7 @@ import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
 import { onContextMenu } from "../ui/context-menu.ts";
 import { fill, h, note } from "../ui/dom.ts";
-import { counter, ratingPicker, segmented } from "../ui/inputs.ts";
+import { counter, segmented } from "../ui/inputs.ts";
 import { ledGauge } from "../ui/led-gauge.ts";
 
 const t = copyFrom("interface/everyday.txt");
@@ -87,6 +87,13 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       }
     };
 
+    /** Every 1–10 rating is the LED gauge, marked so the keyboard can stay on it once it is drawn again. */
+    const gauge = (key: string, label: string, rating: number | undefined, onRate: (rating: number) => void) => {
+      const element = ledGauge({ label, value: rating ?? null, onChange: onRate }).element;
+      element.dataset.gauge = key;
+      return element;
+    };
+
     const goalRow = (goal: Goal, version: GoalVersion, withCount = options.showCounts) => {
       const config = version.config;
       const cadence = config.style === "rating" ? config.cadence : "daily";
@@ -125,12 +132,12 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
             segmented(t("check-in.session-label"), [{ value: "yes", text: t("check-in.session-done") }, { value: "no", text: t("check-in.session-not-done") }] as const, done === undefined ? undefined : done ? "yes" : "no", (v) =>
               log(sessionDone(v === "yes", rating)),
             ),
-            done ? ratingPicker(t("check-in.session-rating", { goal: version.name }), rating, (r) => log(sessionDone(true, r))) : null,
+            done ? gauge(`session ${goal.id}`, t("check-in.session-rating", { goal: version.name }), rating, (r) => log(sessionDone(true, r))) : null,
           );
           break;
         }
         case "rating":
-          input = ratingPicker(version.name, value && "rating" in value ? value.rating : undefined, (r) => log({ rating: r }));
+          input = gauge(`goal ${goal.id}`, version.name, value && "rating" in value ? value.rating : undefined, (r) => log({ rating: r }));
           break;
       }
       let count: string | null = null;
@@ -196,14 +203,11 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     const rated = new Map(ratings.map((r) => [r.signalId, r.rating]));
     const signalRows = activeItems(signals, day).map(({ item, version }) => {
       const rating = rated.get(item.id) ?? undefined;
-      // On the dashboard, one line: the name, the gauge, its number.
-      const input = options.split
-        ? ledGauge({ label: version.name, value: rating ?? null, onChange: (r) => void changed(() => client.rateSignal(item.id, day, r)) }).element
-        : ratingPicker(version.name, rating, (r) => changed(() => client.rateSignal(item.id, day, r)));
-      input.dataset.signal = item.id;
+      // One line: the name, the gauge, its number.
+      const input = gauge(`signal ${item.id}`, version.name, rating, (r) => void changed(() => client.rateSignal(item.id, day, r)));
       const row = h(
         "li",
-        { class: `${rating ? "entry logged" : "entry"}${options.split ? " signal-row" : ""}` },
+        { class: `${rating ? "entry logged" : "entry"} signal-row` },
         h("div", { class: "entry-name" }, h("span", { title: version.name }, version.name)),
         input,
       );
@@ -220,8 +224,11 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       if (own.length === 0) return [];
       return [h("section", { class: "area" }, h("h3", {}, activeOn(category, firstStart!)?.name ?? latest(category)?.name ?? ""), h("ul", { class: "entries" }, own.map((g) => goalRow(g.item, g.version, false))))];
     });
-    // A task is drawn again once it is marked: the keyboard stays on it, wherever it moved to.
-    const focusedTask = [element, tasksElement].some((part) => part.contains(document.activeElement)) ? (document.activeElement as HTMLElement).dataset.task : undefined;
+    // A task or a gauge is drawn again once it is marked: the keyboard stays on it, wherever it moved to.
+    const parts = [element, signalsElement, tasksElement];
+    const focused = parts.some((part) => part.contains(document.activeElement)) ? (document.activeElement as HTMLElement).dataset : undefined;
+    const focusedTask = focused?.task;
+    const focusedGauge = focused?.gauge;
     fill(
       element,
       aheadSections.length > 0
@@ -240,13 +247,12 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       const taskSections = byArea(false, dayTasks.filter((t) => t.version.status !== "done"));
       const doneTasks = dayTasks.filter((t) => t.version.status === "done");
       const completed = doneTasks.length > 0 ? h("section", { class: "area tasks-completed" }, h("h3", {}, t("check-in.tasks-completed")), h("ul", { class: "entries" }, doneTasks.map((t) => taskRow(t.task)))) : null;
-      // A gauge is drawn again once its rating is saved: the keyboard stays on it.
-      const focused = signalsElement.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.signal : undefined;
       fill(signalsElement, signalRows.length > 0 ? h("ul", { class: "entries" }, signalRows) : h("p", { class: "quiet" }, t("check-in.signals-empty")));
-      if (focused) signalsElement.querySelector<HTMLElement>(`[data-signal="${focused}"]`)?.focus();
       fill(tasksElement, taskSections.length > 0 ? taskSections : h("p", { class: "quiet" }, t("check-in.no-tasks")), completed);
     }
-    if (focusedTask) (element.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`) ?? tasksElement.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`))?.focus();
+    const find = (selector: string) => parts.map((part) => part.querySelector<HTMLElement>(selector)).find(Boolean);
+    if (focusedTask) find(`[data-task="${focusedTask}"]`)?.focus();
+    if (focusedGauge) find(`[data-gauge="${focusedGauge}"]`)?.focus();
   };
 
   void refresh();

@@ -1007,18 +1007,38 @@ describe("the interface, end to end", () => {
     await clickText(everyday("check-in.clear-entry"));
     expect(db.checkIns.find((c: any) => c.day === "2027-01-04").value).toBeNull();
     await clickText(CLOSE);
-    // Settings: the faith preference, and Elevated there for any goal.
+    // Settings: every setting a row, its name on the left and what sets it on the right.
     await clickText(everyday("dashboard.settings"));
     expect($("dialog[open]").textContent).toContain("Deep work");
-    const pressed = () => $$("dialog[open] .choice[aria-pressed='true'] .choice-text").map((c) => c.textContent);
-    expect(pressed()).toEqual([shared("faith.faith"), "Christian"]);
-    await pickChoice(shared("faith.none"), $("dialog[open]"));
+    const general = $("dialog[open] .settings-section:not([hidden])");
+    expect($$("dialog[open] .settings-section:not([hidden]) .setting-row .setting-name").map((n) => n.textContent)).toEqual(
+      ["theme", "name", "birthday", "faith", "tradition"].map((k) => everyday(`settings.${k}`)),
+    );
+    // The faith preference: three short choices, and the tradition from a dropdown while faith is picked. No question.
+    expect(general.textContent).not.toContain(shared("faith.question"));
+    const faithRow = labelled<HTMLElement>(everyday("settings.faith"), "dialog[open]");
+    const pressed = () => $$("[aria-pressed='true']").filter((b) => faithRow.contains(b)).map((b) => b.textContent);
+    expect(pressed()).toEqual([everyday("settings.faith-faith")]);
+    const tradition = labelled<HTMLSelectElement>(everyday("settings.tradition"), "dialog[open]");
+    expect(tradition.value).toBe("christian");
+    expect(tradition.closest<HTMLElement>(".setting-row")!.hidden).toBe(false);
+    [...faithRow.querySelectorAll("button")].find((b) => b.textContent === everyday("settings.faith-none"))!.click();
+    await tick();
     expect(db.profile).toMatchObject({ faith: "none", tradition: null });
+    expect(tradition.closest<HTMLElement>(".setting-row")!.hidden).toBe(true);
+    // Changing a goal in Settings: no way to switch how it is tracked, no Elevated (kept as it was), no From; why is needed.
+    const elevatedBefore = db.goals[0].versions.at(-1).elevated;
+    const versionsBefore = db.goals[0].versions.length;
     await clickText(meetings("plan.change", { name: "Deep work" }));
-    expect(labelled(shared("goal-form.elevated"), "dialog[open]")).not.toBeNull();
+    expect(labelled(shared("goal-form.elevated"), "dialog[open]")).toBeNull();
+    expect(labelled(shared("goal-form.tracked-label"), "dialog[open]")).toBeNull();
+    expect($$("dialog[open] .goal-form input[type='date']")).toHaveLength(0);
+    await submit($("dialog[open] .goal-form") as HTMLFormElement);
+    expect($("dialog[open] .goal-form .note").textContent).toBe(shared("goal-form.no-why"));
+    expect(db.goals[0].versions).toHaveLength(versionsBefore);
     type(labelled(shared("goal-form.why"), "dialog[open]"), "More realistic");
     await submit($("dialog[open] .goal-form") as HTMLFormElement);
-    expect(db.goals[0].versions.at(-1)).toMatchObject({ reason: "More realistic", effectiveOn: "2027-01-05" });
+    expect(db.goals[0].versions.at(-1)).toMatchObject({ reason: "More realistic", effectiveOn: "2027-01-05", elevated: elevatedBefore });
     await clickText(CLOSE);
     // One-off tasks come from the dashboard.
     await clickText(everyday("dashboard.add-task"));
@@ -1043,12 +1063,20 @@ describe("the interface, end to end", () => {
     type(priority, "High");
     await tick();
     expect(taxes().versions.map((v: any) => v.priority)).toEqual(["Low", "High"]);
-    // A Signal renamed in Settings ▸ Signals: a dated new version, nothing replaced.
+    // A Signal renamed in Settings ▸ Signals: its name alone, a new version from today, no reason asked.
     await clickText(meetings("plan.change", { name: "Calm" }));
     const rename = $("dialog[open] .goal-form") as HTMLFormElement;
-    type([...rename.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === meetings("plan.name"))!, "Calmness");
+    expect([...rename.querySelectorAll("input")].map((i) => i.getAttribute("aria-label"))).toEqual([meetings("plan.name")]);
+    type(rename.querySelector("input")!, "Calmness");
     await submit(rename);
     expect(db.signals[1].versions.map((v: any) => v.name)).toEqual(["Calm", "Calmness"]);
+    expect(db.signals[1].versions.at(-1)).toMatchObject({ effectiveOn: "2027-01-05", reason: null });
+    // Retired the same way: no reason, no day to pick.
+    await clickText(meetings("plan.stop-rating", { name: "Calmness" }));
+    const stop = $("dialog[open] .goal-form") as HTMLFormElement;
+    expect(stop.querySelectorAll("input")).toHaveLength(0);
+    await submit(stop);
+    expect(db.signals[1].versions.at(-1)).toMatchObject({ retired: true, effectiveOn: "2027-01-05", reason: null });
     await clickText(CLOSE);
     // It shows in the Tasks card, under its area, not in Today's.
     expect($(".tasks-panel .task").textContent).toBe("File the taxes");

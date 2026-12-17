@@ -1,7 +1,7 @@
 /**
  * The faith and spirituality question (ADR-0021), as the first onboarding
- * screen and Settings both ask it: its three choices side by side in one
- * row. "Include faith and God" opens a second question underneath, which
+ * screen asks it: its three choices side by side in one row. Settings asks
+ * the same in two plain rows (settings.ts). "Include faith and God" opens a second question underneath, which
  * traditions to add, listing only the traditions the content has questions
  * for. It grows in smoothly, its top staying put, and folds away the same
  * way (Noah, fourth round). Tags never reach the screen: only these plain

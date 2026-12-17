@@ -107,7 +107,7 @@ Signals
 No Signals yet.
 
 [check-in.signals-empty]
-Something you rate each day, like sleep or mood. Click + to add one.
+The weather of your life, like sleep or mood: rated each day, never scored. Click + to add one.
 
 [check-in.no-tasks]
 No open tasks.
@@ -278,8 +278,29 @@ Name
 [settings.birthday]
 Birthday
 
-[settings.early-label]
-Let the next meeting start early
+[settings.about-you]
+About you
+
+[settings.theme]
+Theme
+
+[settings.faith]
+Faith
+
+[settings.faith-none]
+None
+
+[settings.faith-spiritual]
+Spiritual
+
+[settings.faith-faith]
+Faith and God
+
+[settings.tradition]
+Tradition
+
+[settings.tradition-general]
+General
 
 [settings.appearance]
 Appearance
@@ -297,19 +318,16 @@ Dark
 Reports
 
 [settings.report-folder]
-Reports are written to {folder}
+Report folder
 
 [settings.no-report-folder]
-No folder chosen yet. Waystone keeps a copy of every report until you choose one.
+Not chosen yet
 
 [settings.change-folder]
 Change folder
 
 [settings.choose-folder]
 Choose folder
-
-[settings.early]
-Let the next meeting start early, for trying it out
 
 [settings.back-up]
 Back up everything
@@ -319,6 +337,9 @@ Saved to {path}
 
 [settings.open-data-folder]
 Open data folder
+
+[settings.data-folder]
+Data folder
 
 [settings.backup-daily]
 Daily copy
@@ -331,6 +352,9 @@ Before a restore
 
 [settings.restore]
 Restore
+
+[settings.restore-copy]
+Restore the copy from {when}
 
 [settings.restore-confirm]
 Restore this copy? Everything entered since it was made will be replaced. The current data is copied aside first, so this can be undone.

@@ -279,6 +279,8 @@
   --width-number: calc(72 * var(--unit));
   --width-field: calc(220 * var(--unit));
   --width-wide: calc(420 * var(--unit));
+  /* A text field on a Settings row, on the right. */
+  --width-setting-field: calc(260 * var(--unit));
   --width-label: calc(140 * var(--unit));
   --size-icon: calc(18 * var(--unit));
   --size-icon-button: calc(30 * var(--unit));
@@ -289,6 +291,8 @@
   --height-writing-max: calc(10lh + 2 * var(--space-small) + 2 * var(--border-width));
   /* A memory's field: as wide as the card, just tall enough for one sentence of 240 characters, and its count. */
   --height-memory: calc(3lh + var(--space-small) + var(--space-large) + 2 * var(--border-width));
+  /* The same field in the small Add memory dialog, narrower: 240 characters take five lines there, so six, one to spare. */
+  --height-memory-small: calc(6lh + var(--space-small) + var(--space-large) + 2 * var(--border-width));
   /* The count in its corner: dim, and clear of the edges. */
   --opacity-count: 0.7;
   /* Back and Continue as arrows alone. */
@@ -325,8 +329,6 @@
   --calendar-month-name-per-day: 0.4875;
   --calendar-container: size;
   --calendar-fit-height: 1;
-  /* The memory of the day: a small card, scrolling inside itself past this. */
-  --height-memory-panel-max: calc(160 * var(--unit));
   /* The small plus in a panel's title corner. */
   --size-panel-plus: calc(16 * var(--unit));
   /* Meeting slides: the side columns holding Back and Continue. */
@@ -383,11 +385,7 @@
   --duration-unfold: 220ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  /* The felt-score slider (ADR-0023): a radio dial, tuned by feel. */
-  --height-felt-track: calc(44 * var(--unit));
-  --width-felt-needle: calc(3 * var(--unit));
-  --height-felt-detent: calc(10 * var(--unit));
-  --height-felt-detent-ten: calc(18 * var(--unit));
+  /* Felt scores (ADR-0023): their marks once set, and how fast things rise in. */
   --duration-felt: 160ms;
   --width-felt-mark: calc(96 * var(--unit));
 
@@ -396,9 +394,8 @@
   --height-led: calc(16 * var(--unit));
   --space-led: calc(3 * var(--unit));
   /* A lit bar's glow: small and faint, a hint of light rather than a halo. */
-  /* A gauge with keyboard focus: its lit bars a little taller. The felt slider's needle, a little thicker. */
+  /* A gauge with focus: its lit bars a little taller. */
   --scale-led-focus: 1.25;
-  --scale-felt-needle-focus: 1.8;
   --size-led-glow: calc(2 * var(--unit));
   --strength-led-glow: 35%;
   --width-led-number: 2ch;

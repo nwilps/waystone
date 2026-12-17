@@ -144,8 +144,8 @@ export async function renderDashboard(root: HTMLElement, client: Client): Promis
       // Down the left: Next meeting, the memory, Signals. Then Today, Tasks and the quarter.
       panel(t("dashboard.next-meeting"), [h("div", { class: "meeting-call" }, call), problem.element], { className: "meeting-panel" }),
       // One memory a day, and a way to add one any time (ADR-0024).
+      // It never scrolls: the card grows to hold the whole memory.
       panel(t("dashboard.memory-heading"), memory.element, {
-        scroll: true,
         className: "memory-panel",
         plus: previewing ? null : { label: t("memories.add"), onClick: () => addMemoryDialog(client, today, () => void memory.refresh()) },
       }),

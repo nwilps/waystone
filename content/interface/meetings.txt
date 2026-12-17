@@ -271,9 +271,6 @@ Drop {name}
 [plan.what-task]
 working on {name}
 
-[plan.area-detail]
-{level}, tasks {priority} priority
-
 [plan.goal-detail]
 {style}, {priority} priority
 
@@ -312,18 +309,6 @@ Name
 
 [plan.level]
 Level
-
-[plan.tasks-matter]
-How much its tasks matter
-
-[plan.tasks-priority]
-Tasks priority
-
-[plan.from]
-From
-
-[plan.why-optional]
-Why? (optional; it goes in the next report)
 
 [plan.give-name]
 Give it a name.

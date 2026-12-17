@@ -9,6 +9,11 @@ under **Unreleased**; a release moves those lines under its version.
   and simpler; Signals are added from a small field right in their panel; clicking outside a dialog
   closes it; calmer hovers on the dashboard and calendar; Today says when a new plan begins; Past is
   greyed out for now.
+- More clean-up: every rating and felt score, at meetings too, now uses the same bar gauge; Settings
+  is simpler, each setting's name on the left and its control on the right; changes made in
+  Settings start today, with no date to pick; areas and goals ask why when changed, Signals don't;
+  the memory of the day always shows in full; Add memory's field fits a whole memory; no grey box
+  is left on the dashboard's + buttons after a dialog closes.
 
 ## 0.1.1 — 2026-12-16
 

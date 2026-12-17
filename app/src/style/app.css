@@ -601,15 +601,28 @@ textarea.writing {
 /*
  * The dashboard's quiet icons (a panel's plus, the pills, the quarter's
  * arrows) brighten on hover, with no fill and no shape around them
- * (2026-12-16). Focus from the keyboard brightens them the same way, and
- * focus given back to one when a dialog closes leaves no square behind.
+ * (2026-12-16). Focus from the keyboard brightens them the same way.
  */
 .panel-plus:is(:hover, :focus-visible),
 .pills .pill:not(:disabled):is(:hover, :focus-visible),
 .calendar-header .icon-button:not(:disabled):is(:hover, :focus-visible) {
   color: var(--colour-quiet-icon-lit);
   background-color: transparent;
+}
+
+/*
+ * No icon button on the dashboard ever takes a fill (2026-12-17): not on
+ * hover, and not when a dialog closes and gives focus back to the plus that
+ * opened it, which counts as keyboard focus once anything was typed. This
+ * outranks the soft fill every focused button takes (at the top), however
+ * focus came.
+ */
+.dashboard :is(.panel-plus, .pill, .icon-button):not([role="slider"]):is(:hover, :focus, :focus-visible) {
   background-image: none;
+}
+
+.dashboard :is(.panel-plus, .icon-button):not([role="slider"]):is(:hover, :focus, :focus-visible) {
+  background-color: transparent;
 }
 
 /* A small note in a panel's top-right corner: when a plan begins. */
@@ -657,10 +670,9 @@ textarea.writing {
   display: none;
 }
 
+/* The memory of the day never scrolls: it grows to hold the whole memory, and Signals under it give way. */
 .memory-panel {
   grid-area: memory;
-  max-height: var(--height-memory-panel-max);
-  overflow: auto;
 }
 
 .signals-panel {
@@ -685,6 +697,12 @@ textarea.writing {
 
 .tasks-panel {
   grid-area: tasks;
+}
+
+/* Room at the foot as deep as Today's, so a scroll chevron sits at the same height on every card, clear of the words. */
+.signals-panel,
+.tasks-panel {
+  padding-bottom: var(--space-today-panel);
 }
 
 .today-panel {
@@ -1086,6 +1104,11 @@ button.day.is-today:not(:disabled):hover {
   max-width: 100%;
 }
 
+/* Tall enough for a whole memory and a line to spare: it never scrolls, and the count stays clear of the words. */
+.small-form textarea.memory-field {
+  height: var(--height-memory-small);
+}
+
 /* The year, if any, on the left; Save on the right. */
 .small-form-foot {
   display: flex;
@@ -1201,6 +1224,116 @@ button.day.is-today:not(:disabled):hover {
   flex-direction: column;
   gap: var(--space-gap);
   padding-block-start: var(--space-gap);
+}
+
+/*
+ * Settings' rows (ui/setting-row.ts, ADR-0036): a setting's name on the
+ * left, what sets it on the right, rows together on a quiet card like
+ * Updates', a hairline between them.
+ */
+.setting-group-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.setting-heading {
+  margin: 0;
+  font-size: var(--size-small);
+  font-weight: var(--weight-medium);
+  color: var(--colour-muted);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-card);
+  border-radius: var(--radius-card);
+  background: var(--colour-sunken);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-gap);
+  min-height: var(--size-icon-button);
+  padding-block: var(--space-small);
+}
+
+.setting-row[hidden] {
+  display: none;
+}
+
+.setting-group > .setting-row + .setting-row {
+  border-top: var(--border-width) solid var(--colour-border);
+}
+
+.setting-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* What a setting holds, dimmed under its name: the report folder's path, a backup's day. */
+.setting-detail {
+  font-size: var(--size-small);
+  color: var(--colour-faint);
+  overflow-wrap: anywhere;
+}
+
+.setting-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  flex: none;
+  max-width: 70%;
+}
+
+.setting-field {
+  width: var(--width-setting-field);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Settings' lists of areas, goals, tasks, Signals and backups: the same quiet card, a hairline between rows. */
+.settings-dialog .plan-list:not(:empty) {
+  padding: 0 var(--space-card);
+  border-radius: var(--radius-card);
+  background: var(--colour-sunken);
+  gap: 0;
+}
+
+.settings-dialog .plan-list > .plan-item {
+  min-height: var(--size-icon-button);
+  padding-block: var(--space-small);
+}
+
+.settings-dialog .plan-list > .plan-item + .plan-item {
+  border-top: var(--border-width) solid var(--colour-border);
+}
+
+.settings-dialog .plan-area {
+  gap: var(--space-small);
+}
+
+/* A form in Settings or the plan: the same rows, with Cancel and Save on the right. */
+.goal-form > .setting-row,
+.goal-form > .config-slot > .setting-row {
+  padding-block: var(--space-tight);
+}
+
+.goal-form .config {
+  margin: 0;
+}
+
+.form-actions,
+.goal-form > .actions {
+  justify-content: flex-end;
 }
 
 /* Updates: what Waystone says, this copy's version dimmed beside it, and the buttons. */
@@ -1876,7 +2009,7 @@ button.day.is-today:not(:disabled):hover {
   color: var(--colour-muted);
 }
 
-/* The onboarding redesign (ADR-0026): the felt-score slider, the Waystone
+/* The onboarding redesign (ADR-0026): the felt fields, the Waystone
    words, follow-up fields, memory prompts, the path, cards. Structure only:
    the full visual pass comes later. */
 
@@ -1891,90 +2024,6 @@ button.day.is-today:not(:disabled):hover {
 
 .follow-up > span:first-child {
   color: var(--colour-muted);
-}
-
-/* The felt-score slider: a dial with ticks every ten, and a needle. */
-.felt-slider {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
-}
-
-.felt-track {
-  position: relative;
-  height: var(--height-felt-track);
-  border-bottom: var(--border-width) solid var(--colour-border);
-  cursor: pointer;
-  touch-action: none;
-}
-
-.felt-detent {
-  position: absolute;
-  bottom: 0;
-  left: calc(var(--at) * 100%);
-  width: var(--border-width);
-  height: var(--height-felt-detent);
-  background: var(--colour-faint);
-}
-
-.felt-detent:first-child,
-.felt-detent:nth-child(6),
-.felt-detent:nth-child(11) {
-  height: var(--height-felt-detent-ten);
-}
-
-.felt-thumb {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--at) * 100%);
-  width: var(--width-felt-needle);
-  margin-left: calc(var(--width-felt-needle) / -2);
-  background: var(--colour-accent);
-  transition: left var(--duration-felt) ease-out;
-}
-
-.felt-moving .felt-thumb {
-  transition: none;
-}
-
-/* Focus, by keyboard or pointer (a press focuses the track and holds it through the drag), with no
-   fill and no ring: the needle thickens; unset, the word darkens. A fixed one never shows it. */
-.felt-track:not([aria-disabled="true"]):focus .felt-thumb {
-  transform: scaleX(var(--scale-felt-needle-focus));
-}
-
-.felt-unset .felt-track:not([aria-disabled="true"]):focus + .felt-reading .felt-word {
-  color: var(--colour-text);
-}
-
-.felt-unset .felt-thumb {
-  display: none;
-}
-
-.felt-reading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: 0;
-}
-
-.felt-word {
-  color: var(--colour-muted);
-  letter-spacing: var(--tracking-label);
-}
-
-.felt-number {
-  color: var(--colour-faint);
-  font-size: var(--size-small);
-}
-
-.felt-set .felt-track {
-  cursor: default;
-}
-
-.felt-set .felt-thumb {
-  background: var(--colour-muted);
 }
 
 .felt-mark {
@@ -2227,6 +2276,7 @@ textarea.memory-field {
 
 .memory {
   margin: 0;
+  overflow-wrap: anywhere;
   padding-left: var(--space-gap);
   border-left: var(--focus-width) solid var(--colour-border);
 }

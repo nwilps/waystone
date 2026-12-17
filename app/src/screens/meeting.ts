@@ -44,7 +44,7 @@ import { addDays } from "../../../src/scoring/days.ts";
 import { activeItems, latest } from "../logic/versions.ts";
 import { cairn } from "../ui/cairn.ts";
 import { autosave, button, fill, h, note } from "../ui/dom.ts";
-import { feltSlider } from "../ui/felt-slider.ts";
+import { feltGauge } from "../ui/felt-slider.ts";
 import { segmented } from "../ui/inputs.ts";
 import { reportPaper } from "../ui/markdown.ts";
 import { allWords } from "../ui/term.ts";
@@ -247,7 +247,7 @@ async function feltState(context: Context): Promise<{ drafts: Map<string, FeltDr
 }
 
 /**
- * One felt score on the slider: a draft until the commit screen sets it,
+ * One felt score on the hundred-bar gauge: a draft until the commit screen sets it,
  * with a line on why if asked for. Once set, it shows where it was set.
  */
 function feltField(context: Context, state: Awaited<ReturnType<typeof feltState>>, scope: FeltScore["scope"], id: string | null, label: string, withWhy: boolean) {
@@ -257,9 +257,10 @@ function feltField(context: Context, state: Awaited<ReturnType<typeof feltState>
   let score = set?.score ?? draft?.score ?? null;
   const why = withWhy ? writingField({ "aria-label": t("felt-categories.why-label", { name: label }), placeholder: t("felt-categories.why-placeholder"), value: set?.note ?? draft?.note ?? "", disabled: !!set }) : null;
   const save = autosave(() => (score === null || set ? Promise.resolve() : context.client.saveDraft(key, feltDraftText({ score, note: why?.value.trim() || null }))));
-  const slider = feltSlider({ label, value: score, fixed: !!set, onChange: (s) => ((score = s), save.change(undefined)) });
+  const slider = feltGauge({ label, value: score, fixed: !!set, onChange: (s) => ((score = s), save.change(undefined)) });
   why?.addEventListener("input", () => save.change(undefined));
-  return { element: h("div", { class: "felt-field" }, slider.element, why), value: slider.value, save: save.flush };
+  // A score still waiting on a pause in the keys is kept before it is read or saved.
+  return { element: h("div", { class: "felt-field" }, slider.element, why), value: () => (slider.flush(), slider.value()), save: () => (slider.flush(), save.flush()) };
 }
 
 async function feltOverallPage(context: Context): Promise<Page> {

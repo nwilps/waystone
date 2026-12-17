@@ -1,14 +1,16 @@
 /**
  * Settings (ADR-0015), as an app's settings window: its sections down the
- * left, the one picked on the right. General holds your name and birthday,
- * the faith and spirituality preference (ADR-0021) and light or dark
- * (docs/design/visual-pass.md); then your areas, your goals with their
- * tasks, and your Signals; where reports are written (ADR-0002), with the
- * backups folded under it (ADR-0001, ADR-0014); and, apart at the foot of
- * the list, updates, checked for only when asked (ADR-0034).
+ * left, the one picked on the right. Every setting is a row, its name on
+ * the left and what sets it on the right (ui/setting-row.ts, ADR-0036).
+ * General holds light or dark (docs/design/visual-pass.md), then your name,
+ * birthday and the faith and spirituality preference (ADR-0021); then your
+ * areas, your goals with their tasks, and your Signals; where reports are
+ * written (ADR-0002), with the backups folded under it (ADR-0001,
+ * ADR-0014); and, apart at the foot of the list, updates, checked for only
+ * when asked (ADR-0034).
  *
- * Goals change here like anywhere: a dated new version, with a reason the
- * next report will show (ADR-0005). Nothing is deleted; a goal you stop
+ * Goals change here like anywhere: a new version from today, with a reason
+ * the next report will show (ADR-0005). Nothing is deleted; a goal you stop
  * tracking is retired, with why.
  */
 import { Activity, Archive, ChevronRight, Download, FileText, FolderOpen, LayoutGrid, RefreshCw, RotateCcw, Target, UserRound, Wrench, type IconNode } from "lucide";
@@ -16,17 +18,20 @@ import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { devSettingsSection } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
 import { copyFrom } from "../logic/copy.ts";
+import { FAITH_CHOICES, GENERAL, traditionName, type Faith, type FaithPreference } from "../logic/faith.ts";
 import { backupWords } from "../logic/notices.ts";
 import { saveEverything } from "../logic/saving.ts";
 import { canCheck, canUpdate, createUpdates, updateLine, type UpdaterClient } from "../logic/updates.ts";
 import { APPEARANCES, appearanceOf, type Appearance } from "../logic/theme.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
+import { dropdown } from "../ui/dropdown.ts";
+import { segmented } from "../ui/inputs.ts";
+import { settingGroup, settingRow } from "../ui/setting-row.ts";
 import { scrollChevrons } from "../ui/scroll-chevrons.ts";
 import { applyAppearance } from "../ui/theme.ts";
-import { faithPicker } from "./faith-picker.ts";
 import { planEditor, type PlanPart } from "./plan-editor.ts";
-import { preferenceIn } from "./questions.ts";
+import { preferenceIn, TRADITIONS } from "./questions.ts";
 
 const t = copyFrom("interface/everyday.txt");
 
@@ -90,12 +95,12 @@ export function settingsDialog(client: Client, today: Day, onboarded: boolean, o
   drawUpdates(client, updates);
 }
 
-/** Name and birthday, the faith preference, and light or dark: each kept as soon as it is set. */
+/** Light or dark, then name, birthday and the faith preference: each kept as soon as it is set. */
 async function drawGeneral(client: Client, section: HTMLElement): Promise<void> {
   const [profile, settings] = await Promise.all([client.getProfile(), client.getSettings()]);
   const problem = note();
-  const name = h("input", { type: "text", "aria-label": t("settings.name"), value: profile.name ?? "" });
-  const birthday = h("input", { type: "date", "aria-label": t("settings.birthday"), value: profile.birthday ?? "" });
+  const name = h("input", { type: "text", class: "setting-field", "aria-label": t("settings.name"), value: profile.name ?? "" });
+  const birthday = h("input", { type: "date", class: "setting-field", "aria-label": t("settings.birthday"), value: profile.birthday ?? "" });
   const save = autosave(async () => {
     if (!name.value.trim() || !birthday.value) return;
     try {
@@ -109,19 +114,45 @@ async function drawGeneral(client: Client, section: HTMLElement): Promise<void> 
     input.addEventListener("input", () => save.change(undefined));
     input.addEventListener("blur", () => void save.flush());
   }
-  // Saved as soon as it is picked; the next questions follow it.
-  const faith = faithPicker(profile.faith === null ? null : preferenceIn(profile), (picked) =>
-    void client.setFaith(picked.faith, picked.tradition).then(() => problem.say(null), (e) => problem.say(String(e))),
-  );
   fill(
     section,
     h("h3", {}, t("settings.general")),
-    h("label", { class: "field" }, t("settings.name") + " ", name),
-    h("label", { class: "field" }, t("settings.birthday") + " ", birthday),
-    appearance(client, appearanceOf(settings.appearance), problem),
-    faith,
+    settingGroup(t("settings.appearance"), settingRow(t("settings.theme"), appearance(client, appearanceOf(settings.appearance), problem))),
+    settingGroup(
+      t("settings.about-you"),
+      settingRow(t("settings.name"), name, { field: true }),
+      settingRow(t("settings.birthday"), birthday, { field: true }),
+      ...faithRows(client, profile.faith === null ? null : preferenceIn(profile), problem),
+    ),
     problem.element,
   );
+}
+
+/**
+ * The faith preference (ADR-0021) in two rows: its three choices in a row,
+ * and, with faith, the tradition from a dropdown. The onboarding asks the
+ * same in full (faith-picker.ts).
+ */
+function faithRows(client: Client, start: FaithPreference | null, problem: ReturnType<typeof note>): HTMLElement[] {
+  let preference = start;
+  const keep = (next: FaithPreference) => {
+    preference = next;
+    tradition.hidden = !(next.faith === "faith" && TRADITIONS.length > 0);
+    void client.setFaith(next.faith, next.tradition).then(() => problem.say(null), (e) => problem.say(String(e)));
+  };
+  const words: Readonly<Record<Faith, string>> = { none: t("settings.faith-none"), spiritual: t("settings.faith-spiritual"), faith: t("settings.faith-faith") };
+  const faith = segmented(t("settings.faith"), FAITH_CHOICES.map((c) => ({ value: c.value, text: words[c.value] })), start?.faith, (picked) => {
+    if (preference?.faith !== picked) keep({ faith: picked, tradition: null });
+  });
+  const pick = h(
+    "select",
+    { "aria-label": t("settings.tradition") },
+    [GENERAL, ...TRADITIONS].map((value) => h("option", { value, selected: value === (start?.tradition ?? GENERAL) }, value === GENERAL ? t("settings.tradition-general") : traditionName(value))),
+  );
+  pick.addEventListener("change", () => keep({ faith: "faith", tradition: pick.value === GENERAL ? null : pick.value }));
+  const tradition = settingRow(t("settings.tradition"), dropdown(pick));
+  tradition.hidden = !(start?.faith === "faith" && TRADITIONS.length > 0);
+  return [settingRow(t("settings.faith"), faith), tradition];
 }
 
 /** System, Light or Dark: shown as soon as it is picked, and kept. */
@@ -149,10 +180,10 @@ function appearance(client: Client, start: Appearance, problem: ReturnType<typeo
   });
   const show = () => choices.forEach((choice) => choice.setAttribute("aria-pressed", String(choice.dataset.appearance === current)));
   show();
-  return h("div", { class: "field" }, t("settings.appearance") + " ", h("div", { class: "segmented appearance", role: "group", "aria-label": t("settings.appearance") }, choices));
+  return h("div", { class: "segmented appearance", role: "group", "aria-label": t("settings.theme") }, choices);
 }
 
-/** Where reports are written and whether a meeting can start early; the backups folded away under them. */
+/** Where reports are written, its folder dimmed under it; the backups folded away beneath. */
 async function drawReports(client: Client, section: HTMLElement, today: Day): Promise<void> {
   const settings = await client.getSettings();
   const problem = note();
@@ -165,18 +196,18 @@ async function drawReports(client: Client, section: HTMLElement, today: Day): Pr
       problem.say(String(error));
     }
   };
-  const early = h("input", { type: "checkbox", "aria-label": t("settings.early-label"), checked: settings.earlyMeetings });
-  early.addEventListener("change", () => void client.setEarlyMeetings(early.checked).catch((e) => problem.say(String(e))));
+  const folder = settings.reportFolder;
   fill(
     section,
     h("h3", {}, t("settings.reports")),
-    h(
-      "p",
-      { class: "plan-item" },
-      h("span", {}, settings.reportFolder ? t("settings.report-folder", { folder: settings.reportFolder }) : t("settings.no-report-folder")),
-      button(settings.reportFolder ? t("settings.change-folder") : t("settings.choose-folder"), () => void choose(), { icon: FolderOpen, className: "button quiet" }),
+    settingGroup(
+      null,
+      settingRow(
+        t("settings.report-folder"),
+        button(folder ? t("settings.change-folder") : t("settings.choose-folder"), () => void choose(), { icon: FolderOpen, iconOnly: true, className: "icon-button" }),
+        { detail: folder ?? t("settings.no-report-folder") },
+      ),
     ),
-    h("label", { class: "field check" }, early, " " + t("settings.early")),
     problem.element,
     backupsFold(client, today),
   );
@@ -199,16 +230,15 @@ async function drawBackups(client: Client, section: HTMLElement, today: Day): Pr
     } catch (error) {
       problem.say(String(error));
     }
-  }, { icon: Archive, className: "button quiet" });
-  const open = button(t("settings.open-data-folder"), () => void client.openDataFolder().catch((e) => problem.say(String(e))), { icon: FolderOpen, className: "button quiet" });
+  }, { icon: Archive, iconOnly: true, className: "icon-button" });
+  const open = button(t("settings.open-data-folder"), () => void client.openDataFolder().catch((e) => problem.say(String(e))), { icon: FolderOpen, iconOnly: true, className: "icon-button" });
   const kinds = { daily: t("settings.backup-daily"), "before-update": t("settings.backup-before-update"), "before-restore": t("settings.backup-before-restore") } as const;
   const confirm = h("div", { class: "form-slot" });
-  const row = (fileName: string, kind: keyof typeof kinds, madeAt: string | null) =>
-    h(
-      "li",
-      { class: "plan-item" },
-      h("span", {}, kinds[kind], h("span", { class: "entry-detail" }, ` ${madeAt ? new Date(madeAt).toLocaleString() : fileName}`)),
-      button(t("settings.restore"), () =>
+  const row = (fileName: string, kind: keyof typeof kinds, madeAt: string | null) => {
+    const when = madeAt ? new Date(madeAt).toLocaleString() : fileName;
+    return settingRow(
+      kinds[kind],
+      button(t("settings.restore-copy", { when }), () =>
         confirm.replaceChildren(
           h(
             "div",
@@ -229,13 +259,15 @@ async function drawBackups(client: Client, section: HTMLElement, today: Day): Pr
             ),
           ),
         ),
-      { icon: RotateCcw, className: "button quiet" }),
+      { icon: RotateCcw, iconOnly: true, className: "icon-button" }),
+      { detail: when },
     );
+  };
   fill(
     section,
     failed ? h("p", { class: "quiet backup-problem", role: "status" }, backupWords(failed)) : null,
-    h("div", { class: "actions" }, backUp, open),
-    list.length === 0 ? h("p", { class: "quiet" }, t("settings.no-backups")) : h("ul", { class: "plan-list" }, list.map((b) => row(b.fileName, b.kind, b.madeAt))),
+    settingGroup(null, settingRow(t("settings.back-up"), backUp), settingRow(t("settings.data-folder"), open)),
+    list.length === 0 ? h("p", { class: "quiet" }, t("settings.no-backups")) : settingGroup(null, ...list.map((b) => row(b.fileName, b.kind, b.madeAt))),
     confirm,
     problem.element,
   );

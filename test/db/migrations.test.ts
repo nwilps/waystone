@@ -247,6 +247,39 @@ describe("tasks and signals (ADR-0009, ADR-0011)", () => {
   });
 });
 
+describe("a Signal retired with no reason (migration 8, ADR-0036)", () => {
+  const version = (id: string, retired: number, reason: string | null, meetingId: string | null = null) =>
+    db
+      .prepare(
+        `INSERT INTO signal_versions (id, signal_id, effective_on, name, retired, reason, meeting_id, recorded_at, device_id)
+         VALUES (?, 'energy', '2027-01-04', 'Energy', ?, ?, ?, '${T}', 'laptop')`,
+      )
+      .run(id, retired, reason, meetingId);
+
+  it("keeps every version from before, as it was", () => {
+    db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    migrate(db, 7);
+    db.exec(`INSERT INTO signals (id, created_at, device_id) VALUES ('energy', '${T}', 'laptop')`);
+    version("before", 0, null);
+    version("stopped", 1, "Example reason");
+    expect(() => version("quiet", 1, null)).toThrow(/CHECK/);
+    migrate(db);
+    expect(db.prepare("SELECT id, retired, reason FROM signal_versions ORDER BY id").all()).toEqual([
+      { id: "before", retired: 0, reason: null },
+      { id: "stopped", retired: 1, reason: "Example reason" },
+    ]);
+  });
+
+  it("lets one be retired with no reason, but not at a meeting, and still never edits a version", () => {
+    db.exec(`INSERT INTO signals (id, created_at, device_id) VALUES ('energy', '${T}', 'laptop')`);
+    expect(() => version("quiet", 1, null)).not.toThrow();
+    expect(() => version("meeting", 0, null, "m")).toThrow(/CHECK/);
+    expect(() => db.exec("UPDATE signal_versions SET name = 'Other'")).toThrow(/kept as they were/);
+    expect(() => db.exec("DELETE FROM signal_versions")).toThrow(/kept as they were/);
+  });
+});
+
 describe("onboarding and the dashboard (migration 2)", () => {
   beforeEach(() => {
     db.exec(`INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id)
