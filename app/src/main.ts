@@ -7,12 +7,15 @@ import { createClient } from "./data/client.ts";
 import { saveBeforeClosing } from "./logic/saving.ts";
 import { renderDashboard } from "./screens/dashboard.ts";
 import { h } from "./ui/dom.ts";
+import { startWindowSize } from "./ui/sizes.ts";
 import { startTheme } from "./ui/theme.ts";
 import "./style/tokens.css";
 import "./style/app.css";
 
 // Light or dark before anything is drawn, as it was last time.
 startTheme();
+// The window's size, for the layout's unit, before anything is drawn (ui/sizes.ts).
+startWindowSize();
 
 // Closing the window first saves whatever is still being typed (ADR-0014).
 if ("__TAURI_INTERNALS__" in window) void saveBeforeClosing(getCurrentWindow()).catch(() => undefined);

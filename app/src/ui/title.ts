@@ -5,7 +5,8 @@
  * Noah made it (CRLF line ends included); only here, at render time, do the
  * line ends become LF. It is set as text, never as HTML, so every backslash
  * stays a backslash. The `<pre>` never wraps: `.title-art` in app.css sets
- * its size, smaller only where the column count set below wouldn't fit.
+ * its size, smaller only where the column count set below wouldn't fit in
+ * the width measured below.
  *
  * Once it is on the screen, its box is trimmed to its ink (logic/title-ink.ts):
  * the top line is all underscores, so without that the space above the art
@@ -14,6 +15,7 @@
 import logoText from "../../../content/brand/waystone_home_logo.txt?raw";
 import { inkInsets, type LineInk } from "../logic/title-ink.ts";
 import { h } from "./dom.ts";
+import { watchSize } from "./sizes.ts";
 
 /** The art as shown: the file's text with its line ends made LF. */
 export const TITLE_ART = logoText.replace(/\r\n/g, "\n");
@@ -29,6 +31,8 @@ export function title(): HTMLElement {
   art.textContent = TITLE_ART;
   const frame = h("div", { class: "title-art", role: "img", "aria-label": "Waystone" }, art);
   frame.style.setProperty("--title-columns", String(TITLE_COLUMNS));
+  // Its width, for the size of the art's glyphs where the header is narrow (app.css).
+  watchSize(frame, "title");
   void document.fonts?.ready.then(() => trimToInk(art));
   return frame;
 }

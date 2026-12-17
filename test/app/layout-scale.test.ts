@@ -27,8 +27,11 @@ const queries = [...tokens.matchAll(/@media ([^{]+)\{/g)].map((m) => m[1]!.trim(
 describe("the layout's scale", () => {
   it("is one unit, from the window's width and height against the reference size, between two clamps", () => {
     expect(prop(root, "--unit")).toBe(
-      "clamp( var(--scale-min) * 1px, min(100vw / var(--reference-width), 100vh / var(--reference-height)), var(--scale-max) * 1px )",
+      "clamp( var(--scale-min) * 1px, min(var(--window-width) / var(--reference-width), var(--window-height) / var(--reference-height)), var(--scale-max) * 1px )",
     );
+    // The window's size in CSS pixels, set by ui/sizes.ts; the reference until it is.
+    expect(prop(root, "--window-width")).toBe("calc(var(--reference-width) * 1px)");
+    expect(prop(root, "--window-height")).toBe("calc(var(--reference-height) * 1px)");
     expect([width, height]).toEqual([1650, 928]);
     expect(min).toBeLessThan(1);
     expect(max).toBeGreaterThan(1);
@@ -59,28 +62,41 @@ describe("the layout's scale", () => {
     expect(prop(root, "--size-calendar-text-min")).toBe("max(10px, calc(10 * var(--unit)))");
   });
 
-  it("reaches every font-size as pixels: the unit, the title's and the calendar's sizes are registered lengths", () => {
-    // WebKitGTK zooms a font-size holding vw, vh or cq units by its page zoom a second time:
-    // under Noah's 0.727 every word was 0.727 the size. A registered length is resolved where it is declared.
-    const registered = (name: string) =>
-      tokens.match(new RegExp(`@property ${name} \\{([^}]*)\\}`))?.[1]?.match(/syntax:\s*"([^"]+)"/)?.[1];
-    for (const name of ["--unit", "--title-art-size", "--calendar-text"]) expect(registered(name), name).toBe("<length>");
-    for (const dir of ["app/src/style", "app/src/dev"]) {
-      for (const name of readdirSync(dir).filter((n) => n.endsWith(".css"))) {
-        const css = readFileSync(`${dir}/${name}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-        expect(css, name).not.toMatch(/font-size:[^;]*(\d(vw|vh|vmin|vmax|cqw|cqh|cqi|cqb)\b)/);
-      }
+  it("reaches every font-size as pixels: no registered length, and no viewport or container unit behind a font-size", () => {
+    // Every WebKitGTK zooms a font-size holding vw, vh or cq units by its page zoom a second time, and
+    // WebKitGTK 2.52 does the same to a length registered with @property (WebKit bug 314485): under
+    // Noah's 0.727, words or everything came out 0.727 the size. ui/sizes.ts hands those sizes in as pixels.
+    const sheets = ["app/src/style", "app/src/dev"].flatMap((dir) =>
+      readdirSync(dir)
+        .filter((n) => n.endsWith(".css"))
+        .map((n) => [n, readFileSync(`${dir}/${n}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")] as const),
+    );
+    const viewportOrContainer = /\d(vw|vh|vmin|vmax|svw|svh|lvw|lvh|dvw|dvh|cqw|cqh|cqi|cqb|cqmin|cqmax)\b/;
+    // Every custom property, wherever declared, and what it holds.
+    const declared = new Map<string, string[]>();
+    for (const [, css] of sheets) {
+      for (const m of css.matchAll(/(--[\w-]+):\s*([^;{}]+);/g)) declared.set(m[1]!, [...(declared.get(m[1]!) ?? []), m[2]!]);
     }
-    // The title's and the calendar's sizes are declared inside their containers, not on them.
-    const app = readFileSync("app/src/style/app.css", "utf8");
-    expect(app).toMatch(/\.title-art-text \{[^}]*--title-art-size:[^}]*font-size: var\(--title-art-size\)/);
-    expect(app).toMatch(/\.calendar-body > \* \{\s*--calendar-text:/);
+    // Whether a value, once its custom properties are put in, holds one of those units.
+    const holds = (value: string, seen: Set<string> = new Set()): boolean =>
+      viewportOrContainer.test(value) ||
+      [...value.matchAll(/var\((--[\w-]+)/g)].some(([, name]) => {
+        if (seen.has(name!)) return false;
+        seen.add(name!);
+        return (declared.get(name!) ?? []).some((v) => holds(v, seen));
+      });
+    for (const [name, css] of sheets) {
+      expect(css, name).not.toMatch(/@property\s+--[\w-]+\s*\{[^}]*syntax:\s*"[^"]*<length/);
+      for (const m of css.matchAll(/(?<![\w-])font(?:-size)?:\s*([^;{}]+);/g)) expect(holds(m[1]!), `${name}: ${m[0]}`).toBe(false);
+    }
+    // The ones that were: the unit, the title's size and the calendar's words, all from measured pixels.
+    for (const size of ["--unit", "--title-art-size", "--calendar-text"]) expect(declared.has(size), size).toBe(true);
   });
 
-  it("writes every length in units: the unit's own pixel, the round pill and the calendar's floor aside", () => {
+  it("writes every length in units: the unit's own pixel, the window's, the round pill and the calendar's floor aside", () => {
     const declarations = [...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!] as const);
     const raw = declarations.filter(([, value]) => /(?<![\w.])\d+(\.\d+)?px\b/.test(value)).map(([name]) => name);
-    expect(raw.sort()).toEqual(["--radius-pill", "--size-calendar-text-min", "--unit"]);
+    expect(raw.sort()).toEqual(["--radius-pill", "--size-calendar-text-min", "--unit", "--window-height", "--window-width"]);
     for (const block of tokens.split("@media").slice(1)) expect(block.slice(block.indexOf("{")), block.slice(0, 60)).not.toMatch(/:\s*[^;]*(?<![\w.])[1-9]\d*(\.\d+)?px\b/);
   });
 

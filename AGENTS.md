@@ -63,6 +63,9 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   stops there. No force-pushes, tags or releases.
 - **The work is not finished until the pull request shows your last commit.** `git log
   origin/main..HEAD` says what the remote has not got.
+- **Every pull request adds a line to `CHANGELOG.md`,** under **Unreleased**: what changed, in plain
+  words for the people using Waystone. A release moves those lines under its version
+  (`docs/RELEASING.md`).
 - **CI runs the type check and the tests on every pull request.** It needs no Rust toolchain; run
   `cargo test` in `src-tauri/` yourself when you change the shell or a migration, and say so in the
   pull request.
@@ -114,7 +117,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     enforced by `test/app/no-styling-literals.test.ts`. That includes the layout at each window size
     and the two faces, `--face-reading` and `--face-interface`, bundled in `fonts/` with their OFL
     licences (`test/app/tokens.test.ts`). Every length is written in `--unit`, a pixel at the
-    1650x928 CSS-pixel reference that scales with the window (ADR-0015, `test/app/layout-scale.test.ts`).
+    1650x928 CSS-pixel reference that scales with the window (ADR-0015, `test/app/layout-scale.test.ts`);
+    the window's size, and the containers that size words, come in as pixels from `ui/sizes.ts`.
     `topo.svg` is the background map, drawn as a mask.
 - `content/` — text that ships with the app (ADR-0004): prompts and meeting scripts, one entry per
   line under `[section]` lines, a question optionally ending in quiet `@tags` (ADR-0021), a `+ `

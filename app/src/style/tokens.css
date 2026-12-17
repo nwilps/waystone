@@ -83,35 +83,22 @@
 }
 
 /*
- * Lengths worked out once, where they are declared (ADR-0015, Noah
- * 2026-12-13, the text's size). WebKitGTK zooms a font-size written in
- * viewport or container units by its page zoom a second time: left
- * unregistered, each use of the unit would work out 100vw again inside a
- * font-size, and under Noah's 0.727 every word came out 0.727 the size, the
- * cards untouched. A registered length is resolved where it is declared and
- * reaches a font-size as plain pixels. So a font-size never holds vw, vh or
- * cq units itself: it takes one of these. The unit is declared on :root; the
- * title's size on its text, inside the title's container; the calendar's on
- * the children of its body, inside the calendar's.
+ * Sizes from the window and from containers come in as plain pixels
+ * (ADR-0015, the text's size; Noah 2026-12-13, then 2026-12-16). Two
+ * WebKitGTK bugs meet here. Every WebKitGTK zooms a font-size holding
+ * viewport or container units (vw, vh, cq) by its page zoom a second time:
+ * under Noah's 0.727 every word came out 0.727 the size, the cards
+ * untouched. Registering the unit as a <length> (@property) fixed that on
+ * WebKitGTK 2.54, but 2.52 (in the AppImage) zooms a registered length a
+ * second time instead, so there everything came out 0.727 the size (WebKit
+ * bug 314485). So nothing is registered, and no font-size ever holds vw, vh
+ * or cq units, not even through a custom property: ui/sizes.ts measures the
+ * window and the two containers that size words (the title's and the
+ * calendar's) and hands them in as pixels, `--window-width` and
+ * `--window-height` on the root, `--title-width` on the title, and
+ * `--calendar-width` and `--calendar-height` on the calendar's body. The
+ * formulas stay here and in app.css.
  */
-@property --unit {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 1px;
-}
-
-@property --title-art-size {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-@property --calendar-text {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
 :root {
   /*
    * The scale (ADR-0015, Noah 2026-12-13, layout scaling). Every length below
@@ -142,9 +129,12 @@
   --reference-height: 928;
   --scale-min: 0.7;
   --scale-max: 4;
+  /* The window in CSS pixels, set by ui/sizes.ts; the reference until it is. */
+  --window-width: calc(var(--reference-width) * 1px);
+  --window-height: calc(var(--reference-height) * 1px);
   --unit: clamp(
     var(--scale-min) * 1px,
-    min(100vw / var(--reference-width), 100vh / var(--reference-height)),
+    min(var(--window-width) / var(--reference-width), var(--window-height) / var(--reference-height)),
     var(--scale-max) * 1px
   );
 

@@ -167,7 +167,7 @@ jobs:
           args: ${{ matrix.args }} --config ${{ needs.preflight.outputs.signed == 'true' && 'src-tauri/tauri.release.conf.json' || 'src-tauri/tauri.proof.conf.json' }}
           tagName: ${{ github.event_name == 'push' && github.ref_name || '' }}
           releaseName: ${{ github.event_name == 'push' && format('Waystone {0}', github.ref_name) || '' }}
-          releaseBody: "A draft. Check the files, write the notes, then publish. See docs/RELEASING.md."
+          releaseBody: "See CHANGELOG.md for what changed."
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

@@ -38,7 +38,7 @@ describe("the dashboard's grid", () => {
     const css = readFileSync("app/src/style/app.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const body = css.slice(css.indexOf(".calendar-body {"), css.indexOf("}", css.indexOf(".calendar-body {")));
     expect(body).toContain("container-type: var(--calendar-container)");
-    expect(body).toMatch(/--calendar-day-by-height: calc\(100cqh \/ var\(--calendar-rows\)\)/);
+    expect(body).toMatch(/--calendar-day-by-height: calc\(var\(--calendar-height\) \/ var\(--calendar-rows\)\)/);
     expect(body).toMatch(/--calendar-day: min\(\s*var\(--calendar-day-by-width\),\s*max\(var\(--size-calendar-day-min\), var\(--calendar-day-by-height\)/);
     // Below the smallest day, the card scrolls with its padding kept.
     expect(body).toContain("min-height: calc(var(--size-calendar-day-min) * var(--calendar-rows))");

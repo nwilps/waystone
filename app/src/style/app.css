@@ -461,8 +461,8 @@ textarea.writing {
 .title-art-text {
   margin: 0;
   font-family: monospace;
-  /* A registered length (tokens.css), so its cqi is worked out here and the font-size gets pixels. */
-  --title-art-size: min(var(--size-title-art), calc(100cqi / (var(--title-columns) * var(--glyph-width))));
+  /* The container's width in pixels (ui/sizes.ts), never cqi: see tokens.css on the page zoom. */
+  --title-art-size: min(var(--size-title-art), calc(var(--title-width) / (var(--title-columns) * var(--glyph-width))));
   font-size: var(--title-art-size);
   font-weight: var(--weight-regular);
   letter-spacing: normal;
@@ -822,18 +822,15 @@ textarea.writing {
       (var(--calendar-quarter-weeks) - var(--calendar-months)) * var(--calendar-gap-per-day)
   );
   /* Gaps a share of the day up to their full size, then fixed: whichever fills the width. */
-  --calendar-day-by-width: max(100cqw / (7 + 6 * var(--calendar-gap-per-day)), (100cqw - 6 * var(--space-tight)) / 7);
-  --calendar-day-by-height: calc(100cqh / var(--calendar-rows));
+  /* The body's own width and height in pixels (ui/sizes.ts), never cq units: its words are sized from the day. */
+  --calendar-day-by-width: max(var(--calendar-width) / (7 + 6 * var(--calendar-gap-per-day)), (var(--calendar-width) - 6 * var(--space-tight)) / 7);
+  --calendar-day-by-height: calc(var(--calendar-height) / var(--calendar-rows));
   --calendar-day: min(
     var(--calendar-day-by-width),
     max(var(--size-calendar-day-min), var(--calendar-day-by-height) + (1 - var(--calendar-fit-height)) * var(--calendar-day-by-width))
   );
   --calendar-gap: min(var(--space-tight), var(--calendar-day) * var(--calendar-gap-per-day));
   --calendar-space: min(var(--space-small), var(--calendar-day) * var(--calendar-space-per-day));
-}
-
-/* A registered length (tokens.css): worked out inside the body, whose cqw it uses, so its words get pixels. */
-.calendar-body > * {
   --calendar-text: clamp(var(--size-calendar-text-min), var(--calendar-day) * var(--calendar-text-per-day), var(--size-small));
 }
 
