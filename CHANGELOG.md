@@ -5,6 +5,8 @@ under **Unreleased**; a release moves those lines under its version.
 
 ## Unreleased
 
+## 0.1.1 — 2026-12-16
+
 - On Linux, the AppImage now draws everything at the right size when your desktop's text size is
   not 100%, instead of about three quarters of it.
 
