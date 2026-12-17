@@ -7,6 +7,9 @@ is set on the hundred-bar LED gauge, the meetings' too; the old slider is gone),
 an area's tasks matter is no longer asked; each keeps the one it has) and ADR-0035 (Settings is laid
 out in rows; the early-meeting switch leaves Settings).*
 
+*Changed by ADR-0037: Settings' forms open under what they change, a goal is added with the goal
+cards, and the birthday is typed in three boxes.*
+
 ## One gauge for every rating
 
 Every rating and every felt score is set on the one LED gauge (`ui/led-gauge.ts`), so a change to it

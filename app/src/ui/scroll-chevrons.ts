@@ -8,7 +8,7 @@
  * They are for the eye only: hidden from a screen reader, which reads the
  * whole box anyway, and never in the pointer's way. They sit beside the box,
  * in its parent, laid over the box's own padding ("inside", a card's
- * generous margin) or the room just past its edges ("outside", a dialog's
+ * generous margin, or its scroll padding where that is deeper) or the room just past its edges ("outside", a dialog's
  * body), so they move nothing and never cover words that show.
  *
  * They are kept right on the first draw, after every scroll however it
@@ -122,8 +122,10 @@ export function scrollChevrons(box: HTMLElement, place: Place = "inside"): () =>
     // Laid out from the box's own place in its parent, which no animation moves.
     const left = box.offsetLeft + box.offsetWidth / 2;
     const size = up.offsetHeight || down.offsetHeight;
-    const padTop = parseFloat(style.paddingTop) || 0;
-    const padBottom = parseFloat(style.paddingBottom) || 0;
+    // The room a chevron sits in: the box's padding, or its scroll padding where a card asks for more
+    // (Signals and Tasks ask for Today's, so every card's chevrons sit level).
+    const padTop = Math.max(parseFloat(style.paddingTop) || 0, parseFloat(style.scrollPaddingTop) || 0);
+    const padBottom = Math.max(parseFloat(style.paddingBottom) || 0, parseFloat(style.scrollPaddingBottom) || 0);
     const top = place === "inside" ? box.offsetTop + box.clientTop + Math.max(0, (padTop - size) / 2) : box.offsetTop - size;
     const bottom = place === "inside" ? box.offsetTop + box.clientTop + box.clientHeight - Math.max(size, (padBottom + size) / 2) : box.offsetTop + box.offsetHeight;
     for (const c of [up, down]) c.style.setProperty("--chevron-left", `${left}px`);

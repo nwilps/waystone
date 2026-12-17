@@ -99,6 +99,7 @@ const CASES: readonly Row[] = [
   ["plan.what-area", { name: "Crafts" }],
   ["plan.why-next-report", {}],
   ["plan.stop", {}],
+  ["plan.drop", {}],
   ["report.file-yearly", { date: "2031-12-30", label: "2031" }],
   ["report.file-quarterly", { date: "2031-06-24", label: "Q2 2031" }],
   ["report.title-yearly", { label: "2031" }],

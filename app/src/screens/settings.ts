@@ -17,12 +17,14 @@ import { Activity, Archive, ChevronRight, Download, FileText, FolderOpen, Layout
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { devSettingsSection } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
+import { parseBirthDate } from "../logic/birth-date.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { FAITH_CHOICES, GENERAL, traditionName, type Faith, type FaithPreference } from "../logic/faith.ts";
 import { backupWords } from "../logic/notices.ts";
 import { saveEverything } from "../logic/saving.ts";
 import { canCheck, canUpdate, createUpdates, updateLine, type UpdaterClient } from "../logic/updates.ts";
 import { APPEARANCES, appearanceOf, type Appearance } from "../logic/theme.ts";
+import { dateBoxes } from "../ui/date-boxes.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
 import { dropdown } from "../ui/dropdown.ts";
@@ -90,30 +92,39 @@ export function settingsDialog(client: Client, today: Day, onboarded: boolean, o
   scrollChevrons(pane, "outside");
   pick(pages[0]!);
 
-  void drawGeneral(client, general);
+  void drawGeneral(client, general, today);
   void drawReports(client, reports, today);
   drawUpdates(client, updates);
 }
 
-/** Light or dark, then name, birthday and the faith preference: each kept as soon as it is set. */
-async function drawGeneral(client: Client, section: HTMLElement): Promise<void> {
+/**
+ * Light or dark, then name, birthday and the faith preference: each kept as
+ * soon as it is set. The birthday is typed in the onboarding's three boxes,
+ * and kept once it is a whole, real date.
+ */
+async function drawGeneral(client: Client, section: HTMLElement, today: Day): Promise<void> {
   const [profile, settings] = await Promise.all([client.getProfile(), client.getSettings()]);
   const problem = note();
-  const name = h("input", { type: "text", class: "setting-field", "aria-label": t("settings.name"), value: profile.name ?? "" });
-  const birthday = h("input", { type: "date", class: "setting-field", "aria-label": t("settings.birthday"), value: profile.birthday ?? "" });
+  const name = h("input", { type: "text", class: "setting-field setting-field-name", "aria-label": t("settings.name"), value: profile.name ?? "" });
+  const birthday = dateBoxes(t("settings.birthday"), profile.birthday, () => {
+    const parsed = born();
+    if (birthday.whole() && "problem" in parsed) return problem.say(parsed.problem);
+    problem.say(null);
+    save.change(undefined);
+  });
+  const born = () => parseBirthDate(...birthday.parts(), today);
   const save = autosave(async () => {
-    if (!name.value.trim() || !birthday.value) return;
+    const parsed = born();
+    if (!name.value.trim() || "problem" in parsed) return;
     try {
-      await client.setProfile(name.value, birthday.value);
+      await client.setProfile(name.value, parsed.day);
       problem.say(null);
     } catch (error) {
       problem.say(String(error));
     }
   });
-  for (const input of [name, birthday]) {
-    input.addEventListener("input", () => save.change(undefined));
-    input.addEventListener("blur", () => void save.flush());
-  }
+  name.addEventListener("input", () => save.change(undefined));
+  for (const element of [name, birthday.element]) element.addEventListener("focusout", () => void save.flush());
   fill(
     section,
     h("h3", {}, t("settings.general")),
@@ -121,7 +132,7 @@ async function drawGeneral(client: Client, section: HTMLElement): Promise<void> 
     settingGroup(
       t("settings.about-you"),
       settingRow(t("settings.name"), name, { field: true }),
-      settingRow(t("settings.birthday"), birthday, { field: true }),
+      settingRow(t("settings.birthday"), birthday.element),
       ...faithRows(client, profile.faith === null ? null : preferenceIn(profile), problem),
     ),
     problem.element,

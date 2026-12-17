@@ -14,6 +14,11 @@ under **Unreleased**; a release moves those lines under its version.
   Settings start today, with no date to pick; areas and goals ask why when changed, Signals don't;
   the memory of the day always shows in full; Add memory's field fits a whole memory; no grey box
   is left on the dashboard's + buttons after a dialog closes.
+- A third round: in Settings, changing or retiring something opens right under it, with one-word
+  buttons (Save, Retire, Drop) and a small × to cancel; the + by each heading lines up with the
+  icons below it; new goals are added with the same cards as at a meeting; the birthday is typed in
+  three boxes like the first meeting's; the name field is narrower. Every dialog's close × has no
+  grey box, and the top scroll arrows on Signals and Tasks sit level with Today's.
 
 ## 0.1.1 — 2026-12-16
 

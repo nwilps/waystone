@@ -281,6 +281,8 @@
   --width-wide: calc(420 * var(--unit));
   /* A text field on a Settings row, on the right. */
   --width-setting-field: calc(260 * var(--unit));
+  /* Your name in Settings: room for most names, and a long one scrolls inside. */
+  --width-setting-name: calc(180 * var(--unit));
   --width-label: calc(140 * var(--unit));
   --size-icon: calc(18 * var(--unit));
   --size-icon-button: calc(30 * var(--unit));

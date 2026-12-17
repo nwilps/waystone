@@ -6,6 +6,7 @@
  * starts at a meeting, and asks why (ADR-0005, ADR-0036). The onboarding has
  * its own goal cards (ADR-0028).
  */
+import { X } from "lucide";
 import type { StyleConfig } from "../../../src/scoring/types.ts";
 import type { Category, GoalVersion, Priority } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
@@ -250,7 +251,7 @@ export function goalForm(options: {
     h(
       "div",
       { class: "actions" },
-      options.onCancel ? button(t("goal-form.cancel"), () => options.onCancel!(), { className: "button quiet" }) : null,
+      options.onCancel ? button(t("goal-form.cancel"), () => options.onCancel!(), { icon: X, iconOnly: true, className: "icon-button form-cancel" }) : null,
       button(options.submitText, () => undefined, { type: "submit" }),
     ),
     problem.element,

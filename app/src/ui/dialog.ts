@@ -35,7 +35,7 @@ export function openDialog(title: string | null, onClose?: () => void, options: 
     { class: classes },
     title === null
       ? null
-      : h("header", { class: "dialog-header" }, h("h2", {}, title), button(t("dialog.close"), () => dialog.close(), { icon: X, iconOnly: true, className: "icon-button" })),
+      : h("header", { class: "dialog-header" }, h("h2", {}, title), button(t("dialog.close"), () => dialog.close(), { icon: X, iconOnly: true, className: "icon-button dialog-close" })),
     body,
   );
   dialog.addEventListener("close", () => {

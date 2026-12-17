@@ -314,7 +314,7 @@ Level
 Give it a name.
 
 [plan.save]
-Save the change
+Save
 
 [plan.cancel]
 Cancel
@@ -335,7 +335,10 @@ the area {name}
 Why? (it goes in the next report)
 
 [plan.stop]
-Stop
+Retire
+
+[plan.drop]
+Drop
 
 # ---- the report
 

@@ -699,10 +699,12 @@ textarea.writing {
   grid-area: tasks;
 }
 
-/* Room at the foot as deep as Today's, so a scroll chevron sits at the same height on every card, clear of the words. */
+/* Room at the foot as deep as Today's, so a scroll chevron sits at the same height on every card, clear of the words.
+   At the top the words keep their place, and the chevron is given Today's room as scroll padding (ui/scroll-chevrons.ts). */
 .signals-panel,
 .tasks-panel {
   padding-bottom: var(--space-today-panel);
+  scroll-padding-top: var(--space-today-panel);
 }
 
 .today-panel {
@@ -1300,6 +1302,15 @@ button.day.is-today:not(:disabled):hover {
   box-sizing: border-box;
 }
 
+.setting-field-name {
+  width: var(--width-setting-name);
+}
+
+/* The birthday's three boxes, on the right like every control. */
+.setting-control > .date-parts {
+  justify-content: flex-end;
+}
+
 /* Settings' lists of areas, goals, tasks, Signals and backups: the same quiet card, a hairline between rows. */
 .settings-dialog .plan-list:not(:empty) {
   padding: 0 var(--space-card);
@@ -1313,7 +1324,8 @@ button.day.is-today:not(:disabled):hover {
   padding-block: var(--space-small);
 }
 
-.settings-dialog .plan-list > .plan-item + .plan-item {
+.settings-dialog .plan-list > .plan-item + .plan-item,
+.settings-dialog .plan-list > .plan-inline + .plan-item {
   border-top: var(--border-width) solid var(--colour-border);
 }
 
@@ -1321,10 +1333,83 @@ button.day.is-today:not(:disabled):hover {
   gap: var(--space-small);
 }
 
-/* A form in Settings or the plan: the same rows, with Cancel and Save on the right. */
+/* A form in Settings or the plan: the same rows, with the cross and Save on the right. */
 .goal-form > .setting-row,
 .goal-form > .config-slot > .setting-row {
   padding-block: var(--space-tight);
+}
+
+.form-actions {
+  align-items: center;
+}
+
+/* The small cross that lets a form go: brighter on hover, never a fill. */
+.form-cancel,
+.dialog-close {
+  color: var(--colour-quiet-icon);
+}
+
+.form-cancel:not(:disabled):is(:hover, :focus, :focus-visible),
+.dialog-close:is(:hover, :focus, :focus-visible) {
+  color: var(--colour-quiet-icon-lit);
+  background-color: transparent;
+  background-image: none;
+}
+
+/*
+ * Settings' forms drop down right under what they change (round 3): under a
+ * row, inside its list, or under a heading's plus. Each is a raised card on
+ * the quiet one, its rows as Settings' own, a hairline between them.
+ */
+.settings-dialog .plan-inline {
+  padding-block: 0 var(--space-small);
+  list-style: none;
+}
+
+.settings-dialog div.plan-inline {
+  padding: var(--space-small);
+  border-radius: var(--radius-card);
+  background: var(--colour-sunken);
+}
+
+.settings-dialog .plan-inline > .goal-form,
+.settings-dialog .plan-inline > .goal-composer {
+  padding: var(--space-small) var(--space-gap);
+  border: none;
+  border-radius: var(--radius);
+  background: var(--colour-raised);
+  box-shadow: var(--shadow-card);
+  animation: rise var(--duration-felt) ease-out both;
+}
+
+.settings-dialog .plan-inline > .goal-form > .setting-row + .setting-row,
+.settings-dialog .plan-inline > .goal-form > .setting-row + .config-slot > .setting-row:first-child,
+.settings-dialog .plan-inline > .goal-form > .config-slot + .setting-row {
+  border-top: var(--border-width) solid var(--colour-border);
+}
+
+.settings-dialog .plan-inline > .goal-form > p {
+  margin: 0;
+  padding-block: var(--space-tight);
+}
+
+.settings-dialog .plan-inline > .goal-composer {
+  padding-block: var(--space-gap) var(--space-small);
+}
+
+/* The area to add a goal to, as a row on its own quiet card above the cards. */
+.goal-composer > .setting-group {
+  padding: 0 var(--space-gap);
+}
+
+/* The row being changed stays marked while its form is open. */
+.settings-dialog .plan-item.is-open > span:first-child {
+  font-weight: var(--weight-medium);
+}
+
+/* A section's plus sits over the icons on the rows below it: the list's inset, less half the difference in size. */
+.settings-dialog .plan-editor > .panel-header {
+  padding-inline-end: calc(var(--space-card) + (var(--size-icon-button) - var(--size-panel-plus)) / 2);
 }
 
 .goal-form .config {

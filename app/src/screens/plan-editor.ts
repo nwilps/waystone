@@ -12,12 +12,14 @@
  *
  * A meeting shows it whole. Settings shows one `part` a section, each with
  * a plus by its heading: the areas; the goals by area, each area's open
- * tasks under its goals with their priority to change; or the Signals,
- * added with the dashboard's small field (add-signal.ts). Every row is its
- * name on the left and its buttons on the right; stopping one is the
- * bookmark with a cross.
+ * tasks under its goals with their priority to change, new ones added with
+ * the goal cards (goal-cards.ts); or the Signals, added with the dashboard's
+ * small field (add-signal.ts). Every row is its name on the left and its
+ * buttons on the right; stopping one is the bookmark with a cross. A form
+ * opens right under what it changes, with one word to keep it and a small
+ * cross to let it go (ADR-0037).
  */
-import { BookmarkX, Pencil, Plus } from "lucide";
+import { BookmarkX, Pencil, Plus, X } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import type { Category, CategoryVersion, Goal, GoalVersion, Level, Priority, Signal, SignalVersion, Task, VersionStamp } from "../data/types.ts";
@@ -31,10 +33,12 @@ import { segmented } from "../ui/inputs.ts";
 import { settingRow } from "../ui/setting-row.ts";
 import { signalAdder } from "./add-signal.ts";
 import { taskQuarter } from "./check-in.ts";
+import { goalComposer } from "./goal-cards.ts";
 import { goalForm, PRIORITIES, type GoalFormResult } from "./goal-form.ts";
 
 const t = copyFrom("interface/meetings.txt");
 const everyday = copyFrom("interface/everyday.txt");
+const shared = copyFrom("interface/shared.txt");
 
 export type PlanPart = "areas" | "goals" | "signals";
 
@@ -72,17 +76,64 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
   const [categories, goals, signals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listSignals(), options.part?.show === "goals" ? client.listTasks() : []]);
   const areas = live(categories);
   const redraw = () => void drawPlan(options, section);
+  // A meeting's Add opens its form at the foot, under the button.
   const slot = h("div", { class: "form-slot" });
   const show = (form: HTMLElement) => {
+    close();
     slot.replaceChildren(form);
     slot.scrollIntoView({ block: "nearest" });
   };
-  const close = () => slot.replaceChildren();
+  /**
+   * Changing or stopping one opens its form right under it, and adding from a
+   * heading's plus under the heading. One is open at a time: opening another,
+   * its cross, Escape or a press anywhere else lets it go. Pressing the same
+   * button again closes it.
+   */
+  let open: { readonly anchor: HTMLElement; readonly kind: string; readonly holder: HTMLElement } | null = null;
+  const outside = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    if (!open || !target || open.holder.contains(target) || open.anchor.contains(target) || target.closest(".dropdown-list")) return;
+    close();
+  };
+  const close = () => {
+    slot.replaceChildren();
+    if (!open) return;
+    open.holder.remove();
+    open.anchor.classList.remove("is-open");
+    open = null;
+    document.removeEventListener("pointerdown", outside, true);
+  };
+  const below = (anchor: HTMLElement, kind: string, form: HTMLElement) => {
+    const again = open?.anchor === anchor && open.kind === kind;
+    close();
+    if (again) return;
+    const holder: HTMLElement = h(anchor.tagName === "LI" ? "li" : "div", { class: "plan-inline" }, form);
+    // Escape lets it go, and only it: in Settings it would close the dialog too.
+    holder.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || (event.target as Element).closest(".dropdown")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      anchor.querySelector<HTMLElement>("button")?.focus();
+    });
+    anchor.after(holder);
+    anchor.classList.add("is-open");
+    open = { anchor, kind, holder };
+    document.addEventListener("pointerdown", outside, true);
+    holder.scrollIntoView({ block: "nearest" });
+  };
+  /** Opens `form` under the row or heading the pressed button is in. */
+  const openFrom = (event: Event | undefined, kind: string, form: () => HTMLElement) => {
+    const anchor = (event?.currentTarget as Element | null)?.closest<HTMLElement>(".plan-item, .panel-header");
+    if (anchor) below(anchor, kind, form());
+    else show(form());
+  };
   /** When a change takes effect: when the next plan starts at a meeting, today outside one. */
   const from = meeting ? meeting.planStart : today;
   const stamp = (reason: string | null | undefined) => ({ effectiveOn: from, reason: reason?.trim() || null, meetingId: meeting?.id ?? null });
+  /** A form's foot: a small cross that lets it go, and the one word that keeps it. */
   const actions = (submit: string) =>
-    h("div", { class: "actions form-actions" }, button(t("plan.cancel"), close, { className: "button quiet" }), button(submit, () => undefined, { type: "submit" }));
+    h("div", { class: "actions form-actions" }, button(t("plan.cancel"), close, { icon: X, iconOnly: true, className: "icon-button form-cancel" }), button(submit, () => undefined, { type: "submit" }));
   const whyField = () => h("input", { type: "text", class: "setting-field", "aria-label": t("common.why"), placeholder: meeting ? t("common.why-in-report") : t("plan.why-next-report") });
 
   const save = async (goalId: string | null, result: GoalFormResult, current?: GoalVersion) => {
@@ -117,10 +168,10 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
   };
 
   /** Stopping one: what stops, and why unless it is a Signal outside a meeting. It stops from `from`. */
-  const retireForm = (what: string, onRetire: (reason: string | null) => Promise<unknown>, askWhy = true) => {
+  const retireForm = (what: string, onRetire: (reason: string | null) => Promise<unknown>, askWhy = true, submit = t("plan.stop")) => {
     const problem = note();
     const reason = whyField();
-    const form = h("form", { class: "goal-form" }, h("p", {}, t("plan.stop-what", { what })), askWhy ? settingRow(t("common.why"), reason, { field: true }) : null, actions(t("plan.stop")), problem.element);
+    const form = h("form", { class: "goal-form" }, h("p", {}, t("plan.stop-what", { what })), askWhy ? settingRow(t("common.why"), reason, { field: true }) : null, actions(submit), problem.element);
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (askWhy && !reason.value.trim()) return problem.say(t("common.say-why"));
@@ -149,7 +200,7 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
       settingRow(t("plan.name"), name, { field: true }),
       settingRow(t("plan.level"), segmented(t("plan.level"), LEVELS, level, (l) => (level = l))),
       askWhy ? settingRow(t("common.why"), reason, { field: true }) : null,
-      actions(v ? t("plan.save") : t("plan.add-submit")),
+      actions(v || !meeting ? t("plan.save") : t("plan.add-submit")),
       problem.element,
     );
     form.addEventListener("submit", async (e) => {
@@ -171,8 +222,8 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
   /** A row: its name, maybe a dimmed detail, on the left; its buttons on the right. */
   const item = (name: string, detail: string | null, ...buttons: (HTMLElement | null)[]) =>
     h("li", { class: "plan-item" }, h("span", {}, name, detail ? h("span", { class: "entry-detail" }, ` ${detail}`) : null), ...buttons);
-  const changeButton = (name: string, onClick: () => void) => button(t("plan.change", { name }), onClick, { icon: Pencil, iconOnly: true, className: "icon-button" });
-  const stopButton = (label: string, onClick: () => void) => button(label, onClick, { icon: BookmarkX, iconOnly: true, className: "icon-button" });
+  const changeButton = (name: string, form: () => HTMLElement) => button(t("plan.change", { name }), (e) => openFrom(e, "change", form), { icon: Pencil, iconOnly: true, className: "icon-button" });
+  const stopButton = (label: string, form: () => HTMLElement) => button(label, (e) => openFrom(e, "stop", form), { icon: BookmarkX, iconOnly: true, className: "icon-button" });
 
   const goalItem = (goal: Goal) => {
     const v = latest(goal)!;
@@ -180,10 +231,10 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
       v.name,
       `${t("plan.goal-detail", { style: describeConfig(v.config), priority: v.priority.toLowerCase() })}${v.elevated ? t("plan.elevated") : ""}`,
       changeButton(v.name, () =>
-        show(goalForm({ categories: areas, editing: v, choices: GOAL_STYLES, whyRequired: true, keepStyle: !meeting, noElevated: !meeting, submitText: t("plan.save"), onCancel: close, onSubmit: (r) => save(goal.id, r, v) })),
+        goalForm({ categories: areas, editing: v, choices: GOAL_STYLES, whyRequired: true, keepStyle: !meeting, noElevated: !meeting, submitText: t("plan.save"), onCancel: close, onSubmit: (r) => save(goal.id, r, v) }),
       ),
       stopButton(t("plan.stop-tracking", { name: v.name }), () =>
-        show(retireForm(t("plan.what-tracking", { name: v.name }), (reason) => client.saveGoalVersion({ ...v, goalId: goal.id, ...stamp(reason), retired: true }))),
+        retireForm(t("plan.what-tracking", { name: v.name }), (reason) => client.saveGoalVersion({ ...v, goalId: goal.id, ...stamp(reason), retired: true })),
       ),
     );
   };
@@ -213,9 +264,9 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
     return item(
       v.name,
       null,
-      options.part ? changeButton(v.name, () => show(signalForm(signal, v))) : null,
+      options.part ? changeButton(v.name, () => signalForm(signal, v)) : null,
       stopButton(t("plan.stop-rating", { name: v.name }), () =>
-        show(retireForm(t("plan.what-rating", { name: v.name }), (reason) => client.saveSignalVersion({ signalId: signal.id, name: v.name, ...stamp(reason), retired: true }), !!meeting)),
+        retireForm(t("plan.what-rating", { name: v.name }), (reason) => client.saveSignalVersion({ signalId: signal.id, name: v.name, ...stamp(reason), retired: true }), !!meeting),
       ),
     );
   };
@@ -235,7 +286,7 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
       v.title,
       v.dueOn ? everyday("check-in.due", { date: nearDate(v.dueOn, today) }) : null,
       dropdown(priority),
-      stopButton(t("plan.drop-task", { name: v.title }), () => show(retireForm(t("plan.what-task", { name: v.title }), (reason) => keep({ status: "dropped", reason: reason ?? "" })))),
+      stopButton(t("plan.drop-task", { name: v.title }), () => retireForm(t("plan.what-task", { name: v.title }), (reason) => keep({ status: "dropped", reason: reason ?? "" }), true, t("plan.drop"))),
     );
     row.classList.add("plan-task");
     return row;
@@ -264,9 +315,9 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
     const row = item(
       v.name,
       v.level,
-      changeButton(v.name, () => show(areaForm(category, v))),
+      changeButton(v.name, () => areaForm(category, v)),
       stopButton(t("plan.retire", { name: v.name }), () =>
-        show(retireForm(t("plan.what-area", { name: v.name }), (reason) => client.saveCategoryVersion({ categoryId: category.id, name: v.name, level: v.level, tasksPriority: v.tasksPriority, ...stamp(reason), retired: true }))),
+        retireForm(t("plan.what-area", { name: v.name }), (reason) => client.saveCategoryVersion({ categoryId: category.id, name: v.name, level: v.level, tasksPriority: v.tasksPriority, ...stamp(reason), retired: true })),
       ),
     );
     if (tag === "li") return row;
@@ -282,22 +333,45 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
     goalForm({ categories: areas, choices, whyRequired: !!meeting, noElevated: !meeting, submitText, onCancel: close, onSubmit: (r) => save(null, r) });
   const addButton = (text: string, choices: readonly StyleChoice[]) =>
     areas.length > 0 ? button(text, () => show(goalFormFor(choices, t("plan.add-submit"))), { icon: Plus, className: "button quiet" }) : null;
-  /** Settings' plus by a section's heading. */
-  const heading = (text: string, label: string | null, onAdd: () => void) =>
-    h("header", { class: "panel-header" }, h("h3", {}, text), label ? button(label, onAdd, { icon: Plus, iconOnly: true, className: "panel-plus" }) : null);
+  /** Settings' plus by a section's heading: what it adds opens under the heading. */
+  const heading = (text: string, label: string | null, form: () => HTMLElement) =>
+    h("header", { class: "panel-header" }, h("h3", {}, text), label ? button(label, (e) => openFrom(e, "add", form), { icon: Plus, iconOnly: true, className: "panel-plus" }) : null);
+
+  /**
+   * Adding a goal or a one-off in Settings: the meeting's six cards, so a goal
+   * is added the same way everywhere (goal-cards.ts), with its area above
+   * them when there is more than one. It counts from today, at Medium (a
+   * one-off at Low, as the dashboard adds it); no reason is asked.
+   */
+  const goalAdder = () => {
+    const area = h("select", { "aria-label": shared("goal-form.area") }, areas.map((c) => h("option", { value: c.id }, latest(c)!.name)));
+    return goalComposer({
+      lead: areas.length > 1 ? h("div", { class: "setting-group" }, settingRow(shared("goal-form.area"), dropdown(area))) : null,
+      foot: { save: t("plan.save"), cancel: t("plan.cancel"), onCancel: close },
+      onSave: async (name, made) => {
+        if ("task" in made) {
+          const dueOn = made.task.dueOn;
+          await client.saveTaskVersion({ taskId: null, addedOn: today, plannedAt: null, title: name, categoryId: area.value, priority: "Low", quarter: taskQuarter(today, dueOn), dueOn, status: "open" });
+        } else {
+          await client.saveGoalVersion({ goalId: null, categoryId: area.value, name, priority: "Medium", elevated: false, style: made.config.style, config: made.config, ...stamp(null) });
+        }
+        redraw();
+      },
+    }).form;
+  };
 
   const part = options.part;
   if (part?.show === "areas") {
     fill(
       section,
-      heading(part.heading, t("plan.add-area"), () => show(areaForm(null, null))),
+      heading(part.heading, t("plan.add-area"), () => areaForm(null, null)),
       areas.length > 0 ? h("ul", { class: "plan-list" }, areas.map((c) => areaHeading(c, "li"))) : null,
       slot,
     );
   } else if (part?.show === "goals") {
     fill(
       section,
-      heading(part.heading, areas.length > 0 ? t("plan.add-goal-task") : null, () => show(goalFormFor([...GOAL_STYLES, "task"], t("plan.add-submit")))),
+      heading(part.heading, areas.length > 0 ? t("plan.add-goal-task") : null, goalAdder),
       areas.map((c) =>
         h("div", { class: "plan-area" }, h("h4", {}, latest(c)!.name), h("ul", { class: "plan-list" }, ownGoals(c).map(goalItem), openTasks(c).map(taskItem))),
       ),

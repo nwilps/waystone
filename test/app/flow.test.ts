@@ -8,6 +8,8 @@ import { forPreference } from "../../app/src/logic/faith.ts";
 import { feltDraftText, readFeltDraft } from "../../app/src/logic/felt.ts";
 import { linkWords, parseGlossary, taughtBefore } from "../../app/src/logic/glossary.ts";
 import { onboardingSteps } from "../../app/src/logic/onboarding.ts";
+import { GOAL_CARDS } from "../../app/src/logic/guided-goals.ts";
+import { LEVELS } from "../../app/src/screens/plan-editor.ts";
 import { areaCount, goalsAcross } from "../../app/src/logic/load.ts";
 import { MEMORY } from "../../app/src/logic/memories.ts";
 
@@ -1026,6 +1028,23 @@ describe("the interface, end to end", () => {
     await tick();
     expect(db.profile).toMatchObject({ faith: "none", tradition: null });
     expect(tradition.closest<HTMLElement>(".setting-row")!.hidden).toBe(true);
+    // The birthday in the onboarding's three boxes, with no picker: kept once it is a whole, real date, not before.
+    expect($$("dialog[open] input[type='date']")).toHaveLength(0);
+    const born = labelled<HTMLElement>(everyday("settings.birthday"), "dialog[open]");
+    const boxes = [...born.querySelectorAll<HTMLInputElement>(".date-part")];
+    expect(boxes.map((b) => b.value)).toEqual(["12", "04", "1990"]);
+    const keepBirthday = async (day: string, month: string, year: string) => {
+      [day, month, year].forEach((value, i) => type(boxes[i]!, value));
+      born.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      await tick();
+    };
+    await keepBirthday("7", "x5", "19");
+    expect(boxes.map((b) => b.value)).toEqual(["7", "5", "19"]);
+    expect(db.profile.birthday).toBe("1990-04-12");
+    await keepBirthday("07", "05", "1991");
+    expect(db.profile.birthday).toBe("1991-05-07");
+    await keepBirthday("12", "04", "1990");
+    expect(db.profile.birthday).toBe("1990-04-12");
     // Changing a goal in Settings: no way to switch how it is tracked, no Elevated (kept as it was), no From; why is needed.
     const elevatedBefore = db.goals[0].versions.at(-1).elevated;
     const versionsBefore = db.goals[0].versions.length;
@@ -1039,6 +1058,66 @@ describe("the interface, end to end", () => {
     type(labelled(shared("goal-form.why"), "dialog[open]"), "More realistic");
     await submit($("dialog[open] .goal-form") as HTMLFormElement);
     expect(db.goals[0].versions.at(-1)).toMatchObject({ reason: "More realistic", effectiveOn: "2027-01-05", elevated: elevatedBefore });
+    // Each form drops down right under what it changes, one at a time; Save and Retire, and a small cross.
+    const rowOf = (name: string) => $$("dialog[open] .plan-item").find((r) => r.querySelector(":scope > span:first-child")?.firstChild?.textContent === name)!;
+    const inline = () => $$("dialog[open] .plan-inline");
+    await clickText(meetings("plan.change", { name: "Deep work" }));
+    expect(inline()).toHaveLength(1);
+    expect(rowOf("Deep work").nextElementSibling).toBe(inline()[0]!);
+    expect(inline()[0]!.querySelector(".goal-form button[type='submit']")!.textContent).toBe(meetings("plan.save"));
+    expect(inline()[0]!.querySelector(".form-cancel")!.getAttribute("aria-label")).toBe(shared("goal-form.cancel"));
+    await clickText(meetings("plan.stop-tracking", { name: "Deep work" }));
+    expect(inline()).toHaveLength(1);
+    expect(rowOf("Deep work").nextElementSibling).toBe(inline()[0]!);
+    expect(inline()[0]!.textContent).toContain(meetings("plan.stop-what", { what: meetings("plan.what-tracking", { name: "Deep work" }) }));
+    expect(inline()[0]!.querySelector("button[type='submit']")!.textContent).toBe(meetings("plan.stop"));
+    // The same button again, the cross, Escape or a press anywhere else lets it go; the dialog stays.
+    await clickText(meetings("plan.stop-tracking", { name: "Deep work" }));
+    expect(inline()).toHaveLength(0);
+    await clickText(meetings("plan.stop-tracking", { name: "Deep work" }));
+    await clickText(meetings("plan.cancel"));
+    expect(inline()).toHaveLength(0);
+    await clickText(meetings("plan.change", { name: "Deep work" }));
+    await press("Escape", inline()[0]!.querySelector("input")!);
+    expect(inline()).toHaveLength(0);
+    expect($("dialog[open]")).not.toBeNull();
+    await clickText(meetings("plan.change", { name: "Deep work" }));
+    $("dialog[open] .settings-nav").dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    expect(inline()).toHaveLength(0);
+    // Adding an area: its name and level under the heading's plus, Important to start, and Save.
+    await clickText(meetings("plan.add-area"));
+    const areaAdd = inline()[0]!;
+    expect(areaAdd.previousElementSibling!.classList.contains("panel-header")).toBe(true);
+    expect(areaAdd.querySelector(".segment[aria-pressed='true']")!.textContent).toBe(LEVELS.find((l) => l.value === "Important")!.text);
+    expect(areaAdd.querySelector("button[type='submit']")!.textContent).toBe(meetings("plan.save"));
+    expect(labelled(meetings("common.why"), "dialog[open] .plan-inline")).toBeNull();
+    await clickText(meetings("plan.cancel"));
+    // Adding a goal: the meeting's six cards under the heading's plus, its area above them; Save once a card is open.
+    await clickText(meetings("plan.add-goal-task"));
+    const goalAdd = inline()[0]!;
+    expect(goalAdd.previousElementSibling!.classList.contains("panel-header")).toBe(true);
+    expect(goalAdd.querySelectorAll(".kind-card")).toHaveLength(GOAL_CARDS.length);
+    const saveGoal = goalAdd.querySelector<HTMLButtonElement>(".goal-composer button[type='submit']")!;
+    expect(saveGoal.textContent).toBe(meetings("plan.save"));
+    expect(saveGoal.disabled).toBe(true);
+    const often = GOAL_CARDS.find((c) => c.key === "often")!;
+    await pickChoice(often.name, goalAdd);
+    expect(saveGoal.disabled).toBe(false);
+    expect(goalAdd.querySelectorAll(".goal-composer button[type='submit']")).toHaveLength(1);
+    const areaPick = labelled<HTMLSelectElement>(shared("goal-form.area"), "dialog[open] .plan-inline");
+    const areaId = db.categories.at(-1).id;
+    type(areaPick, areaId);
+    type(labelled(onboarding("area-goals.name-label"), "dialog[open] .plan-inline"), "Stretch");
+    await submit(goalAdd.querySelector("form")!);
+    const stretch = db.goals.find((g: any) => g.versions[0].name === "Stretch");
+    expect(stretch.versions.at(-1)).toMatchObject({ categoryId: areaId, priority: "Medium", elevated: false, style: "frequency", effectiveOn: "2027-01-05", reason: null, meetingId: null });
+    expect(inline()).toHaveLength(0);
+    // Retired from under its row, with why.
+    await clickText(meetings("plan.stop-tracking", { name: "Stretch" }));
+    expect(rowOf("Stretch").nextElementSibling).toBe(inline()[0]!);
+    type(labelled(meetings("common.why"), "dialog[open] .plan-inline"), "Trying it out");
+    await submit(inline()[0]!.querySelector("form")!);
+    expect(stretch.versions.at(-1)).toMatchObject({ retired: true, reason: "Trying it out", effectiveOn: "2027-01-05" });
     await clickText(CLOSE);
     // One-off tasks come from the dashboard.
     await clickText(everyday("dashboard.add-task"));
