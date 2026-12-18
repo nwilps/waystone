@@ -145,7 +145,7 @@ export function term(text: string, word: string): HTMLElement {
  * own words, marked `data-own` where they are shown.
  */
 const UNLINKED =
-  "button, a, input, textarea, select, option, svg, [contenteditable], [role=slider], [role=option], [role=listbox], [role=radio], [role=checkbox], [role=button], [role=menuitem], [role=img], [aria-hidden=true], .term, .term-tip, .felt-slider, .dropdown, [data-own]";
+  "button, a, input, textarea, select, option, svg, [contenteditable], [role=slider], [role=option], [role=listbox], [role=radio], [role=checkbox], [role=button], [role=menuitem], [role=img], [aria-hidden=true], .term, .term-tip, .dropdown, [data-own]";
 
 const unlinked = (parent: Element) => parent.closest(UNLINKED) !== null || parent.closest("label")?.querySelector("input[type=radio], input[type=checkbox]") != null;
 

@@ -152,9 +152,10 @@ describe("the dashboard on a previewed day", () => {
     document.body.innerHTML = '<div id="app"></div>';
     await renderDashboard($("#app"), createClient());
     await tick();
-    const entries = () => $$(".today-panel .entry .entry-name span:first-child").map((e) => e.textContent);
-    // Today, the goals haven't started: they are only promised.
-    expect($(".today-panel").textContent).toContain(everyday("check-in.goals-start", { date: longDay("2027-01-01") }));
+    const entries = () => $$(".today-panel .entry .entry-name span:first-child").filter((e) => !e.closest(".plan-ahead")).map((e) => e.textContent);
+    const ahead = () => $$(".today-panel .plan-ahead .entry-name span:first-child").map((e) => e.textContent);
+    // Today, the goals haven't started: they are shown greyed, with nothing to log yet.
+    expect(ahead()).toEqual(["Example walks"]);
     expect(entries()).toEqual([]);
     expect($(".preview-note")).toBeNull();
 
@@ -175,7 +176,7 @@ describe("the dashboard on a previewed day", () => {
     expect($(".preview-note").textContent).toContain(everyday("dev.preview-note", { date: longDay("2027-01-04") }));
     expect($(".today-panel h2").textContent).toBe(longDay("2027-01-04"));
     expect(entries()).toEqual(["Example walks"]);
-    expect($(".today-panel").textContent).not.toContain(everyday("check-in.goals-start", { date: longDay("2027-01-01") }));
+    expect(ahead()).toEqual([]);
     // Only looking: the check-in can't be changed, and nothing starts a meeting or adds anything.
     expect($(".today-panel .check-in").inert).toBe(true);
     expect($$(".meeting-call button")).toEqual([]);
@@ -192,8 +193,8 @@ describe("the dashboard on a previewed day", () => {
     expect($(".preview-note")).toBeNull();
     expect($(".today-panel h2").textContent).toBe(longDay("2026-12-13"));
     expect($(".today-panel .check-in").inert).toBe(false);
-    expect($$(".panel-plus").map((b) => b.closest(".panel")!.classList[2])).toEqual(["memory-panel", "signals-panel", "tasks-panel"]);
-    expect($(".today-panel").textContent).toContain(everyday("check-in.goals-start", { date: longDay("2027-01-01") }));
+    expect($$(".panel-plus").map((b) => [...b.closest(".panel")!.classList].find((c) => c !== "panel-scroll" && c.endsWith("-panel")))).toEqual(["memory-panel", "signals-panel", "tasks-panel"]);
+    expect(ahead()).toEqual(["Example walks"]);
     vi.useRealTimers();
   });
 

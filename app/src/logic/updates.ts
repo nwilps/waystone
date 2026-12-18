@@ -152,11 +152,11 @@ export function updateLine(view: UpdatesView): string {
   const version = status.version ?? "";
   switch (status.state) {
     case "unchecked":
-      return t("settings.update-current", { version: status.current });
+      return t("settings.update-unchecked");
     case "checking":
       return t("settings.update-checking");
     case "up-to-date":
-      return t("settings.update-none", { version: status.current });
+      return t("settings.update-none");
     case "downloading":
       return status.percent === undefined ? t("settings.update-downloading") : t("settings.update-downloading-percent", { percent: status.percent });
     case "installing":

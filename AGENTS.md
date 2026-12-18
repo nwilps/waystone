@@ -49,7 +49,15 @@ Don't build ahead of the design.
   round: goal cards, rating targets, merged screens), 0030 (the first visual pass: light and dark,
   faces, cards, the dashboard's cards and pills, meeting slides and their arrow keys, motion), 0031
   (preview a date, temporary and dev mode only: `currentDay()` in `app/src/logic/today.ts` is the
-  only clock for today, and while a day is previewed the data client refuses every write).
+  only clock for today, and while a day is previewed the data client refuses every write), 0035
+  (clean-up round 1: click outside closes a dialog, Settings by section down the left, the small Add
+  memory and Add task dialogs, Signals added from a field in their panel, quiet hovers, the note when
+  a plan begins, Past greyed out), 0036 (clean-up round 2: one LED gauge for every rating and felt
+  score, Settings in rows with the name left and the control right, changes outside a meeting from
+  today, Signals renamed or retired with no reason, the memory card that never scrolls), 0037
+  (clean-up round 3: Settings' forms under what they change, with Save, Retire or Drop and a small
+  cross; a goal added in Settings with the goal cards; the birthday in three boxes; the dialogs'
+  bare close button).
 - Releases: 0034 (updates only when asked, a backup before every install, saving on close, the
   release workflow; how to release in `docs/RELEASING.md`, where the data lives there too).
 
@@ -92,7 +100,7 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   - `src/data/` — the typed client for the Tauri commands. The only way to the data.
   - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
     states, countdown, ages, suggestions; for the onboarding: guided goals and what 100 means,
-    the goal cards in `guided-goals.ts`, ordering and elevating in `order.ts`, a 1–10 goal's target and
+    the goal cards in `guided-goals.ts` (drawn by `screens/goal-cards.ts`, for the onboarding and Settings), ordering and elevating in `order.ts`, a 1–10 goal's target and
     growth in `rating-goals.ts`, the load check with its tunable thresholds in `load.ts`, the typed birth date,
     which Waystone words are taught where (`glossary.ts`); who is asked which tagged question, in
     `faith.ts`; light and dark (`theme.ts`); the meeting's arrow keys (`keys.ts`); felt drafts and the slider's words (`felt.ts`), memory prompts and the memory of
@@ -108,9 +116,9 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   - `src/screens/` and `src/ui/` — the screens, and the small pieces they share. Every meeting,
     the onboarding included, runs in `stepper.ts`; steps both use are in `shared-steps.ts`. A step
     can page within itself (`advance`/`retreat`, one area a page, in `paged.ts`) and jump to another
-    (`goTo`, the review's Edit buttons). The felt-score slider is `ui/felt-slider.ts`, used
-    everywhere a felt score is set, but the onboarding's, on its hundred-bar `feltGauge` (colours in
-    `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`, its reminder placed by `logic/tip-place.ts`. A box that scrolls gets its chevrons from `ui/scroll-chevrons.ts` (no scroll bars anywhere). Every dashboard card is made by `ui/panel.ts`, its plus too. The LED gauge (Signals) is `ui/led-gauge.ts`. Every dropdown is `ui/dropdown.ts`, wrapping a hidden `<select>`; the pictures are drawn by
+    (`goTo`, the review's Edit buttons). Every rating and felt score is set on the one LED gauge,
+    `ui/led-gauge.ts`: ten bars for a 1–10 rating, a hundred for a felt score (`feltGauge` in
+    `ui/felt-slider.ts`, colours in `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`, its reminder placed by `logic/tip-place.ts`. A box that scrolls gets its chevrons from `ui/scroll-chevrons.ts` (no scroll bars anywhere). Every dashboard card is made by `ui/panel.ts`, its plus too. Every Settings row is `ui/setting-row.ts`. Every dropdown is `ui/dropdown.ts`, wrapping a hidden `<select>`; every typed date is three boxes, `ui/date-boxes.ts`; the pictures are drawn by
     hand with `ui/sketch.ts` (`ui/cairn.ts`, `ui/scenes.ts`). The marks' pictures are `ui/scenes.ts`. Enter in a field is `enterMove` in `logic/keys.ts`. Every date shown is written by `logic/dates-format.ts`. `questions.ts` holds every shipped question, filtered by the faith
     preference; `faith-picker.ts` asks it, on the first screen and in Settings.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,

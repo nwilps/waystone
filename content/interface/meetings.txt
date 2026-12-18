@@ -259,8 +259,17 @@ Add a goal or Signal
 [plan.add-submit]
 Add
 
-[plan.area-detail]
-{level}, tasks {priority} priority
+[plan.add-goal-task]
+Add a goal or task
+
+[plan.task-priority]
+Priority of {name}
+
+[plan.drop-task]
+Drop {name}
+
+[plan.what-task]
+working on {name}
 
 [plan.goal-detail]
 {style}, {priority} priority
@@ -301,23 +310,11 @@ Name
 [plan.level]
 Level
 
-[plan.tasks-matter]
-How much its tasks matter
-
-[plan.tasks-priority]
-Tasks priority
-
-[plan.from]
-From
-
-[plan.why-optional]
-Why? (optional; it goes in the next report)
-
 [plan.give-name]
 Give it a name.
 
 [plan.save]
-Save the change
+Save
 
 [plan.cancel]
 Cancel
@@ -338,7 +335,10 @@ the area {name}
 Why? (it goes in the next report)
 
 [plan.stop]
-Stop
+Retire
+
+[plan.drop]
+Drop
 
 # ---- the report
 

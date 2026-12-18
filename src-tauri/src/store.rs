@@ -986,9 +986,15 @@ pub struct Change {
 
 impl Change {
     fn check(&self) -> Result<Option<String>> {
+        self.check_with(true)
+    }
+
+    /// `retiring_needs_reason` false for a Signal: outside a meeting it is
+    /// renamed or retired with no reason asked (clean-up round 2, ADR-0036).
+    fn check_with(&self, retiring_needs_reason: bool) -> Result<Option<String>> {
         check_day(&self.effective_on)?;
         let reason = reason(&self.reason);
-        if reason.is_none() && self.retired {
+        if reason.is_none() && self.retired && retiring_needs_reason {
             return Err("Say why, so the record shows it.".into());
         }
         if reason.is_none() && self.meeting_id.is_some() {
@@ -1348,7 +1354,7 @@ pub fn save_signal_version(
     connection: &mut Connection,
     input: &NewSignalVersion,
 ) -> Result<Signal> {
-    let reason = input.change.check()?;
+    let reason = input.change.check_with(false)?;
     let transaction = connection.transaction().map_err(sql)?;
     let id = identity(&transaction, "signals", &input.signal_id, &[])?;
     transaction
@@ -2586,6 +2592,28 @@ mod tests {
         let ratings = signal_ratings(&connection, "2027-01-04", "2027-01-04").unwrap();
         assert_eq!(ratings.len(), 1);
         assert_eq!(ratings[0].rating, None);
+    }
+
+    #[test]
+    fn retires_a_signal_with_no_reason_but_not_at_a_meeting() {
+        let mut connection = fresh();
+        let mut input = NewSignalVersion {
+            signal_id: None,
+            name: "Energy".into(),
+            change: change("2027-01-01"),
+        };
+        let energy = save_signal_version(&mut connection, &input).unwrap();
+        input.signal_id = Some(energy.id.clone());
+        input.change.retired = true;
+        let retired = save_signal_version(&mut connection, &input).unwrap();
+        assert!(retired.versions[1].stamp.retired);
+        assert_eq!(retired.versions[1].stamp.reason, None);
+
+        input.change.meeting_id = Some("m".into());
+        assert_eq!(
+            save_signal_version(&mut connection, &input).unwrap_err(),
+            "Changes at a meeting need a reason."
+        );
     }
 
     #[test]

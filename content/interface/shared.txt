@@ -221,14 +221,14 @@ Tracked as
 [goal-form.priority]
 Priority
 
+[goal-form.target]
+Target
+
 [goal-form.elevated]
 Elevated
 
 [goal-form.elevated-detail]
 Elevated: also counts on its own in the overall score
-
-[goal-form.from]
-From
 
 [goal-form.why]
 Why
@@ -241,9 +241,6 @@ Cancel
 
 [goal-form.no-name]
 Give it a name.
-
-[goal-form.no-start]
-Pick the day it starts.
 
 [goal-form.no-why]
 Say why, so the record shows it.
@@ -270,14 +267,8 @@ good
 [felt-slider.word-bright]
 bright
 
-[felt-slider.unset]
-Move it to where it felt
-
 [felt-slider.not-set]
 Not set yet
-
-[felt-slider.reading]
-{word}, {score}
 
 [felt-slider.mark-unset]
 {label}: not set yet

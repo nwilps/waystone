@@ -7,6 +7,7 @@ import {
   meetingWords,
   meetingSteps,
   nextQuarter,
+  planAhead,
   resumeMeeting,
   scoredUpTo,
   slotOf,
@@ -140,5 +141,28 @@ describe("meeting steps", () => {
     expect(resumeMeeting(meetingSteps("quarterly", 2), [at("memories")])).toBe("tasks");
     expect(resumeMeeting(meetingSteps("yearly", 2), [at("memories")])).toBe("send-off");
     expect(resumeMeeting(meetingSteps("yearly", 2), [at("stepping-stones")])).toBe("stones-near");
+  });
+});
+
+describe("a plan made at a meeting, before it begins", () => {
+  it("is the first plan between the first meeting and January 1st, and nothing once it has begun", () => {
+    expect(planAhead([onboarding], "2026-12-31")).toEqual({ start: "2027-01-01", first: true });
+    expect(planAhead([onboarding], "2027-01-01")).toBeNull();
+    // Not yet finished: no plan to wait for.
+    expect(planAhead([{ ...onboarding, finishedAt: null }], "2026-12-31")).toBeNull();
+  });
+
+  it("waits behind the plan still running when the quarter's meeting is held early", () => {
+    // Quarters run in whole weeks (ADR-0007): Q2 2027 begins on Monday, March 29th.
+    const q1 = held({ kind: "quarterly", periodStart: "2027-01-04" }, "2027-03-22T10:00:00.000Z");
+    expect(planAhead([onboarding, q1], "2027-03-22")).toEqual({ start: "2027-03-29", first: false });
+    expect(planAhead([onboarding, q1], "2027-03-29")).toBeNull();
+  });
+
+  it("counts a first meeting held outside December as begun the day it was held", () => {
+    const february = { ...onboarding, periodStart: "2026-02-10", finishedAt: "2027-02-11T09:00:00.000Z" };
+    expect(planAhead([february], "2027-02-11")).toBeNull();
+    const q1 = held({ kind: "quarterly", periodStart: "2027-01-04" }, "2027-03-22T10:00:00.000Z");
+    expect(planAhead([february, q1], "2027-03-22")).toEqual({ start: "2027-03-29", first: false });
   });
 });

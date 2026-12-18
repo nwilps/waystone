@@ -2,6 +2,9 @@
 
 *Decided 2026-12-08 with Noah.*
 
+*Changed by ADR-0036: outside a meeting a change takes effect today, with no day to pick; a change
+to an area or a goal, and retiring one, needs a reason; a Signal is renamed or retired with none.*
+
 Categories, goals and a goal's tracking style can change at any time. Every change is dated and the
 old version is kept. The app asks for a reason: required during a meeting, optional outside one. The
 next report lists every change since the last meeting ("Reading goal changed Feb 12 from 20 to 15

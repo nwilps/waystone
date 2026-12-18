@@ -67,14 +67,17 @@ async function section(options: Parameters<typeof fakeUpdater>[0] = {}, saveFirs
   await settle();
   const buttons = () => [...element.querySelectorAll<HTMLButtonElement>("button")];
   const line = () => element.querySelector("[role=status]")!.textContent;
-  return { ...fake, element, buttons, line };
+  const version = () => element.querySelector(".update-version")!.textContent;
+  return { ...fake, element, buttons, line, version };
 }
 
 describe("Settings ▸ Updates", () => {
   it("shows this copy's version and goes nowhere until asked", async () => {
-    const { calls, buttons, line, element } = await section({ finds: "0.2.0" });
+    const { calls, buttons, line, version, element } = await section({ finds: "0.2.0" });
     expect(element.querySelector("h3")!.textContent).toBe(t("settings.updates"));
-    expect(line()).toBe(t("settings.update-current", { version: "0.1.0" }));
+    expect(line()).toBe(t("settings.update-unchecked"));
+    // The version, beside the words and apart from them: the shell's, not one written in.
+    expect(version()).toBe(t("settings.update-version", { version: "0.1.0" }));
     // Reading the shell's state only: no check, no download, no install.
     expect(calls).toEqual(["status"]);
     // One button, an icon with its words for a screen reader and a hover, no label.
@@ -86,11 +89,12 @@ describe("Settings ▸ Updates", () => {
   });
 
   it("checks when asked, and says when this is the newest", async () => {
-    const { calls, buttons, line } = await section();
+    const { calls, buttons, line, version } = await section();
     buttons()[0]!.click();
     await settle();
     expect(calls).toEqual(["status", "check"]);
-    expect(line()).toBe(t("settings.update-none", { version: "0.1.0" }));
+    expect(line()).toBe(t("settings.update-none"));
+    expect(version()).toBe(t("settings.update-version", { version: "0.1.0" }));
     expect(buttons()).toHaveLength(1);
   });
 

@@ -38,13 +38,6 @@ export function segmented<V extends string | number>(
   return group;
 }
 
-const TEN = Array.from({ length: 10 }, (_, i) => ({ value: i + 1, text: String(i + 1) }));
-
-/** 1 to 10, one tap. */
-export function ratingPicker(label: string, current: number | undefined, onPick: (rating: number) => void): HTMLElement {
-  return segmented(label, TEN, current, onPick);
-}
-
 /** − n +, starting blank when nothing is logged. */
 export function counter(label: string, current: number | undefined, onStep: (by: number) => void): HTMLElement {
   const shown = h("output", { class: "counter-value", "aria-label": label }, current === undefined ? "–" : String(current));

@@ -245,3 +245,16 @@ export function meetingWords(status: MeetingStatus, today: Day): string {
   return describeCountdown({ kind: slot.kind, start: slot.date, end, daysUntil: daysUntil(today, slot) });
 }
 
+
+/**
+ * A plan made at a meeting that hasn't begun yet: the day it begins, and
+ * whether an older plan still runs until then (`first` when none does: the
+ * first meeting, held before its quarter). None once every plan has begun.
+ */
+export function planAhead(meetings: readonly Meeting[], today: Day): { start: Day; first: boolean } | null {
+  // A first meeting held outside December has no slot: its plan began the day it was held.
+  const starts = meetings.flatMap((m) => (m.finishedAt === null ? [] : [slotOf(m)?.planStart ?? m.finishedAt.slice(0, 10)]));
+  const coming = starts.filter((s) => s > today).sort()[0];
+  if (coming === undefined) return null;
+  return { start: coming, first: !starts.some((s) => s <= today) };
+}

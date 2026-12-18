@@ -2,6 +2,9 @@
 
 *Decided 2026-12-08 with Noah.*
 
+*Changed by ADR-0036: how much an area's tasks matter is no longer asked when an area changes;
+each keeps the one it has.*
+
 Goal scores average into their category's score; category scores average into the overall score.
 Both are weighted averages.
 

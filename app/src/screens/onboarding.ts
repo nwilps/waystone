@@ -25,18 +25,18 @@
  * the onboarding reopens at the exact step it was left on (ADR-0014). The
  * step order and the resume rule live in `logic/onboarding.ts`.
  */
-import { Ban, CalendarCheck, ChevronDown, ChevronUp, CircleCheck, Ellipse, Gauge, GripVertical, Hash, Pencil, Plus, Repeat, X } from "lucide";
+import { ChevronDown, ChevronUp, Ellipse, GripVertical, Pencil, Plus, X } from "lucide";
 import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
-import { birthDateParts, parseBirthDate, parseDueDate } from "../logic/birth-date.ts";
+import { parseBirthDate } from "../logic/birth-date.ts";
 import { contentText } from "../logic/content-files.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { fieldsOf, headed, parseScript, type Prompt } from "../logic/content.ts";
 import { drawFields } from "../logic/draw.ts";
 import { feltDraftText, feltKey, feltPrefix, feltToCommit, readFeltDraft, type FeltDraft } from "../logic/felt.ts";
 import { taughtBefore } from "../logic/glossary.ts";
-import { CADENCES, CARD_PERIODS, GOAL_CARDS, SESSION_PERIODS, areaProgress, cardDefaults, cardGoal, cardOf, type CardKey, type CardValues, type Scored } from "../logic/guided-goals.ts";
+import { areaProgress, cardOf, type Scored } from "../logic/guided-goals.ts";
 import { areaCount, loadCheck } from "../logic/load.ts";
 import { drawMemorySpots, spotsFor } from "../logic/memories.ts";
 import { memoryIndex, nextStep, onboardingSteps, onboardingYears, reflectIndex, resumeStep, type OnboardingYears } from "../logic/onboarding.ts";
@@ -48,14 +48,14 @@ import { markText, nearestStone, stonesOf } from "../logic/trajectory.ts";
 import { currentDay, localDay } from "../logic/today.ts";
 import { latest } from "../logic/versions.ts";
 import { autosave, button, fill, h, icon, note } from "../ui/dom.ts";
+import { dateBoxes } from "../ui/date-boxes.ts";
 import { feltGauge, feltNumber } from "../ui/felt-slider.ts";
-import { ledGauge } from "../ui/led-gauge.ts";
 import { choices } from "../ui/inputs.ts";
-import { dropdown } from "../ui/dropdown.ts";
 import { cairnScene } from "../ui/cairn.ts";
 import { writingField } from "../ui/writing.ts";
 import { allWords } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
+import { goalComposer } from "./goal-cards.ts";
 import { taskQuarter } from "./check-in.ts";
 import { NUDGES, onboardingPrompts, preferenceIn } from "./questions.ts";
 import { pagedStep } from "./paged.ts";
@@ -80,8 +80,6 @@ const PRIORITY_WORDS = () => ({ High: t("order.high"), Medium: t("order.medium")
 /** Removing something while it is first being set up still leaves a dated record, with this as its reason. */
 /** The reason saved with what the setup removes: read as it is saved, so it is the words of the day. */
 const setupRemoval = () => t("common.setup-removal");
-/** The six goal cards, by their Lucide icon. */
-const CARD_ICONS = { often: Repeat, less: Ban, number: Hash, "show-up": CalendarCheck, rate: Gauge, done: CircleCheck } as const;
 
 interface Context {
   readonly client: Client;
@@ -293,33 +291,6 @@ function profilePage(context: Context): Page {
       context.profile = await context.client.setProfile(name.value, parsed.day);
       return null;
     },
-  };
-}
-
-/**
- * A date typed as DD/MM/YYYY in three boxes, with no picker (ADR-0026): the
- * birth date, and a one-off's due date (ADR-0028). Typing moves on to the
- * next box by itself, and anything but digits is let go quietly.
- */
-function dateBoxes(label: string, value: string | null, onInput: () => void): { element: HTMLElement; parts: () => [string, string, string]; whole: () => boolean; empty: () => boolean } {
-  const start = birthDateParts(value);
-  const part = (label: string, placeholder: string, length: number, value: string) =>
-    h("input", { type: "text", inputMode: "numeric", class: `date-part date-part-${length}`, "aria-label": label, placeholder, maxLength: length, value });
-  const day = part(t("profile.day-label"), t("profile.day-placeholder"), 2, start.day);
-  const month = part(t("profile.month-label"), t("profile.month-placeholder"), 2, start.month);
-  const year = part(t("profile.year-label"), t("profile.year-placeholder"), 4, start.year);
-  for (const [box, onward] of [[day, month], [month, year], [year, null]] as const) {
-    box.addEventListener("input", () => {
-      box.value = box.value.replace(/\D/g, "");
-      if (onward && box.value.length === box.maxLength) onward.focus();
-      onInput();
-    });
-  }
-  return {
-    element: h("div", { class: "date-parts", role: "group", "aria-label": label }, day, h("span", { class: "quiet" }, "/"), month, h("span", { class: "quiet" }, "/"), year),
-    parts: () => [day.value, month.value, year.value],
-    whole: () => Boolean(day.value && month.value && year.value.length === 4),
-    empty: () => !day.value && !month.value && !year.value,
   };
 }
 
@@ -596,92 +567,6 @@ async function saveFromCard(context: Context, areaId: string, name: string, made
   await client.saveGoalVersion({ goalId: null, categoryId: areaId, name, priority: "Medium", style: config.style, config, effectiveOn: years.planStart });
 }
 
-/** A whole number as typed, or NaN; the card's own rules correct it quietly (`cardGoal`). */
-const typed = (input: HTMLInputElement) => (input.value.trim() === "" ? Number.NaN : Number(input.value));
-
-/**
- * The fill-in sentence for one card (ADR-0028): only its blanks, each
- * starting at its default, read back through `values()`. A blank that can't
- * be read yet (a due date half typed) is said by `problem()`.
- */
-function cardBlanks(key: CardKey, start: CardValues, changed: () => void): { element: HTMLElement; values: () => CardValues; problem: () => string | null } {
-  let values = start;
-  let problem: () => string | null = () => null;
-  const set = (next: Partial<CardValues>) => ((values = { ...values, ...next }), changed());
-  const number = (label: string, value: number | null, min: number, max: number | null, onSet: (input: HTMLInputElement) => void) => {
-    const input = h("input", { type: "number", class: "number", "aria-label": label, value: value === null ? "" : String(value), min: String(min), max: max === null ? null : String(max), step: "1" });
-    input.addEventListener("input", () => onSet(input));
-    return input;
-  };
-  const period = (label: string, options: readonly { value: string; text: string }[] | readonly string[], value: string, onSet: (v: string) => void) =>
-    dropdown(
-      h(
-        "select",
-        { "aria-label": label, onchange: (e: Event) => onSet((e.target as HTMLSelectElement).value) },
-        options.map((o) => (typeof o === "string" ? { value: o, text: o } : o)).map((o) => h("option", { value: o.value, selected: o.value === value }, o.text)),
-      ),
-    );
-  const count = () => number(t("area-goals.count-label"), start.count, key === "less" ? 0 : 1, null, (i) => set({ count: typed(i) }));
-  const sentence = (...parts: (Node | string)[]) => h("p", { class: "config" }, ...parts.flatMap((p, i) => (i === 0 ? [p] : [" ", p])));
-  const lines: HTMLElement[] = [];
-  switch (key) {
-    case "often":
-      lines.push(sentence(count(), t("area-goals.often-times"), period(t("area-goals.per-label"), CARD_PERIODS.often!, start.per, (per) => set({ per }))));
-      break;
-    case "less":
-      lines.push(sentence(t("area-goals.less-lead"), count(), t("area-goals.less-per"), period(t("area-goals.per-label"), CARD_PERIODS.less!, start.per, (per) => set({ per }))));
-      break;
-    case "number": {
-      // "[500] [words] per [session]", and per session only, "[4] [sessions] a [week]" (ADR-0028, 2026-12-14).
-      const unit = h("input", { type: "text", class: "unit", "aria-label": t("area-goals.number-unit-label"), placeholder: t("area-goals.number-unit-placeholder"), value: start.unit });
-      unit.addEventListener("input", () => set({ unit: unit.value }));
-      const label = h("input", { type: "text", class: "unit", "aria-label": t("area-goals.number-sessions-name-label"), placeholder: t("area-goals.number-sessions-default"), value: start.sessionsLabel });
-      label.addEventListener("input", () => set({ sessionsLabel: label.value }));
-      const perSession = sentence(
-        number(t("area-goals.number-sessions-label"), start.sessions, 1, null, (i) => set({ sessions: typed(i) })),
-        label,
-        t("area-goals.number-sessions-per"),
-        period(t("area-goals.number-sessions-per-label"), SESSION_PERIODS, start.sessionsPer, (sessionsPer) => set({ sessionsPer })),
-      );
-      perSession.hidden = start.per !== "session";
-      lines.push(
-        sentence(count(), unit, t("area-goals.number-per"), period(t("area-goals.number-per-label"), CARD_PERIODS.number!, start.per, (per) => ((perSession.hidden = per !== "session"), set({ per })))),
-        perSession,
-      );
-      break;
-    }
-    case "show-up":
-      lines.push(sentence(number(t("area-goals.count-label"), start.count, 1, 7, (i) => set({ count: typed(i) })), t("area-goals.show-up-rest")));
-      break;
-    case "rate": {
-      // Where you are now, on the Signals' gauge; the target is two above, quietly (ADR-0028, 2026-12-14).
-      const cadences = CADENCES.map((value) => ({ value, text: { daily: t("area-goals.rate-daily"), weekly: t("area-goals.rate-weekly"), monthly: t("area-goals.rate-monthly") }[value] }));
-      const now = ledGauge({ label: t("area-goals.rate-start-label"), value: start.start, onChange: (rating) => set({ start: rating }) });
-      lines.push(
-        sentence(period(t("area-goals.rate-cadence-label"), cadences, start.cadence, (cadence) => set({ cadence: cadence as CardValues["cadence"] }))),
-        h("div", { class: "config" }, h("span", {}, t("area-goals.rate-start-label")), now.element),
-      );
-      break;
-    }
-    case "done": {
-      const fallback = h("p", { class: "quiet" }, t("area-goals.done-default"));
-      const due = dateBoxes(t("area-goals.done-label"), start.dueOn, () => {
-        fallback.hidden = !due.empty();
-        const parsed = parseDueDate(...due.parts());
-        if ("day" in parsed) set({ dueOn: parsed.day });
-      });
-      fallback.hidden = !due.empty();
-      problem = () => {
-        const parsed = parseDueDate(...due.parts());
-        return "problem" in parsed ? parsed.problem : null;
-      };
-      lines.push(sentence(t("area-goals.done-by"), due.element), fallback);
-      break;
-    }
-  }
-  return { element: h("div", { class: "fill-in" }, ...lines), values: () => values, problem: () => problem() };
-}
-
 /**
  * The goals, one area a screen (ADR-0028): its goals as small rows, each
  * changed or removed in place, and below, the six cards in one column, one
@@ -713,71 +598,18 @@ async function areaGoalsPage(context: Context, goTo: (step: string) => Promise<v
       let open: { name: HTMLInputElement } | null = null;
       const openComposer = (editing: Row | null) => {
         const was = editing ? (editing.kind === "goal" ? { name: latest(editing.goal)!.name, ...cardOf({ config: latest(editing.goal)!.config }) } : { name: editing.task.versions.at(-1)!.title, ...cardOf({ task: { dueOn: editing.task.versions.at(-1)!.dueOn } }) }) : null;
-        let key: CardKey | null = null;
-        let blanks: ReturnType<typeof cardBlanks> | null = null;
-        const problem = note();
-        // One name field, carried into whichever card is open, so switching cards keeps what was typed.
-        const goalName = h("input", { type: "text", class: "wide", "aria-label": t("area-goals.name-label"), placeholder: t("area-goals.name-placeholder"), value: was?.name ?? "" });
-        const cards = h("div", { class: "kind-cards", role: "group", "aria-label": t("area-goals.cards-label") });
-        const drawCards = () =>
-          fill(
-            cards,
-            GOAL_CARDS.map((c) => {
-              const isOpen = c.key === key;
-              const row = h(
-                "button",
-                { type: "button", class: "kind-card", "aria-expanded": String(isOpen), onclick: () => (isOpen ? close() : pick(c.key)) },
-                icon(CARD_ICONS[c.key]),
-                h("span", { class: "kind-card-words" }, h("span", { class: "choice-text" }, c.name), h("span", { class: "kind-card-example" }, c.example)),
-                icon(isOpen ? ChevronUp : ChevronDown),
-              );
-              if (!isOpen || !blanks) return row;
-              // The plus right beside the name it keeps (fourth round).
-              const section = h(
-                "div",
-                { class: "kind-card-section" },
-                h("div", { class: "goal-name-row" }, goalName, button(t("area-goals.save"), () => undefined, { icon: Plus, iconOnly: true, type: "submit", className: "icon-button" })),
-                blanks.element,
-                problem.element,
-              );
-              return h("div", { class: "kind-card-open" }, row, section);
-            }),
-          );
-        const pick = (picked: CardKey, start: CardValues = cardDefaults(picked)) => {
-          key = picked;
-          blanks = cardBlanks(picked, start, () => problem.say(null));
-          problem.say(null);
-          drawCards();
-          queueMicrotask(() => goalName.focus());
-        };
-        // Closing the open card with goals already here (or while changing one) puts the composer away, as there is no Never mind.
-        const close = () => {
-          if (rows.length > 0 || editing) return (slot.replaceChildren(addButton()), (open = null));
-          key = null;
-          blanks = null;
-          problem.say(null);
-          drawCards();
-        };
-        const form = h("form", { class: "goal-composer" }, cards);
-        form.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          if (!key || !blanks) return;
-          const words = goalName.value.trim();
-          if (!words) return problem.say(t("area-goals.write-it"));
-          const issue = blanks.problem();
-          if (issue) return problem.say(issue);
-          try {
-            await saveFromCard(context, area.id, words, cardGoal(key, blanks.values()), editing);
+        const composer = goalComposer({
+          start: was,
+          // Closing the open card with goals already here (or while changing one) puts the composer away, as there is no Never mind.
+          putAway: rows.length > 0 || editing ? () => (slot.replaceChildren(addButton()), (open = null)) : null,
+          onSave: async (words, made) => {
+            await saveFromCard(context, area.id, words, made, editing);
             open = null;
             await redraw();
-          } catch (error) {
-            problem.say(error instanceof Error ? error.message : String(error));
-          }
+          },
         });
-        if (was) pick(was.key, was.values);
-        else drawCards();
-        slot.replaceChildren(form);
-        open = { name: goalName };
+        slot.replaceChildren(composer.form);
+        open = { name: composer.name };
       };
       const addButton = () => button(rows.length > 0 ? t("area-goals.add-another") : t("area-goals.add-goal"), () => openComposer(null), { icon: Plus, className: "button quiet" });
 

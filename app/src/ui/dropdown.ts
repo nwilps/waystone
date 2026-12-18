@@ -8,7 +8,8 @@
  * in it the arrows, Home and End move, a letter jumps to the next choice
  * starting with it, Enter or Space picks, and Escape or Tab closes it.
  *
- * Open, the list lives in a layer on the window's body, out of every card,
+ * Open, the list lives in a layer on the window's body (in an open dialog,
+ * on the dialog, whose layer is above the body's), out of every card,
  * so no panel's edge or scrolling can clip it (fourth round). It opens below
  * the button, or above it when there is more room there, is never taller
  * than the room it has, and never runs past the window's sides. Closed, it
@@ -83,7 +84,8 @@ export function dropdown(select: HTMLSelectElement): HTMLElement {
       ),
     );
     active = Math.max(0, select.selectedIndex);
-    document.body.append(list);
+    // Inside an open dialog, in its layer: on the body it would sit under the dialog.
+    (element.closest("dialog") ?? document.body).append(list);
     list.hidden = false;
     toggle.setAttribute("aria-expanded", "true");
     place();

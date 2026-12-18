@@ -8,7 +8,9 @@
  * and for any past day in the calendar's dialog (without them, ADR-0016).
  * On the dashboard the Signals and the tasks have panels of their own: with
  * `split`, they go in `signals` and `tasks` instead of under the goals, the
- * tasks done today together under Completed at the bottom.
+ * tasks done today together under Completed at the bottom. Between the
+ * first meeting and the day its plan begins, the dashboard shows that plan's
+ * goals greyed out, nothing in them to press.
  * Before the first meeting is finished there is nothing to log yet, so it
  * shows only that, and an empty Signals section.
  */
@@ -24,8 +26,8 @@ import { isPreviewing } from "../logic/today.ts";
 import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
 import { onContextMenu } from "../ui/context-menu.ts";
-import { button, fill, h, note } from "../ui/dom.ts";
-import { counter, ratingPicker, segmented } from "../ui/inputs.ts";
+import { fill, h, note } from "../ui/dom.ts";
+import { counter, segmented } from "../ui/inputs.ts";
 import { ledGauge } from "../ui/led-gauge.ts";
 
 const t = copyFrom("interface/everyday.txt");
@@ -64,14 +66,13 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     }
     const week = weekSpanOf(day);
     const month = monthSpanOf(day);
-    const [categories, goals, signals, tasks, checkIns, ratings, settings] = await Promise.all([
+    const [categories, goals, signals, tasks, checkIns, ratings] = await Promise.all([
       client.listCategories(),
       client.listGoals(),
       client.listSignals(),
       client.listTasks(),
       client.listCheckIns(week.start < month.start ? week.start : month.start, week.end > month.end ? week.end : month.end),
       client.listSignalRatings(day, day),
-      client.getSettings(),
     ]);
     const values = new Map<string, NonNullable<CheckInValue>>();
     for (const c of checkIns) if (c.value !== null) values.set(`${c.goalId} ${c.day}`, c.value);
@@ -86,7 +87,14 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       }
     };
 
-    const goalRow = (goal: Goal, version: GoalVersion) => {
+    /** Every 1–10 rating is the LED gauge, marked so the keyboard can stay on it once it is drawn again. */
+    const gauge = (key: string, label: string, rating: number | undefined, onRate: (rating: number) => void) => {
+      const element = ledGauge({ label, value: rating ?? null, onChange: onRate }).element;
+      element.dataset.gauge = key;
+      return element;
+    };
+
+    const goalRow = (goal: Goal, version: GoalVersion, withCount = options.showCounts) => {
       const config = version.config;
       const cadence = config.style === "rating" ? config.cadence : "daily";
       const span = cadence === "monthly" ? month : week;
@@ -124,16 +132,16 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
             segmented(t("check-in.session-label"), [{ value: "yes", text: t("check-in.session-done") }, { value: "no", text: t("check-in.session-not-done") }] as const, done === undefined ? undefined : done ? "yes" : "no", (v) =>
               log(sessionDone(v === "yes", rating)),
             ),
-            done ? ratingPicker(t("check-in.session-rating", { goal: version.name }), rating, (r) => log(sessionDone(true, r))) : null,
+            done ? gauge(`session ${goal.id}`, t("check-in.session-rating", { goal: version.name }), rating, (r) => log(sessionDone(true, r))) : null,
           );
           break;
         }
         case "rating":
-          input = ratingPicker(version.name, value && "rating" in value ? value.rating : undefined, (r) => log({ rating: r }));
+          input = gauge(`goal ${goal.id}`, version.name, value && "rating" in value ? value.rating : undefined, (r) => log({ rating: r }));
           break;
       }
       let count: string | null = null;
-      if (options.showCounts) {
+      if (withCount) {
         const goalValues = new Map(daysOf(span).flatMap((d) => {
           const v = values.get(`${goal.id} ${d}`);
           return v ? [[d, v] as const] : [];
@@ -195,14 +203,11 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     const rated = new Map(ratings.map((r) => [r.signalId, r.rating]));
     const signalRows = activeItems(signals, day).map(({ item, version }) => {
       const rating = rated.get(item.id) ?? undefined;
-      // On the dashboard, one line: the name, the gauge, its number.
-      const input = options.split
-        ? ledGauge({ label: version.name, value: rating ?? null, onChange: (r) => void changed(() => client.rateSignal(item.id, day, r)) }).element
-        : ratingPicker(version.name, rating, (r) => changed(() => client.rateSignal(item.id, day, r)));
-      input.dataset.signal = item.id;
+      // One line: the name, the gauge, its number.
+      const input = gauge(`signal ${item.id}`, version.name, rating, (r) => void changed(() => client.rateSignal(item.id, day, r)));
       const row = h(
         "li",
-        { class: `${rating ? "entry logged" : "entry"}${options.split ? " signal-row" : ""}` },
+        { class: `${rating ? "entry logged" : "entry"} signal-row` },
         h("div", { class: "entry-name" }, h("span", { title: version.name }, version.name)),
         input,
       );
@@ -210,22 +215,31 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       return row;
     });
 
-    // Signals are offered once, at the first check-in after the first meeting (ADR-0026).
-    const offer = options.showCounts && !settings.signalsOffered && activeItems(signals, day).length === 0 ? signalOffer(client, day, !options.split, () => void refresh()) : null;
     const nothing = sections.length === 0 && (options.split || signalRows.length === 0);
     const firstStart = goals.map((g) => g.versions[0]?.effectiveOn).filter((d): d is string => !!d && d > day).sort()[0];
-    // A task is drawn again once it is marked: the keyboard stays on it, wherever it moved to.
-    const focusedTask = [element, tasksElement].some((part) => part.contains(document.activeElement)) ? (document.activeElement as HTMLElement).dataset.task : undefined;
+    // On the dashboard, before the first quarter begins: its goals, greyed out and not yet to be logged.
+    const ahead = options.split && activeGoals.length === 0 && firstStart ? activeItems(goals, firstStart) : [];
+    const aheadSections = categories.flatMap((category) => {
+      const own = ahead.filter((g) => g.version.categoryId === category.id);
+      if (own.length === 0) return [];
+      return [h("section", { class: "area" }, h("h3", {}, activeOn(category, firstStart!)?.name ?? latest(category)?.name ?? ""), h("ul", { class: "entries" }, own.map((g) => goalRow(g.item, g.version, false))))];
+    });
+    // A task or a gauge is drawn again once it is marked: the keyboard stays on it, wherever it moved to.
+    const parts = [element, signalsElement, tasksElement];
+    const focused = parts.some((part) => part.contains(document.activeElement)) ? (document.activeElement as HTMLElement).dataset : undefined;
+    const focusedTask = focused?.task;
+    const focusedGauge = focused?.gauge;
     fill(
       element,
-      activeGoals.length === 0 && firstStart
-        ? h("p", { class: "quiet" }, t("check-in.goals-start", { date: longDate(firstStart) }))
-        : nothing
-          ? h("p", { class: "quiet" }, t("check-in.nothing-today"))
-          : null,
+      aheadSections.length > 0
+        ? h("div", { class: "plan-ahead", inert: true }, aheadSections)
+        : activeGoals.length === 0 && firstStart
+          ? h("p", { class: "quiet" }, t("check-in.goals-start", { date: longDate(firstStart) }))
+          : nothing
+            ? h("p", { class: "quiet" }, t("check-in.nothing-today"))
+            : null,
       sections,
       options.split ? null : signalRows.length > 0 ? h("section", { class: "area" }, h("h3", {}, t("check-in.signals")), h("ul", { class: "entries" }, signalRows)) : null,
-      options.split ? null : offer,
       problem.element,
     );
     if (options.split) {
@@ -233,62 +247,16 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       const taskSections = byArea(false, dayTasks.filter((t) => t.version.status !== "done"));
       const doneTasks = dayTasks.filter((t) => t.version.status === "done");
       const completed = doneTasks.length > 0 ? h("section", { class: "area tasks-completed" }, h("h3", {}, t("check-in.tasks-completed")), h("ul", { class: "entries" }, doneTasks.map((t) => taskRow(t.task)))) : null;
-      // A gauge is drawn again once its rating is saved: the keyboard stays on it.
-      const focused = signalsElement.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.signal : undefined;
-      fill(signalsElement, signalRows.length > 0 ? h("ul", { class: "entries" }, signalRows) : offer ?? h("p", { class: "quiet" }, t("check-in.no-signals")));
-      if (focused) signalsElement.querySelector<HTMLElement>(`[data-signal="${focused}"]`)?.focus();
+      fill(signalsElement, signalRows.length > 0 ? h("ul", { class: "entries" }, signalRows) : h("p", { class: "quiet" }, t("check-in.signals-empty")));
       fill(tasksElement, taskSections.length > 0 ? taskSections : h("p", { class: "quiet" }, t("check-in.no-tasks")), completed);
     }
-    if (focusedTask) (element.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`) ?? tasksElement.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`))?.focus();
+    const find = (selector: string) => parts.map((part) => part.querySelector<HTMLElement>(selector)).find(Boolean);
+    if (focusedTask) find(`[data-task="${focusedTask}"]`)?.focus();
+    if (focusedGauge) find(`[data-gauge="${focusedGauge}"]`)?.focus();
   };
 
   void refresh();
   return { element, signals: signalsElement, tasks: tasksElement, refresh };
-}
-
-/** The Signals suggested at the first check-in, and room for the person's own. */
-export const SUGGESTED_SIGNALS = ["Energy", "Mood", "Sleep"] as const;
-
-/**
- * Signals, explained and offered (ADR-0026): picked from a few suggestions
- * or named, then rated each day from here. "Not now" is a fine answer; it
- * isn't asked again, and Signals can be added in Settings.
- */
-function signalOffer(client: Client, day: Day, headed: boolean, onDone: () => void): HTMLElement {
-  const picked = new Set<string>();
-  const problem = note();
-  const own = h("input", { type: "text", "aria-label": t("check-in.own-signal-label"), placeholder: t("check-in.own-signal-placeholder") });
-  const tiles = SUGGESTED_SIGNALS.map((name) => {
-    const tile = h("button", { type: "button", class: "segment choice", "aria-pressed": "false" }, h("span", { class: "choice-text" }, name));
-    tile.addEventListener("click", () => {
-      if (picked.has(name)) picked.delete(name);
-      else picked.add(name);
-      tile.setAttribute("aria-pressed", String(picked.has(name)));
-    });
-    return tile;
-  });
-  const finish = async (add: boolean) => {
-    try {
-      const names = add ? [...picked, ...(own.value.trim() ? [own.value.trim()] : [])] : [];
-      if (add && names.length === 0) return problem.say(t("check-in.pick-one"));
-      for (const name of names) await client.saveSignalVersion({ signalId: null, name, effectiveOn: day });
-      await client.setSignalsOffered(true);
-      onDone();
-    } catch (error) {
-      problem.say(String(error));
-    }
-  };
-  return h(
-    "section",
-    { class: "area signal-offer" },
-    headed ? h("h3", {}, t("check-in.signals")) : null,
-    h("p", { class: "script" }, t("check-in.signal-explained")),
-    h("p", { class: "quiet" }, t("check-in.signal-offer")),
-    h("div", { class: "segmented", role: "group", "aria-label": t("check-in.suggested-label") }, tiles),
-    own,
-    h("div", { class: "actions" }, button(t("check-in.start-rating"), () => void finish(true), { className: "button" }), button(t("check-in.not-now"), () => void finish(false), { className: "button quiet" })),
-    problem.element,
-  );
 }
 
 /** Today's tasks' quarter, for a task added from the dashboard. */

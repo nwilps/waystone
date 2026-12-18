@@ -3,6 +3,9 @@
 *Decided 2026-12-10 by Noah, from the onboarding's dry run. Changes ADR-0010 (felt scores lock once
 entered) and ADR-0012 (felt scores lock once entered; a number field).*
 
+*Changed by ADR-0036: every felt score, the meetings' too, is set on the hundred-bar LED gauge;
+the slider is gone.*
+
 **No "lock it in".** A felt score is no longer locked the moment it is typed. Nothing anywhere
 says "lock": no button, no line, no "once it's in, it stays". In Noah's words, it will lock on its
 own, later, when it needs to.

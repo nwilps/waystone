@@ -5,10 +5,12 @@
  * every bar is dim and the number is a dash.
  *
  * Click a bar, or drag across them; the arrow keys move it by one, Page Up
- * and Down by a tenth, Home and End to the ends. Used for Signals on the
- * dashboard, a 1–10 goal's start, and with a hundred bars, each its own
- * colour (`colour`), for felt scores (ui/felt-slider.ts). A `fixed` one is
- * shown and can't be moved.
+ * and Down by a tenth, Home and End to the ends. The one control for every
+ * rating in Waystone: with ten bars in three zones, every 1–10 rating (a
+ * Signal, a 1–10 goal, a session's rating, a 1–10 goal's start); with a
+ * hundred bars, each its own colour (`colour`), every felt score
+ * (`feltGauge` in ui/felt-slider.ts). A `fixed` one is shown and can't be
+ * moved.
  */
 import { copyFrom } from "../logic/copy.ts";
 import { gaugeKey, isLit, valueAt, zoneOf } from "../logic/led-gauge.ts";
