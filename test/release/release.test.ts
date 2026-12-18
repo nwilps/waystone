@@ -19,6 +19,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { BUNDLES } from "../../scripts/verify-updater-artifact.mjs";
 
 const read = (path: string): string => readFileSync(path, "utf8");
 const conf = JSON.parse(read("src-tauri/tauri.conf.json"));
@@ -156,6 +157,18 @@ describe("the release workflow", () => {
     expect(entry("waystone-windows")).toMatch(/files: src-tauri\/target\/release\/bundle\/nsis\/\*-setup\.exe/);
     expect(entry("waystone-macos-universal")).toMatch(/files: src-tauri\/target\/universal-apple-darwin\/release\/bundle\/dmg\/\*\.dmg/);
     expect(entry("waystone-linux-appimage")).toMatch(/files: src-tauri\/target\/release\/bundle\/appimage\/\*\.AppImage/);
+  });
+
+  it("checks each signed updater file against the app's key right after building, on all three systems", () => {
+    const build = workflow.indexOf("uses: tauri-apps/tauri-action");
+    const verify = workflow.indexOf("node scripts/verify-updater-artifact.mjs");
+    expect(verify).toBeGreaterThan(build);
+    // The very next step, for every platform in the matrix, and only when there are updater files.
+    expect(workflow.slice(build, verify).match(/^\s*- (name|uses):/gm)).toHaveLength(1);
+    expect(workflow.slice(verify - 300, verify)).toMatch(/if: needs\.preflight\.outputs\.signed == 'true'\s*\n\s*shell: bash\s*\n\s*run: $/);
+    expect(workflow.slice(verify)).toMatch(/^node scripts\/verify-updater-artifact\.mjs "\$RUNNER_OS"/);
+    // RUNNER_OS is Linux, Windows or macOS: the script knows each one's bundle folder.
+    expect(Object.keys(BUNDLES).sort()).toEqual(["Linux", "Windows", "macOS"].map((os) => os.toLowerCase()).sort());
   });
 
   it("writes latest.json for the updater, the Windows entry pointing at the installer", () => {

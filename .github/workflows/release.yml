@@ -173,6 +173,16 @@ jobs:
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
 
+      # The file the updater downloads, checked as the app will check it: its
+      # .sig is a real signature of exactly these bytes, by the key in
+      # tauri.conf.json. For the Mac, also this version, and one app for Apple
+      # Silicon and Intel. A proof build without the secrets has no updater
+      # files, so nothing to check.
+      - name: The updater's file is signed with Waystone's key
+        if: needs.preflight.outputs.signed == 'true'
+        shell: bash
+        run: node scripts/verify-updater-artifact.mjs "$RUNNER_OS"
+
       - name: The AppImage built chooses Wayland or X11
         if: runner.os == 'Linux'
         run: |

@@ -605,6 +605,8 @@ mod tests {
         );
         assert!(matches!(stopped, Err(Stopped::Backup(_))));
         assert!(!installed.get());
+        // Closed before the folder goes: Windows won't delete an open file.
+        drop((copy, connection));
         std::fs::remove_dir_all(folder).unwrap();
     }
 

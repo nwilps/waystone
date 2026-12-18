@@ -60,6 +60,8 @@ pub fn write_safely(path: &Path, bytes: &[u8]) -> Result<(), String> {
         let mut file = std::fs::File::create(&temporary)?;
         file.write_all(bytes)?;
         file.sync_all()?;
+        // Closed before the rename, which Windows can refuse on an open file.
+        drop(file);
         std::fs::rename(&temporary, path)
     })();
     if let Err(error) = written {
