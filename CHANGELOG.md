@@ -21,6 +21,8 @@ under **Unreleased**; a release moves those lines under its version.
   icons below it; new goals are added with the same cards as at a meeting; the birthday is typed in
   three boxes like the first meeting's; the name field is narrower. Every dialog's close × has no
   grey box, and the top scroll arrows on Signals and Tasks sit level with Today's.
+- Waystone is now tested on Windows and macOS as well as Linux before each change goes in, and
+  every update is checked to be signed with Waystone's own key before it is put up for download.
 
 ## 0.1.1 — 2026-12-16
 

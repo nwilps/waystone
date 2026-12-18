@@ -74,9 +74,10 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
 - **Every pull request adds a line to `CHANGELOG.md`,** under **Unreleased**: what changed, in plain
   words for the people using Waystone. A release moves those lines under its version
   (`docs/RELEASING.md`).
-- **CI runs the type check and the tests on every pull request.** It needs no Rust toolchain; run
-  `cargo test` in `src-tauri/` yourself when you change the shell or a migration, and say so in the
-  pull request.
+- **CI runs the type check, the tests and `cargo test` on every pull request,** on Linux, macOS
+  and Windows (`.github/workflows/ci.yml`). Still run `cargo test` in `src-tauri/` yourself when you
+  change the shell or a migration. A test must pass on all three: build paths with `/` or compare
+  them with `\` turned to `/`, and close a file or database before deleting it.
 
 ## Commands
 
@@ -153,7 +154,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   tested from Node's built-in SQLite in `test/db/`.
 - `scripts/` — the Linux build (`build-linux.sh`) and the AppImage's change to the Tauri 2.13
   bundler's tools in Waystone's own tools folder, and its check (`appimage-wayland.sh`,
-  `docs/BUILDING.md`).
+  `docs/BUILDING.md`); the release's check of each updater file's signature against the app's key
+  (`verify-updater-artifact.mjs`, plain Node, tested in `test/release/`).
 - `test/` — mirrors `src/` and `app/`.
 
 ## Rules

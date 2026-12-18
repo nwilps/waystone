@@ -1,5 +1,12 @@
-# The type check and the tests, on every pull request. Neither needs Rust:
-# the migrations are tested with Node's built-in SQLite.
+# The type check and every test, on every pull request, on Linux, macOS and
+# Windows: Waystone is built on a Linux laptop, and this is where a path, a line
+# end or a file still open shows up on the other two before anyone installs it.
+#
+# - The TypeScript tests, the migrations among them (Node's built-in SQLite).
+# - `cargo test` in src-tauri/: the shell's migrations, data commands and
+#   backups, on each system's own file system.
+#
+# Each system runs to the end even when another fails, so one push shows them all.
 name: CI
 
 on:
@@ -8,10 +15,38 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    # A first Rust build of the shell on Windows takes a while; cached runs are far quicker.
+    timeout-minutes: 45
+    defaults:
+      run:
+        # Bash everywhere, Git's on Windows, so each step reads the same on all three.
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      # The shell's dependencies, so `cargo test` compiles on Linux. The
+      # release's list (release.yml) less what only the AppImage needs.
+      LINUX_PACKAGES: >-
+        libwebkit2gtk-4.1-dev
+        libjavascriptcoregtk-4.1-dev
+        libsoup-3.0-dev
+        libgtk-3-dev
+        librsvg2-dev
     steps:
       - uses: actions/checkout@v7
 
@@ -20,6 +55,30 @@ jobs:
           node-version: 26
           cache: npm
 
+      - name: WebKitGTK and its dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          printf '%s\n' \
+            'Acquire::Retries "5";' \
+            'Acquire::http::Timeout "30";' \
+            'Acquire::https::Timeout "30";' \
+            | sudo tee /etc/apt/apt.conf.d/80-retries
+          for attempt in 1 2 3; do
+            if sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES; then
+              exit 0
+            fi
+            echo "::warning::apt attempt $attempt failed; retrying"
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
       - run: npm ci
 
       - name: Type check
@@ -27,3 +86,7 @@ jobs:
 
       - name: Tests
         run: npm test
+
+      - name: The shell's tests
+        working-directory: src-tauri
+        run: cargo test --locked

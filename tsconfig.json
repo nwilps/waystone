@@ -14,6 +14,9 @@
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
 
+    // The release scripts are plain Node (scripts/*.mjs); their tests read
+    // the types from their JSDoc.
+    "allowJs": true,
     "noEmit": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,

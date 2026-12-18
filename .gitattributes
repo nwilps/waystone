@@ -1,2 +1,6 @@
+# Every text file is checked out with LF line ends on every system, so the
+# content files, scripts and tests read the same on Windows as on Linux.
+* text=auto eol=lf
+
 # Noah's ASCII title, kept byte for byte (CRLF line ends included).
 content/brand/waystone_home_logo.txt -text
