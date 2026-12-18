@@ -5,6 +5,8 @@ under **Unreleased**; a release moves those lines under its version.
 
 ## Unreleased
 
+## 0.1.2 — 2026-12-17
+
 - Clean-up: Settings now lists its sections down the left side; Add memory and Add task are smaller
   and simpler; Signals are added from a small field right in their panel; clicking outside a dialog
   closes it; calmer hovers on the dashboard and calendar; Today says when a new plan begins; Past is
