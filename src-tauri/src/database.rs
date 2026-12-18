@@ -234,6 +234,8 @@ mod tests {
         // And again, with data in it: still opens, still says so.
         let again = open(&path).unwrap();
         assert!(again.backup_problem.is_some());
+        // Closed before the folder goes: Windows won't delete an open file.
+        drop(again);
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -264,6 +266,7 @@ mod tests {
             };
             assert_eq!(rows, expected, "{table}");
         }
+        drop(connection);
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
  */
 const TOKENS = "app/src/style/tokens.css";
 const tokens = readFileSync(TOKENS, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
+// Paths with forward slashes on every system, so tokens.css itself is left out on Windows too.
+const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(`${dir}/${f}`).isDirectory() ? files(`${dir}/${f}`) : [`${dir}/${f}`]));
 const sources = [...files("app/src").filter((f) => /\.(ts|css)$/.test(f) && f !== TOKENS), "app/index.html"];
 const families = [...new Set([...tokens.matchAll(/@font-face\s*{[^}]*font-family:\s*"([^"]+)"/g)].map((m) => m[1]!))];
 

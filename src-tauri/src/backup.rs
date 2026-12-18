@@ -277,6 +277,8 @@ mod tests {
     use super::*;
     use crate::database;
 
+    /// A scratch folder. Each test closes its databases before removing it:
+    /// Windows won't delete a file that is still open.
     fn scratch(name: &str) -> PathBuf {
         let folder =
             std::env::temp_dir().join(format!("waystone-backup-{name}-{}", std::process::id()));
@@ -302,6 +304,7 @@ mod tests {
         assert_eq!(kept.len(), KEEP);
         assert!(!kept.contains(&"daily-2020-01-07.sqlite3".to_string()));
         assert!(kept.contains(&"daily-2020-01-08.sqlite3".to_string()));
+        drop(connection);
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -320,6 +323,7 @@ mod tests {
         assert_eq!(version, database::MIGRATIONS.last().unwrap().0);
         assert!(resolve(&backups, "before-update-v3.sqlite3").is_ok());
         assert!(resolve(&backups, "../waystone.sqlite3").is_err());
+        drop((copy, connection));
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -367,6 +371,7 @@ mod tests {
             .filter(|n| n.starts_with('.'))
             .count();
         assert_eq!(stray, 0);
+        drop((archive, connection));
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -418,6 +423,7 @@ mod tests {
         assert!(!kept.contains(&format!("{BEFORE_INSTALL}2020-01-01T00-00-06-v0.1.6.sqlite3")));
         // The other kinds are not counted against these, nor pruned by them.
         assert!(names(&backups).unwrap().iter().any(|n| n.starts_with(DAILY)));
+        drop(connection);
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -432,6 +438,7 @@ mod tests {
         std::fs::write(&blocked, "not a folder").unwrap();
         assert!(before_install(&connection, &blocked, "0.2.0").is_err());
         assert!(std::fs::read(&blocked).unwrap() == b"not a folder");
+        drop(connection);
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -455,6 +462,7 @@ mod tests {
         std::fs::remove_file(&cut).unwrap();
         Connection::open(&cut).unwrap().execute_batch("PRAGMA user_version = 1; CREATE TABLE x (y);").unwrap();
         assert!(check_copy(&connection, &cut).is_err());
+        drop(connection);
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

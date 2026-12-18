@@ -110,8 +110,11 @@ The tag must be `v` and the version. If it is not, the workflow stops with
 
 ## 4. Check the draft
 
-Watch **Actions ▸ Release**. When the three builds are green, open **Releases**: there is a
-**draft** named "Waystone v0.1.1". Check it has:
+Watch **Actions ▸ Release**. Each build checks its updater file before it is kept
+(`scripts/verify-updater-artifact.mjs`): the `.sig` must be a real signature of exactly that file by
+the key in `tauri.conf.json`, and the Mac app must be this version and run on Apple Silicon and
+Intel. A build that fails the check is red, with what was wrong in one plain line. When the three
+builds are green, open **Releases**: there is a **draft** named "Waystone v0.1.1". Check it has:
 
 - Windows: a `…-setup.exe` (with its `.sig`);
 - macOS: a `.dmg` for installing, and an `.app.tar.gz` (with its `.sig`) for updates, one of each,
