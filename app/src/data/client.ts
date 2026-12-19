@@ -9,6 +9,7 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type * as T from "./types.ts";
 import { copyFrom } from "../logic/copy.ts";
 import type { Appearance } from "../logic/theme.ts";
+import { ownAreas } from "../logic/tasks-area.ts";
 import { isPreviewing } from "../logic/today.ts";
 import type { DevOutcome, DevStatus } from "../dev/types.ts"; // DEV-TOOLS (ADR-0022): temporary.
 
@@ -37,6 +38,7 @@ export function createClient(send: Invoke = tauriInvoke) {
     if (import.meta.env.DEV && isPreviewing() && !onlyReads(command)) return Promise.reject(new PreviewRefusal(t("dev.preview-not-kept")));
     return send(command, import.meta.env.DEV && devSend.clean && args ? devSend.clean(args) : args);
   };
+  const allCategories = () => invoke<T.Category[]>("list_categories");
   return {
     getProfile: () => invoke<T.Profile>("get_profile"),
     setProfile: (name: string, birthday: T.Day) => invoke<T.Profile>("set_profile", { name, birthday }),
@@ -64,6 +66,8 @@ export function createClient(send: Invoke = tauriInvoke) {
     editMemory: (id: string, text: string, year?: number | null) => invoke<void>("edit_memory", { id, text, year: year ?? null }),
     /** Whether the memory may be the dashboard's memory of the day; changeable any time. */
     setMemoryOnDashboard: (id: string, on: boolean) => invoke<void>("set_memory_on_dashboard", { id, on }),
+    /** Retires a memory from Settings (ADR-0038): kept, no longer shown. Why is optional. */
+    retireMemory: (id: string, reason: string | null) => invoke<void>("retire_memory", { id, reason }),
     removeMemory: (id: string) => invoke<void>("remove_memory", { id }),
     listMemorySpots: (meetingId: string) => invoke<T.MemorySpot[]>("list_memory_spots", { meetingId }),
     /** Saves a meeting's memory prompts once; later calls return the first ones. */
@@ -85,7 +89,10 @@ export function createClient(send: Invoke = tauriInvoke) {
     /** Every draft whose key starts with `prefix`. */
     listDrafts: (prefix: string) => invoke<T.Draft[]>("list_drafts", { prefix }),
 
-    listCategories: () => invoke<T.Category[]>("list_categories"),
+    /** Your areas: never the Tasks area (ADR-0038). */
+    listCategories: async () => ownAreas((await allCategories()) ?? []),
+    /** Your areas and the Tasks area, last: for scoring, the tasks, and editing one. */
+    listAllCategories: allCategories,
     saveCategoryVersion: (input: T.NewCategoryVersion) => invoke<T.Category>("save_category_version", { input }),
     listGoals: () => invoke<T.Goal[]>("list_goals"),
     saveGoalVersion: (input: T.NewGoalVersion) => invoke<T.Goal>("save_goal_version", { input }),

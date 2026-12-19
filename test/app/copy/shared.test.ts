@@ -74,6 +74,7 @@ const WORDS: readonly Row[] = [
   ["goal-form.name-placeholder", {}],
   ["goal-form.area", {}],
   ["goal-form.due", {}],
+  ["goal-form.area-generic", {}],
   ["goal-form.signal-meaning", {}],
   ["goal-form.tracked-label", {}],
   ["goal-form.tracked-as", {}],

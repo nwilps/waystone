@@ -6,6 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createClient } from "./data/client.ts";
 import { saveBeforeClosing } from "./logic/saving.ts";
 import { renderDashboard } from "./screens/dashboard.ts";
+import { suppressSystemMenu } from "./ui/context-menu.ts";
 import { h } from "./ui/dom.ts";
 import { startWindowSize } from "./ui/sizes.ts";
 import { startTheme } from "./ui/theme.ts";
@@ -16,6 +17,9 @@ import "./style/app.css";
 startTheme();
 // The window's size, for the layout's unit, before anything is drawn (ui/sizes.ts).
 startWindowSize();
+
+// No system right-click menu anywhere: Waystone offers its own where it has one (ADR-0038).
+suppressSystemMenu(document);
 
 // Closing the window first saves whatever is still being typed (ADR-0014).
 if ("__TAURI_INTERNALS__" in window) void saveBeforeClosing(getCurrentWindow()).catch(() => undefined);

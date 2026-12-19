@@ -262,8 +262,14 @@ Add
 [plan.add-goal-task]
 Add a goal or task
 
-[plan.task-priority]
-Priority of {name}
+[plan.tasks]
+Tasks
+
+[plan.task-text]
+Text
+
+[plan.task-detail]
+{priority} priority
 
 [plan.drop-task]
 Drop {name}

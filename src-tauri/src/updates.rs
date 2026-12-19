@@ -589,7 +589,7 @@ mod tests {
         .unwrap();
         assert!(installed.get());
         let copy = rusqlite::Connection::open(&made).unwrap();
-        let kept: i64 = copy.query_row("SELECT count(*) FROM categories", [], |r| r.get(0)).unwrap();
+        let kept: i64 = copy.query_row("SELECT count(*) FROM categories WHERE id = 'mind'", [], |r| r.get(0)).unwrap();
         assert_eq!(kept, 1);
 
         // With no backup possible (a file where the backups folder goes), no install.

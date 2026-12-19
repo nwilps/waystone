@@ -5,6 +5,19 @@ under **Unreleased**; a release moves those lines under its version.
 
 ## Unreleased
 
+## 0.1.3 — 2026-12-19
+
+- Before the Mac: Waystone's identifier is now `com.waystone.app`, and your data moves to the
+  folder of that name by itself the first time a new version opens. Add task asks only for the task
+  and an optional date, typed in three boxes like every other date; tasks added there sit under
+  Tasks in Settings ▸ Goals, where any task can now be changed (its words, priority and area). At a
+  meeting those tasks are scored together as Tasks, with no felt score, and left out when there were
+  none. Settings has a new Memories section: memories by year, each one changed, kept out of the
+  memory of the day, or retired. Levels and priorities read from small to big, left to right.
+  Delete or Backspace clears a rating you have selected. Right-clicking no longer opens the
+  system's menu, words are no longer selected by accident, and the Settings close button no longer
+  lights up when Settings opens.
+
 ## 0.1.2 — 2026-12-17
 
 - Clean-up: Settings now lists its sections down the left side; Add memory and Add task are smaller

@@ -334,7 +334,8 @@ async function yearFeltPage(context: Context): Promise<Page> {
   const { heading, lines } = headed(script(context, "felt"));
   const now = feltOf(await feltState(context), meeting.id, null);
   const save = autosave((score: number) => client.saveDraft(feltKey(meeting.id, "overall"), feltDraftText({ score, note: null })));
-  const slider = feltGauge({ label: heading ?? t("felt.label"), value: now?.score ?? null, fixed: now?.fixed, onChange: (score) => save.change(score) });
+  const clear = () => void save.flush().then(() => client.saveDraft(feltKey(meeting.id, "overall"), null));
+  const slider = feltGauge({ label: heading ?? t("felt.label"), value: now?.score ?? null, fixed: now?.fixed, onChange: (score) => save.change(score), onClear: clear });
   return {
     heading,
     lines,
@@ -394,7 +395,11 @@ async function areaFeltPage(context: Context, goTo: (step: string) => Promise<vo
       const why = writingField({ "aria-label": t("category-felt.why-label"), value: now?.note ?? "", disabled: now?.fixed });
       const key = feltKey(meeting.id, "category", area.id);
       const save = autosave(() => (score === null ? Promise.resolve() : client.saveDraft(key, feltDraftText({ score, note: why.value.trim() || null }))));
-      const slider = feltGauge({ label: t("common.how-felt", { name }), value: score, fixed: now?.fixed, onChange: (s) => ((score = s), save.change(undefined)) });
+      const clear = () => {
+        score = null;
+        void save.flush().then(() => client.saveDraft(key, null));
+      };
+      const slider = feltGauge({ label: t("common.how-felt", { name }), value: score, fixed: now?.fixed, onChange: (s) => ((score = s), save.change(undefined)), onClear: clear });
       why.addEventListener("input", () => save.change(undefined));
       return {
         body: [

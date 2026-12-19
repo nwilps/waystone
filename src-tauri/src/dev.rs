@@ -76,6 +76,10 @@ pub fn scratch_database(path: &Path, copy: bool) -> Result<Connection> {
         scratch
             .pragma_update(None, "foreign_keys", "OFF")
             .map_err(fail)?;
+        // The fresh copy's own rows (the Tasks area) give way to the real ones.
+        scratch
+            .set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER, false)
+            .map_err(fail)?;
         scratch
             .execute("ATTACH DATABASE ?1 AS real", [path.to_string_lossy()])
             .map_err(fail)?;
@@ -91,6 +95,9 @@ pub fn scratch_database(path: &Path, copy: bool) -> Result<Connection> {
         }
         scratch
             .execute_batch("DETACH DATABASE real")
+            .map_err(fail)?;
+        scratch
+            .set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER, true)
             .map_err(fail)?;
         scratch
             .pragma_update(None, "foreign_keys", "ON")
@@ -248,6 +255,8 @@ fn remove_since(
         });
     let removed = removed?;
     restored?;
+    // Emptying everything takes the Tasks area too: it is Waystone's own, so it comes back.
+    store::ensure_tasks_area(connection)?;
     Ok(removed)
 }
 
@@ -751,8 +760,10 @@ mod tests {
         begin_meeting(&connection, "quarterly", "2027-01-01", "2027-03-31").unwrap();
         wipe_everything(&mut connection).unwrap();
         assert_eq!(snapshot(&connection), before);
+        // Everything but the Tasks area, which is part of every database (ADR-0038).
         for (table, _, _) in TABLES {
-            assert_eq!(count(&connection, table), 0, "{table}");
+            let kept = i64::from(matches!(*table, "categories" | "category_versions"));
+            assert_eq!(count(&connection, table), kept, "{table}");
         }
         assert_eq!(count(&connection, "this_device"), 1);
         let newest = database::MIGRATIONS.last().unwrap().0;

@@ -18,7 +18,7 @@ const t = copyFrom("interface/shared.txt");
  * deep green (logic/felt-colour.ts). Every felt score is set on it. A score
  * from before, set on the old slider's 0 to 100, shows a 0 at 1.
  */
-export function feltGauge(options: { label: string; value: number | null; fixed?: boolean; onChange?: (score: number) => void }): LedGauge {
+export function feltGauge(options: { label: string; value: number | null; fixed?: boolean; onChange?: (score: number) => void; onClear?: () => void }): LedGauge {
   return ledGauge({
     label: options.label,
     value: options.value === null ? null : Math.min(100, Math.max(1, Math.round(options.value))),
@@ -27,6 +27,7 @@ export function feltGauge(options: { label: string; value: number | null; fixed?
     unset: t("felt-slider.not-set"),
     fixed: options.fixed,
     onChange: options.onChange,
+    onClear: options.onClear,
   });
 }
 

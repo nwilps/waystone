@@ -5,7 +5,8 @@
  * every bar is dim and the number is a dash.
  *
  * Click a bar, or drag across them; the arrow keys move it by one, Page Up
- * and Down by a tenth, Home and End to the ends. The one control for every
+ * and Down by a tenth, Home and End to the ends; Delete or Backspace clears
+ * it, where it can be cleared (`onClear`). The one control for every
  * rating in Waystone: with ten bars in three zones, every 1–10 rating (a
  * Signal, a 1–10 goal, a session's rating, a 1–10 goal's start); with a
  * hundred bars, each its own colour (`colour`), every felt score
@@ -13,7 +14,7 @@
  * moved.
  */
 import { copyFrom } from "../logic/copy.ts";
-import { gaugeKey, isLit, valueAt, zoneOf } from "../logic/led-gauge.ts";
+import { gaugeKey, isClearKey, isLit, valueAt, zoneOf } from "../logic/led-gauge.ts";
 import { h } from "./dom.ts";
 
 const t = copyFrom("interface/shared.txt");
@@ -39,6 +40,8 @@ export function ledGauge(options: {
   /** Set for good: shown, not moved. */
   fixed?: boolean;
   onChange?: (value: number) => void;
+  /** Cleared back to unset with Delete or Backspace; without it, those keys do nothing. */
+  onClear?: () => void;
 }): LedGauge {
   const bars = options.bars ?? 10;
   let value = options.value;
@@ -125,6 +128,18 @@ export function ledGauge(options: {
   };
   element.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (options.onClear && isClearKey(event.key)) {
+      event.preventDefault();
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+      pending = null;
+      shown = null;
+      show(null);
+      if (value === null) return;
+      value = null;
+      options.onClear();
+      return;
+    }
     const next = gaugeKey(pending ?? value, event.key, bars);
     if (next === null) return;
     event.preventDefault();

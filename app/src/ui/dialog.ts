@@ -1,7 +1,8 @@
 /**
  * Dialogs for secondary things (ADR-0015), on the native `<dialog>`: Escape,
  * the close button and a click on the empty space around it all close it,
- * and focus returns where it was. A long one scrolls under its header, with
+ * and focus returns where it was. Opening one never puts focus on its close
+ * button: nothing is lit until you reach for something. A long one scrolls under its header, with
  * chevrons (ui/scroll-chevrons.ts).
  *
  * A small one (Add memory, Add task) has no title and no close button: it
@@ -30,14 +31,8 @@ const outsideOf = (element: Element, x: number, y: number) => {
 export function openDialog(title: string | null, onClose?: () => void, options: { className?: string } = {}): Dialog {
   const body = h("div", { class: "dialog-body" });
   const classes = ["dialog", title === null ? "dialog-small" : null, options.className ?? null].filter(Boolean).join(" ");
-  const dialog = h(
-    "dialog",
-    { class: classes },
-    title === null
-      ? null
-      : h("header", { class: "dialog-header" }, h("h2", {}, title), button(t("dialog.close"), () => dialog.close(), { icon: X, iconOnly: true, className: "icon-button dialog-close" })),
-    body,
-  );
+  const closer = title === null ? null : button(t("dialog.close"), () => dialog.close(), { icon: X, iconOnly: true, className: "icon-button dialog-close" });
+  const dialog = h("dialog", { class: classes }, title === null ? null : h("header", { class: "dialog-header" }, h("h2", {}, title), closer), body);
   dialog.addEventListener("close", () => {
     dialog.remove();
     onClose?.();
@@ -56,6 +51,8 @@ export function openDialog(title: string | null, onClose?: () => void, options: 
   });
   document.body.append(dialog);
   dialog.showModal();
+  // The browser puts focus on the first thing it can, the close button; let it go.
+  if (closer && document.activeElement === closer) closer.blur();
   scrollChevrons(body, "outside");
   return { element: dialog, body, close: () => dialog.close() };
 }

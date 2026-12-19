@@ -127,7 +127,8 @@ const handlers: Record<string, (a: any) => any> = {
   get_draft: (a) => db.drafts[a.key] ?? null,
   save_draft: (a) => void (a.text === null ? delete db.drafts[a.key] : (db.drafts[a.key] = a.text)),
   list_drafts: (a) => Object.entries(db.drafts).filter(([key]) => key.startsWith(a.prefix)).map(([key, text]) => ({ key, text })),
-  list_categories: () => db.categories,
+  // As the shell has it: every area, and the Tasks area made by migration 9 last (ADR-0038).
+  list_categories: () => [...db.categories, TASKS_AREA],
   save_category_version: ({ input }) => versioned(db.categories, "categoryId", { tasksPriority: "Medium", ...input }, () => ({})),
   list_goals: () => db.goals,
   save_goal_version: ({ input }) => versioned(db.goals, "goalId", input, () => ({})),
@@ -151,6 +152,7 @@ const handlers: Record<string, (a: any) => any> = {
   // DEV-TOOLS (ADR-0022): temporary. Off, as in npm run app: nothing from them shows.
   dev_status: () => ({ enabled: false, scratch: false, resetTarget: null }),
 };
+const TASKS_AREA = { id: "tasks", createdAt: "1900-01-01T00:00:00.000Z", versions: [{ id: "tasks", effectiveOn: "1900-01-01", name: "Tasks", level: "Light", tasksPriority: "Medium", retired: false, recordedAt: "1900-01-01T00:00:00.000Z" }] };
 const taxes = () => db.tasks.find((x: any) => x.versions[0].title === "File the taxes");
 const stepsOf = (meetingId: string) => db.steps.filter((s: any) => s.meetingId === meetingId).map(({ meetingId: _, ...s }: any) => s);
 const calls: string[] = [];
@@ -301,7 +303,7 @@ describe("the interface, end to end", () => {
     expect($$("dialog[open] button").some((b) => adds.includes(b.textContent ?? ""))).toBe(false);
     // Settings' sections down the left, Updates apart at the foot; the first shown, the rest hidden until picked.
     const navItems = $$("dialog[open] .settings-nav-list .settings-nav-item");
-    expect(navItems.map((b) => b.textContent)).toEqual(["settings.general", "settings.areas", "settings.goals", "settings.signals", "settings.reports"].map((k) => everyday(k)));
+    expect(navItems.map((b) => b.textContent)).toEqual(["settings.general", "settings.areas", "settings.goals", "settings.signals", "settings.memories", "settings.reports"].map((k) => everyday(k)));
     expect($$("dialog[open] .settings-nav-foot .settings-nav-item").map((b) => b.textContent)).toEqual([everyday("settings.updates")]);
     const shownSections = () => $$("dialog[open] .settings-pane > section:not([hidden])").map((s) => s.querySelector("h3")?.textContent);
     expect(shownSections()).toEqual([everyday("settings.general")]);
@@ -1121,27 +1123,51 @@ describe("the interface, end to end", () => {
     await clickText(CLOSE);
     // One-off tasks come from the dashboard.
     await clickText(everyday("dashboard.add-task"));
-    // Small: no title, its words, its area, an optional due date, and Save. No priority to pick.
+    // Small: no title, its words, an optional due date in the three boxes every date uses, and Save. No area or priority to pick.
     expect($$("dialog[open] h2")).toHaveLength(0);
     expect($("dialog[open]").classList.contains("dialog-small")).toBe(true);
     expect($("dialog[open]").textContent).toContain(onboarding("area-goals.done-default"));
     expect(labelled(shared("goal-form.priority"), "dialog[open]")).toBeNull();
+    expect(labelled(shared("goal-form.area"), "dialog[open]")).toBeNull();
+    expect($$("dialog[open] input[type=date]")).toHaveLength(0);
+    expect($$("dialog[open] .date-part")).toHaveLength(3);
     expect($("dialog[open] .small-form-foot .button").textContent).toBe(everyday("add-task.save"));
     type(labelled(shared("goal-form.name"), "dialog[open]"), "File the taxes");
+    // Half a date is said, quietly, and nothing is added until it is whole or empty.
+    type(labelled(onboarding("profile.day-label"), "dialog[open]"), "12");
+    await submit($("dialog[open] .task-form") as HTMLFormElement);
+    expect(taxes()).toBeUndefined();
+    expect($("dialog[open] .note").textContent).toBe(onboarding("area-goals.done-incomplete"));
+    type(labelled(onboarding("profile.day-label"), "dialog[open]"), "");
     await submit($("dialog[open] .task-form") as HTMLFormElement);
     // The one dropped while setting up the first meeting stays, dropped, on the record.
     expect(db.tasks.filter((x: any) => x.versions.at(-1).status === "open")).toHaveLength(1);
     expect(taxes().plannedAt).toBeNull();
-    // Low to start, with no due date: the end of this quarter.
-    expect(taxes().versions.at(-1)).toMatchObject({ priority: "Low", dueOn: null, quarter: "2027-Q1" });
-    // Its priority changes in Settings ▸ Goals, under its area, as a new version.
+    // Low and in the Tasks area to start, with no due date: the end of this quarter.
+    expect(taxes().versions.at(-1)).toMatchObject({ priority: "Low", categoryId: "tasks", dueOn: null, quarter: "2027-Q1" });
+    // In Settings ▸ Goals it is under Tasks, after the areas; never offered as an area anywhere else.
     await clickText(everyday("dashboard.settings"));
-    const priority = $$("dialog[open] select").find((e) => e.getAttribute("aria-label") === meetings("plan.task-priority", { name: "File the taxes" })) as HTMLSelectElement;
-    expect(priority.closest(".plan-area")!.querySelector("h4")!.textContent).toBe(db.categories.find((c: any) => c.id === taxes().versions[0].categoryId).versions.at(-1).name);
-    expect(priority.value).toBe("Low");
-    type(priority, "High");
-    await tick();
-    expect(taxes().versions.map((v: any) => v.priority)).toEqual(["Low", "High"]);
+    const generic = shared("goal-form.area-generic");
+    const taskRow = () => $$("dialog[open] .plan-task").find((row) => row.textContent!.startsWith("File the taxes"))!;
+    expect(taskRow().closest(".plan-area")!.querySelector("h4")!.textContent).toBe(meetings("plan.tasks"));
+    expect([...taskRow().closest(".plan-editor")!.querySelectorAll(".plan-area h4")].at(-1)!.textContent).toBe(meetings("plan.tasks"));
+    expect($$("dialog[open] option").some((o) => o.textContent === generic)).toBe(false);
+    // Changed from its pencil: its words, its priority and its area, "Generic" among your areas, and no why.
+    await clickText(meetings("plan.change", { name: "File the taxes" }));
+    const taskForm = $("dialog[open] .plan-inline .goal-form") as HTMLFormElement;
+    expect(labelled(shared("goal-form.why"), "dialog[open] .plan-inline")).toBeNull();
+    const area = taskForm.querySelector("select") as HTMLSelectElement;
+    expect(area.getAttribute("aria-label")).toBe(shared("goal-form.area"));
+    expect(area.value).toBe("tasks");
+    expect([...area.options].map((o) => o.textContent)).toEqual([...db.categories.filter((c: any) => !c.versions.at(-1).retired).map((c: any) => c.versions.at(-1).name), generic]);
+    // Low, Medium, High, from left to right.
+    const priorities = [...taskForm.querySelectorAll<HTMLButtonElement>(".segment")];
+    expect(priorities.map((b) => b.textContent)).toEqual(["low", "medium", "high"].map((p) => shared(`goal-form.priority-${p}`)));
+    priorities[2]!.click();
+    type(area, db.categories[0].id);
+    await submit(taskForm);
+    expect(taxes().versions.map((v: any) => [v.priority, v.categoryId])).toEqual([["Low", "tasks"], ["High", db.categories[0].id]]);
+    expect(taskRow().closest(".plan-area")!.querySelector("h4")!.textContent).toBe(db.categories[0].versions.at(-1).name);
     // A Signal renamed in Settings ▸ Signals: its name alone, a new version from today, no reason asked.
     await clickText(meetings("plan.change", { name: "Calm" }));
     const rename = $("dialog[open] .goal-form") as HTMLFormElement;

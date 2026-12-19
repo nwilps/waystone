@@ -3,6 +3,9 @@
 *Decided 2026-12-10 by Noah, from the onboarding's dry run. Changes ADR-0012's Memories step (one
 line per moment, in a list) and adds to ADR-0015's dashboard and Past view.*
 
+*Changed by ADR-0038: Settings ▸ Memories changes any memory, a meeting's after it is over too,
+keeps one out of the memory of the day, or retires it.*
+
 **Memory prompts, not a list.** Every meeting, the onboarding included, has at least three memory
 prompts at random spots between its questions or reflections, sometimes a few more by chance
 (never before the first). Where they fall, and the kind of memory each nudges toward ("Perhaps a

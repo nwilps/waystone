@@ -47,7 +47,13 @@ pub fn run() {
             // The local folder, not the roaming one: on Windows a roaming
             // profile would copy the database between machines behind the
             // app's back, which ADR-0003 rules out.
-            let path = app.path().app_local_data_dir()?.join(database::FILE_NAME);
+            let folder = app.path().app_local_data_dir()?;
+            // Moved from the folder of the identifier before (ADR-0038), the first time only.
+            let folder = match folder.parent() {
+                Some(parent) => database::carry_over(&parent.join(database::OLD_FOLDER), &folder),
+                None => folder,
+            };
+            let path = folder.join(database::FILE_NAME);
             // A failed backup is reported, never fatal: see `database::open`.
             let opened = database::open(&path)?;
             app.manage(Database {
@@ -73,6 +79,7 @@ pub fn run() {
             commands::add_memory,
             commands::edit_memory,
             commands::set_memory_on_dashboard,
+            commands::retire_memory,
             commands::remove_memory,
             commands::list_memory_spots,
             commands::save_memory_spots,

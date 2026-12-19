@@ -71,12 +71,13 @@ describe("migrations", () => {
     expect(db.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: newest });
   });
 
-  it("leave a fresh install empty but for its device ID: nothing seeded, no example or dev data", () => {
+  it("leave a fresh install empty but for its device ID and the Tasks area: no example or dev data", () => {
     const tables = (db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name);
     expect(tables.length).toBeGreaterThan(10);
+    const seeded: Record<string, number> = { this_device: 1, schema_migrations: migrations.length, categories: 1, category_versions: 1 };
     for (const table of tables) {
       const { n } = db.prepare(`SELECT count(*) AS n FROM "${table}"`).get() as { n: number };
-      expect(n, table).toBe(table === "this_device" ? 1 : table === "schema_migrations" ? migrations.length : 0);
+      expect(n, table).toBe(seeded[table] ?? 0);
     }
   });
 
@@ -306,7 +307,7 @@ describe("onboarding and the dashboard (migration 2)", () => {
     expect(() => db.exec("DELETE FROM meeting_steps")).toThrow(/as they happened/);
   });
 
-  it("let answers and memories change while the meeting is open, and fix them once it ends", () => {
+  it("let answers and memories change while the meeting is open, and fix the answers once it ends", () => {
     db.exec(`INSERT INTO meeting_answers (meeting_id, bucket, prompt, answer, created_at, updated_at, device_id)
              VALUES ('y1', 'year', 'What surprised you?', 'The garden', '${T}', '${T}', 'laptop')`);
     db.exec(`INSERT INTO memories (id, meeting_id, text, year, created_at, updated_at, device_id)
@@ -326,7 +327,7 @@ describe("onboarding and the dashboard (migration 2)", () => {
 
     db.exec(`UPDATE meetings SET finished_at = '${T}'`);
     expect(() => db.exec("UPDATE meeting_answers SET answer = 'later'")).toThrow(/over/);
-    expect(() => db.exec("UPDATE memories SET text = 'later'")).toThrow(/over/);
+    // A memory is changed from Settings since migration 9 (ADR-0038), but never removed.
     expect(() => db.exec("DELETE FROM memories")).toThrow(/over/);
   });
 
@@ -420,6 +421,48 @@ describe("the faith preference (migration 5, ADR-0021)", () => {
   });
 });
 
+describe("the Tasks area and memories in Settings (migration 9, ADR-0038)", () => {
+  const task = (id: string, category: string) => {
+    db.exec(`INSERT INTO tasks (id, added_on, created_at, device_id) VALUES ('${id}', '2027-01-04', '${T}', 'laptop')`);
+    db.exec(`INSERT INTO task_versions (task_id, title, category_id, quarter, recorded_at, device_id) VALUES ('${id}', 'Post the letter', '${category}', '2027-Q1', '${T}', 'laptop')`);
+  };
+
+  it("make the same Tasks area on every device: Light, before any real data", () => {
+    expect(db.prepare("SELECT id, created_at, device_id FROM categories").all()).toEqual([{ id: "tasks", created_at: "1900-01-01T00:00:00.000Z", device_id: "waystone" }]);
+    expect(db.prepare("SELECT id, effective_on, level, retired, recorded_at, device_id FROM category_versions").all()).toEqual([
+      { id: "tasks", effective_on: "1900-01-01", level: "Light", retired: 0, recorded_at: "1900-01-01T00:00:00.000Z", device_id: "waystone" },
+    ]);
+  });
+
+  it("never change it, and give it tasks only: no goal, felt score, focus or trajectory", () => {
+    const version = (level: string, retired: number) =>
+      db.exec(`INSERT INTO category_versions (category_id, effective_on, name, level, retired, reason, recorded_at, device_id) VALUES ('tasks', '2027-01-04', 'Tasks', '${level}', ${retired}, 'Because', '${T}', 'laptop')`);
+    expect(() => version("Core", 0)).toThrow(/never changes/);
+    expect(() => version("Light", 1)).toThrow(/never changes/);
+    db.exec(`INSERT INTO goals (id, created_at, device_id) VALUES ('g', '${T}', 'laptop')`);
+    expect(() =>
+      db.exec(`INSERT INTO goal_versions (goal_id, effective_on, category_id, name, style, style_config, recorded_at, device_id) VALUES ('g', '2027-01-04', 'tasks', 'Read', 'frequency', '{}', '${T}', 'laptop')`),
+    ).toThrow(/tasks only/);
+    db.exec(`INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id) VALUES ('q1', 'quarterly', '2027-01-01', '2027-03-31', '${T}', 'laptop')`);
+    expect(() => db.exec(`INSERT INTO felt_scores (meeting_id, scope, category_id, score, entered_at, device_id) VALUES ('q1', 'category', 'tasks', 50, '${T}', 'laptop')`)).toThrow(/no felt score/);
+    expect(() => db.exec(`INSERT INTO focus_choices (quarter, category_id, reason, recorded_at, device_id) VALUES ('2027-Q2', 'tasks', 'Because', '${T}', 'laptop')`)).toThrow(/focus/);
+    expect(() => db.exec(`INSERT INTO trajectory_items (kind, category_id, created_at, device_id) VALUES ('vision', 'tasks', '${T}', 'laptop')`)).toThrow(/trajectory/);
+    task("t1", "tasks");
+    expect(db.prepare("SELECT category_id FROM task_versions").all()).toEqual([{ category_id: "tasks" }]);
+  });
+
+  it("keep a retired memory, with or without why, and let every memory back into the memory of the day", () => {
+    const old = new DatabaseSync(":memory:");
+    old.exec("PRAGMA foreign_keys = ON");
+    migrate(old, 8);
+    old.exec(`INSERT INTO memories (id, text, year, on_dashboard, created_at, updated_at, device_id) VALUES ('m1', 'Rain on the tent', 2026, 0, '${T}', '${T}', 'laptop')`);
+    migrate(old);
+    expect(old.prepare("SELECT id, on_dashboard, retired_at, retire_reason FROM memories").all()).toEqual([{ id: "m1", on_dashboard: 1, retired_at: null, retire_reason: null }]);
+    old.exec(`UPDATE memories SET retired_at = '${T}', retire_reason = NULL WHERE id = 'm1'`);
+    expect(old.prepare("SELECT count(*) AS n FROM memories").get()).toEqual({ n: 1 });
+  });
+});
+
 describe("memories and the trajectory by area (migrations 6 and 7, ADR-0024, ADR-0025)", () => {
   const meeting = (target: DatabaseSync, finished: string | null = null) =>
     target.exec(`INSERT INTO meetings (id, kind, period_start, period_end, started_at, finished_at, device_id)
@@ -478,8 +521,7 @@ describe("memories and the trajectory by area (migrations 6 and 7, ADR-0024, ADR
     expect(() => db.exec("UPDATE memories SET meeting_id = 'y1' WHERE id = 'd1'")).toThrow(/came from/);
 
     db.exec(`UPDATE meetings SET finished_at = '${T}'`);
-    expect(() => db.exec("UPDATE memories SET text = 'later' WHERE id = 'm1'")).toThrow(/over/);
-    expect(() => db.exec("UPDATE memories SET year = 2025 WHERE id = 'm1'")).toThrow(/over/);
+    // Never deleted once the meeting is over; changed from Settings since migration 9 (ADR-0038).
     expect(() => db.exec("DELETE FROM memories WHERE id = 'm1'")).toThrow(/over/);
     db.exec("UPDATE memories SET on_dashboard = 0 WHERE id = 'm1'");
     db.exec("UPDATE memories SET text = 'A long lunch with Ada and Lin', year = 2025 WHERE id = 'd1'");

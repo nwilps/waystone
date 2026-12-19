@@ -151,9 +151,6 @@ Your goals start on {date}.
 [check-in.nothing-today]
 Nothing to log on this day.
 
-[check-in.clear-rating]
-Clear this rating
-
 # ---- week counts
 
 [week-counts.sessions]
@@ -246,9 +243,6 @@ Add this Signal
 
 # ---- add task
 
-[add-task.no-areas]
-Tasks belong to an area. Add an area in Settings first.
-
 [add-task.save]
 Save
 
@@ -268,6 +262,9 @@ Goals
 
 [settings.signals]
 Signals
+
+[settings.memories]
+Memories
 
 [settings.plan-none]
 None yet. You set them up at your first meeting.
@@ -530,6 +527,24 @@ No memories yet. Each meeting asks for a few, and you can add one from the dashb
 
 [memories.change]
 Change "{memory}"
+
+[memories.hide]
+Keep "{memory}" out of the memory of the day
+
+[memories.show]
+Show "{memory}" as the memory of the day again
+
+[memories.retire]
+Retire "{memory}"
+
+[memories.retire-what]
+Retire this memory. The reports already written keep it.
+
+[memories.retire-submit]
+Retire
+
+[memories.why-optional]
+Why? (optional)
 
 # ---- dialogs
 

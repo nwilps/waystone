@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gaugeKey, isLit, valueAt, zoneOf } from "../../../app/src/logic/led-gauge.ts";
+import { gaugeKey, isClearKey, isLit, valueAt, zoneOf } from "../../../app/src/logic/led-gauge.ts";
 
 describe("the LED gauge's arithmetic", () => {
   it("takes the bar under the pointer, held at the ends", () => {
@@ -52,5 +52,11 @@ describe("the LED gauge's arithmetic", () => {
     expect(Array.from({ length: 10 }, (_, i) => isLit(i + 1, 4))).toEqual([true, true, true, true, false, false, false, false, false, false]);
     expect(Array.from({ length: 10 }, (_, i) => isLit(i + 1, null)).some(Boolean)).toBe(false);
     expect(isLit(10, 10)).toBe(true);
+  });
+});
+
+describe("clearing a gauge (ADR-0038)", () => {
+  it("takes Delete and Backspace, so a Mac's Delete clears too, and nothing else", () => {
+    expect(["Delete", "Backspace", "Escape", "Clear", "d"].map(isClearKey)).toEqual([true, true, false, false, false]);
   });
 });

@@ -12,23 +12,27 @@
  *
  * A meeting shows it whole. Settings shows one `part` a section, each with
  * a plus by its heading: the areas; the goals by area, each area's open
- * tasks under its goals with their priority to change, new ones added with
- * the goal cards (goal-cards.ts); or the Signals, added with the dashboard's
- * small field (add-signal.ts). Every row is its name on the left and its
- * buttons on the right; stopping one is the bookmark with a cross. A form
- * opens right under what it changes, with one word to keep it and a small
- * cross to let it go (ADR-0037).
+ * tasks under its goals, new ones added with the goal cards (goal-cards.ts); or the Signals, added with the dashboard's
+ * small field (add-signal.ts). The tasks in the Tasks area, under no area
+ * of yours, come last, under Tasks (ADR-0038). Every row is its name on the
+ * left and its buttons on the right; stopping one is the bookmark with a
+ * cross. A form opens right under what it changes, with one word to keep it
+ * and a small cross to let it go (ADR-0037, ui/inline-form.ts). A task's is
+ * its words, its priority and its area, "Generic" for the Tasks area, and
+ * asks no why.
  */
 import { BookmarkX, Pencil, Plus, X } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
-import type { Category, CategoryVersion, Goal, GoalVersion, Level, Priority, Signal, SignalVersion, Task, VersionStamp } from "../data/types.ts";
+import type { Category, CategoryVersion, Goal, GoalVersion, Level, NewTaskVersion, Priority, Signal, SignalVersion, Task, TaskVersion, VersionStamp } from "../data/types.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { describeConfig, type StyleChoice } from "../logic/styles.ts";
 import { nearDate } from "../logic/dates-format.ts";
+import { isTasksArea, TASKS_AREA_ID } from "../logic/tasks-area.ts";
 import { latest } from "../logic/versions.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
 import { dropdown } from "../ui/dropdown.ts";
+import { inlineForms } from "../ui/inline-form.ts";
 import { segmented } from "../ui/inputs.ts";
 import { settingRow } from "../ui/setting-row.ts";
 import { signalAdder } from "./add-signal.ts";
@@ -43,10 +47,11 @@ const shared = copyFrom("interface/shared.txt");
 export type PlanPart = "areas" | "goals" | "signals";
 
 const GOAL_STYLES: readonly StyleChoice[] = ["frequency", "negative-frequency", "concrete", "vague", "rating"];
+/** Growing left to right, Light to Core, as everywhere (ADR-0038). */
 export const LEVELS: readonly { value: Level; text: string }[] = [
-  { value: "Core", text: "Core" },
-  { value: "Important", text: "Important" },
   { value: "Light", text: "Light" },
+  { value: "Important", text: "Important" },
+  { value: "Core", text: "Core" },
 ];
 
 export interface PlanEditorOptions {
@@ -76,58 +81,9 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
   const [categories, goals, signals, tasks] = await Promise.all([client.listCategories(), client.listGoals(), client.listSignals(), options.part?.show === "goals" ? client.listTasks() : []]);
   const areas = live(categories);
   const redraw = () => void drawPlan(options, section);
-  // A meeting's Add opens its form at the foot, under the button.
+  // A meeting's Add opens its form at the foot, under the button; Settings' open under what they change.
   const slot = h("div", { class: "form-slot" });
-  const show = (form: HTMLElement) => {
-    close();
-    slot.replaceChildren(form);
-    slot.scrollIntoView({ block: "nearest" });
-  };
-  /**
-   * Changing or stopping one opens its form right under it, and adding from a
-   * heading's plus under the heading. One is open at a time: opening another,
-   * its cross, Escape or a press anywhere else lets it go. Pressing the same
-   * button again closes it.
-   */
-  let open: { readonly anchor: HTMLElement; readonly kind: string; readonly holder: HTMLElement } | null = null;
-  const outside = (event: PointerEvent) => {
-    const target = event.target as Element | null;
-    if (!open || !target || open.holder.contains(target) || open.anchor.contains(target) || target.closest(".dropdown-list")) return;
-    close();
-  };
-  const close = () => {
-    slot.replaceChildren();
-    if (!open) return;
-    open.holder.remove();
-    open.anchor.classList.remove("is-open");
-    open = null;
-    document.removeEventListener("pointerdown", outside, true);
-  };
-  const below = (anchor: HTMLElement, kind: string, form: HTMLElement) => {
-    const again = open?.anchor === anchor && open.kind === kind;
-    close();
-    if (again) return;
-    const holder: HTMLElement = h(anchor.tagName === "LI" ? "li" : "div", { class: "plan-inline" }, form);
-    // Escape lets it go, and only it: in Settings it would close the dialog too.
-    holder.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || (event.target as Element).closest(".dropdown")) return;
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      anchor.querySelector<HTMLElement>("button")?.focus();
-    });
-    anchor.after(holder);
-    anchor.classList.add("is-open");
-    open = { anchor, kind, holder };
-    document.addEventListener("pointerdown", outside, true);
-    holder.scrollIntoView({ block: "nearest" });
-  };
-  /** Opens `form` under the row or heading the pressed button is in. */
-  const openFrom = (event: Event | undefined, kind: string, form: () => HTMLElement) => {
-    const anchor = (event?.currentTarget as Element | null)?.closest<HTMLElement>(".plan-item, .panel-header");
-    if (anchor) below(anchor, kind, form());
-    else show(form());
-  };
+  const { openFrom, show, close } = inlineForms(slot);
   /** When a change takes effect: when the next plan starts at a meeting, today outside one. */
   const from = meeting ? meeting.planStart : today;
   const stamp = (reason: string | null | undefined) => ({ effectiveOn: from, reason: reason?.trim() || null, meetingId: meeting?.id ?? null });
@@ -271,22 +227,55 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
     );
   };
 
-  /** An open task: its words, its due date, its priority to change at once, and dropping it, with why. */
+  /** A task's next version: as it is, with `change`. Outside a meeting, so no why is needed, but dropping one asks it. */
+  const keepTask = (task: Task, v: TaskVersion, change: Partial<NewTaskVersion>) =>
+    client.saveTaskVersion({ taskId: task.id, title: v.title, categoryId: v.categoryId, priority: v.priority, quarter: v.quarter, dueOn: v.dueOn, status: v.status, doneOn: v.doneOn, ...change });
+
+  /** A task's words, priority and area, "Generic" for the Tasks area: nothing else is asked, and no why. */
+  const taskForm = (task: Task, v: TaskVersion) => {
+    const problem = note();
+    let priority: Priority = v.priority;
+    const text = h("input", { type: "text", class: "setting-field", "aria-label": t("plan.task-text"), value: v.title });
+    const area = h(
+      "select",
+      { "aria-label": shared("goal-form.area") },
+      areas.map((c) => h("option", { value: c.id, selected: c.id === v.categoryId }, latest(c)!.name)),
+      h("option", { value: TASKS_AREA_ID, selected: isTasksArea(v.categoryId) }, shared("goal-form.area-generic")),
+    );
+    const form = h(
+      "form",
+      { class: "goal-form" },
+      settingRow(t("plan.task-text"), text, { field: true }),
+      settingRow(shared("goal-form.priority"), segmented(shared("goal-form.priority"), PRIORITIES, priority, (p) => (priority = p))),
+      settingRow(shared("goal-form.area"), dropdown(area)),
+      actions(t("plan.save")),
+      problem.element,
+    );
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = text.value.trim();
+      if (!title) return problem.say(t("plan.give-name"));
+      if (title === v.title && priority === v.priority && area.value === v.categoryId) return close();
+      try {
+        await keepTask(task, v, { title, priority, categoryId: area.value });
+        redraw();
+      } catch (error) {
+        problem.say(String(error));
+      }
+    });
+    queueMicrotask(() => text.focus());
+    return form;
+  };
+
+  /** An open task: its words, its due date and priority dimmed beside them, changing it, and dropping it, with why. */
   const taskItem = (task: Task) => {
     const v = task.versions.at(-1)!;
-    const keep = (change: { priority: Priority } | { status: "dropped"; reason: string }) =>
-      client.saveTaskVersion({ taskId: task.id, title: v.title, categoryId: v.categoryId, priority: v.priority, quarter: v.quarter, dueOn: v.dueOn, status: v.status, doneOn: v.doneOn, ...change });
-    const priority = h(
-      "select",
-      { "aria-label": t("plan.task-priority", { name: v.title }) },
-      PRIORITIES.map((p) => h("option", { value: p.value, selected: p.value === v.priority }, p.text)),
-    );
-    priority.addEventListener("change", () => void keep({ priority: priority.value as Priority }).then(redraw, (e) => show(h("p", { class: "note" }, String(e)))));
+    const detail = [v.dueOn ? everyday("check-in.due", { date: nearDate(v.dueOn, today) }).trim() : null, t("plan.task-detail", { priority: v.priority.toLowerCase() })].filter(Boolean).join(", ");
     const row = item(
       v.title,
-      v.dueOn ? everyday("check-in.due", { date: nearDate(v.dueOn, today) }) : null,
-      dropdown(priority),
-      stopButton(t("plan.drop-task", { name: v.title }), () => retireForm(t("plan.what-task", { name: v.title }), (reason) => keep({ status: "dropped", reason: reason ?? "" }), true, t("plan.drop"))),
+      detail,
+      changeButton(v.title, () => taskForm(task, v)),
+      stopButton(t("plan.drop-task", { name: v.title }), () => retireForm(t("plan.what-task", { name: v.title }), (reason) => keepTask(task, v, { status: "dropped", reason: reason ?? "" }), true, t("plan.drop"))),
     );
     row.classList.add("plan-task");
     return row;
@@ -324,10 +313,11 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
     return h("h4", { class: "plan-item" }, ...row.childNodes);
   };
   const ownGoals = (category: Category) => live(goals).filter((g) => latest(g)!.categoryId === category.id);
-  const openTasks = (category: Category) => tasks.filter((task) => {
+  const openTasks = (categoryId: string) => tasks.filter((task) => {
     const v = task.versions.at(-1);
-    return v !== undefined && v.status === "open" && v.categoryId === category.id;
+    return v !== undefined && v.status === "open" && v.categoryId === categoryId;
   });
+  const genericTasks = openTasks(TASKS_AREA_ID);
   const liveSignals = live(signals);
   const goalFormFor = (choices: readonly StyleChoice[], submitText: string) =>
     goalForm({ categories: areas, choices, whyRequired: !!meeting, noElevated: !meeting, submitText, onCancel: close, onSubmit: (r) => save(null, r) });
@@ -373,8 +363,9 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
       section,
       heading(part.heading, areas.length > 0 ? t("plan.add-goal-task") : null, goalAdder),
       areas.map((c) =>
-        h("div", { class: "plan-area" }, h("h4", {}, latest(c)!.name), h("ul", { class: "plan-list" }, ownGoals(c).map(goalItem), openTasks(c).map(taskItem))),
+        h("div", { class: "plan-area" }, h("h4", {}, latest(c)!.name), h("ul", { class: "plan-list" }, ownGoals(c).map(goalItem), openTasks(c.id).map(taskItem))),
       ),
+      genericTasks.length > 0 ? h("div", { class: "plan-area plan-tasks" }, h("h4", {}, t("plan.tasks")), h("ul", { class: "plan-list" }, genericTasks.map(taskItem))) : null,
       slot,
     );
   } else if (part?.show === "signals") {

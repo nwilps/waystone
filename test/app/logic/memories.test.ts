@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MemorySpot } from "../../../app/src/data/types.ts";
 import { copyFrom } from "../../../app/src/logic/copy.ts";
-import { MEMORY, drawMemorySpots, memoryCount, memoryOfTheDay, memoryText, memoryYear, nudgeWords, spotsFor } from "../../../app/src/logic/memories.ts";
+import { MEMORY, byYear, drawMemorySpots, inTheRotation, memoryCount, memoryOfTheDay, memoryText, memoryYear, nudgeWords, shownMemories, spotsFor } from "../../../app/src/logic/memories.ts";
 
 const t = copyFrom("interface/shared.txt");
 
@@ -80,10 +80,34 @@ describe("the dashboard's memory of the day (ADR-0024)", () => {
     expect(days.size).toBeGreaterThan(1);
   });
 
-  it("shows any memory, one kept off the dashboard before 2026-12-14 too, and nothing with none", () => {
+  it("draws from every memory it is given, and nothing with none", () => {
     const shown = new Set(Array.from({ length: 60 }, (_, d) => memoryOfTheDay(memories, `2027-${String(1 + Math.floor(d / 28)).padStart(2, "0")}-${String(1 + (d % 28)).padStart(2, "0")}`)!.id));
-    expect(shown.has("c")).toBe(true);
-    expect(memoryOfTheDay([{ id: "c", onDashboard: false }], "2027-02-03")!.id).toBe("c");
+    expect(shown).toEqual(new Set(["a", "b", "c", "d", "e"]));
     expect(memoryOfTheDay([], "2027-02-03")).toBeNull();
+  });
+});
+
+describe("memories in Settings (ADR-0038)", () => {
+  const memories = [
+    { id: "a", year: 2025, onDashboard: true, retired: false },
+    { id: "b", year: 2027, onDashboard: false, retired: false },
+    { id: "c", year: 2025, onDashboard: true, retired: true },
+    { id: "d", year: 2026, onDashboard: true, retired: false },
+    { id: "e", year: 2025, onDashboard: true, retired: false },
+  ];
+
+  it("leave a retired memory out everywhere, and one kept out of the rotation out of the memory of the day only", () => {
+    expect(shownMemories(memories).map((m) => m.id)).toEqual(["a", "b", "d", "e"]);
+    expect(inTheRotation(memories).map((m) => m.id)).toEqual(["a", "d", "e"]);
+    for (let day = 1; day <= 28; day++) expect(["a", "d", "e"]).toContain(memoryOfTheDay(inTheRotation(memories), `2027-02-${String(day).padStart(2, "0")}`)!.id);
+  });
+
+  it("are listed by year, the newest year first, each year's in the order given", () => {
+    expect(byYear(shownMemories(memories)).map(({ year, memories: m }) => [year, m.map((x) => x.id)])).toEqual([
+      [2027, ["b"]],
+      [2026, ["d"]],
+      [2025, ["a", "e"]],
+    ]);
+    expect(byYear([])).toEqual([]);
   });
 });

@@ -44,7 +44,6 @@ const PLAIN: readonly string[] = [
   "check-in.this-month",
   "check-in.clear-entry",
   "check-in.nothing-today",
-  "check-in.clear-rating",
   "check-in.tasks-completed",
   "week-counts.sessions",
   "week-counts.rated-this-week",
@@ -66,13 +65,13 @@ const PLAIN: readonly string[] = [
   "calendar.fri",
   "calendar.sat",
   "calendar.sun",
-  "add-task.no-areas",
   "add-task.save",
   "settings.title",
   "settings.general",
   "settings.areas",
   "settings.goals",
   "settings.signals",
+  "settings.memories",
   "settings.plan-none",
   "settings.appearance",
   "settings.appearance-system",
@@ -142,6 +141,9 @@ const PLAIN: readonly string[] = [
   "memories.from-dashboard",
   "memories.from-a-meeting",
   "memories.none",
+  "memories.retire-what",
+  "memories.retire-submit",
+  "memories.why-optional",
   "dialog.close",
 ];
 
@@ -179,6 +181,9 @@ const FILLED: readonly Row[] = [
   ["past.meeting", { label: "Q1 2027" }],
   ["memories.from-meeting", { meeting: "the first meeting" }],
   ["memories.change", { memory: "We walked to the lighthouse." }],
+  ["memories.hide", { memory: "We walked to the lighthouse." }],
+  ["memories.show", { memory: "We walked to the lighthouse." }],
+  ["memories.retire", { memory: "We walked to the lighthouse." }],
 ];
 
 describe("the everyday screens' words", () => {

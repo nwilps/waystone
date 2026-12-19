@@ -128,7 +128,8 @@ describe("the data client while a date is previewed", () => {
       });
     }
     expect(sent.every(onlyReads)).toBe(true);
-    expect(sent.sort()).toEqual(every.filter(onlyReads).sort());
+    // Every read reached the shell (`listCategories` and `listAllCategories` share one).
+    expect([...new Set(sent)].sort()).toEqual(every.filter(onlyReads).sort());
     expect(refused).toHaveLength(writes.length);
 
     setPreviewDate(null);

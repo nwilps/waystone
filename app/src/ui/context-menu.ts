@@ -1,12 +1,18 @@
 /**
  * A right-click menu, used only where it has a purpose: clearing a day's
- * entry back to unknown. Closes on any click, Escape or scroll.
+ * entry back to unknown. Closes on any click, Escape or scroll. The system's
+ * own menu never opens anywhere in Waystone (ADR-0038).
  */
 import { h } from "./dom.ts";
 
 export interface MenuItem {
   readonly label: string;
   readonly action: () => void;
+}
+
+/** Keeps the system's right-click menu from ever opening in `target` and everything in it. */
+export function suppressSystemMenu(target: Pick<Document, "addEventListener">): void {
+  target.addEventListener("contextmenu", (event) => event.preventDefault());
 }
 
 export function onContextMenu(target: HTMLElement, items: () => MenuItem[]): void {

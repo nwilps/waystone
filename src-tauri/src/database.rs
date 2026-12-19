@@ -8,7 +8,7 @@
 
 use crate::backup;
 use rusqlite::{params, Connection};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The database's file name inside the app-data folder.
 pub const FILE_NAME: &str = "waystone.sqlite3";
@@ -52,7 +52,50 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
         "signals_retire_without_a_reason",
         include_str!("../migrations/0008_signals_retire_without_a_reason.sql"),
     ),
+    (
+        9,
+        "tasks_area_and_memories_in_settings",
+        include_str!("../migrations/0009_tasks_area_and_memories_in_settings.sql"),
+    ),
 ];
+
+/// The folder Waystone's data lived in before its identifier became
+/// `com.waystone.app` (ADR-0038): a sibling of the folder it lives in now.
+pub const OLD_FOLDER: &str = "com.nwilps.waystone";
+
+/// Where the data is: `folder`, after carrying everything over from
+/// `old_folder` the first time, when only the old one holds a database. Each
+/// thing is moved, never copied, and nothing already in `folder` is
+/// replaced. If the move can't be finished, the old folder is used as it
+/// is, so no one ever opens Waystone to an empty database while their data
+/// sits beside it.
+pub fn carry_over(old_folder: &Path, folder: &Path) -> PathBuf {
+    if folder.join(FILE_NAME).exists() || !old_folder.join(FILE_NAME).exists() {
+        return folder.to_path_buf();
+    }
+    let moved = (|| -> std::io::Result<()> {
+        std::fs::create_dir_all(folder)?;
+        for entry in std::fs::read_dir(old_folder)? {
+            let entry = entry?;
+            let to = folder.join(entry.file_name());
+            if !to.exists() {
+                std::fs::rename(entry.path(), to)?;
+            }
+        }
+        Ok(())
+    })();
+    match moved {
+        Ok(()) if folder.join(FILE_NAME).exists() => folder.to_path_buf(),
+        outcome => {
+            eprintln!("Waystone: the data couldn't be moved to its new folder ({outcome:?}); using the old one.");
+            if folder.join(FILE_NAME).exists() {
+                folder.to_path_buf()
+            } else {
+                old_folder.to_path_buf()
+            }
+        }
+    }
+}
 
 /// An open database, and what went wrong with its automatic backup, if
 /// anything did. A backup that fails never stops Waystone opening: the
@@ -199,6 +242,38 @@ mod tests {
     }
 
     #[test]
+    fn carries_the_data_over_from_the_old_folder_once() {
+        let root =
+            std::env::temp_dir().join(format!("waystone-test-carry-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (old, new) = (root.join(OLD_FOLDER), root.join("com.waystone.app"));
+        // Nothing anywhere: the new folder, as it is.
+        assert_eq!(carry_over(&old, &new), new);
+        assert!(!new.exists());
+        // The old folder's database and backups move across.
+        let device: String = open(&old.join(FILE_NAME))
+            .unwrap()
+            .connection
+            .query_row("SELECT id FROM this_device", [], |row| row.get(0))
+            .unwrap();
+        std::fs::create_dir_all(new.join("EBWebView")).unwrap();
+        assert_eq!(carry_over(&old, &new), new);
+        assert!(!old.join(FILE_NAME).exists());
+        assert!(new.join(backup::FOLDER).is_dir());
+        let moved: String = open(&new.join(FILE_NAME))
+            .unwrap()
+            .connection
+            .query_row("SELECT id FROM this_device", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(moved, device);
+        // Once the new folder holds a database, the old one is never looked at.
+        std::fs::write(old.join(FILE_NAME), "not a database").unwrap();
+        assert_eq!(carry_over(&old, &new), new);
+        assert!(old.join(FILE_NAME).exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn opens_a_file_and_reopens_it() {
         let folder = std::env::temp_dir().join(format!("waystone-test-{}", std::process::id()));
         let path = folder.join(FILE_NAME);
@@ -242,7 +317,8 @@ mod tests {
     #[test]
     fn a_fresh_install_holds_nothing_but_its_own_device_id() {
         // What a first launch makes, through the same `open` the shell calls:
-        // no example data, no dev data, nothing seeded but the device's ID.
+        // no example data, no dev data, nothing seeded but the device's ID
+        // and Waystone's own Tasks area (ADR-0038).
         let folder =
             std::env::temp_dir().join(format!("waystone-test-fresh-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
@@ -262,6 +338,7 @@ mod tests {
             let expected = match table.as_str() {
                 "this_device" => 1,
                 "schema_migrations" => MIGRATIONS.len() as i64,
+                "categories" | "category_versions" => 1,
                 _ => 0,
             };
             assert_eq!(rows, expected, "{table}");

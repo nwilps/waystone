@@ -146,6 +146,11 @@ pub fn save_memory_spots(
 }
 
 #[tauri::command]
+pub fn retire_memory(db: State<Database>, id: String, reason: Option<String>) -> Result<()> {
+    with(&db, |c| store::retire_memory(c, &id, reason.as_deref()))
+}
+
+#[tauri::command]
 pub fn remove_memory(db: State<Database>, id: String) -> Result<()> {
     with(&db, |c| store::remove_memory(c, &id))
 }
