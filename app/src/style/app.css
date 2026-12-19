@@ -17,6 +17,24 @@ body {
 }
 
 /*
+ * Words are not selected by a stray drag or double-click, as in an app's
+ * window rather than a web page (ADR-0038); what you type can be, in any
+ * field.
+ */
+html {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable],
+[contenteditable] * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/*
  * No scroll bars anywhere (ADR-0033): the wheel, a trackpad and the keys
  * scroll as before, and a box that scrolls shows small chevrons instead
  * (ui/scroll-chevrons.ts). `scrollbar-width` for the WebKit that knows it,
@@ -1343,14 +1361,20 @@ button.day.is-today:not(:disabled):hover {
   align-items: center;
 }
 
-/* The small cross that lets a form go: brighter on hover, never a fill. */
+/*
+ * The small cross that lets a form go, and a dialog's close button: brighter
+ * on hover, never a fill, at rest, on hover or with focus. `:not(:disabled)`
+ * lifts these above the focus fill for anything focusable.
+ */
 .form-cancel,
 .dialog-close {
   color: var(--colour-quiet-icon);
+  background-color: transparent;
+  background-image: none;
 }
 
 .form-cancel:not(:disabled):is(:hover, :focus, :focus-visible),
-.dialog-close:is(:hover, :focus, :focus-visible) {
+.dialog-close:not(:disabled):is(:hover, :focus, :focus-visible) {
   color: var(--colour-quiet-icon-lit);
   background-color: transparent;
   background-image: none;
@@ -1400,6 +1424,48 @@ button.day.is-today:not(:disabled):hover {
 /* The area to add a goal to, as a row on its own quiet card above the cards. */
 .goal-composer > .setting-group {
   padding: 0 var(--space-gap);
+}
+
+/*
+ * Settings ▸ Memories: each memory on one line, fading out before its
+ * buttons when it runs long (ADR-0038). The whole of it is in the change form.
+ */
+.memory-row {
+  flex-wrap: nowrap;
+}
+
+.plan-item.memory-row > .memory-line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to right, var(--mask-shown) calc(100% - var(--width-line-fade)), var(--mask-hidden));
+  mask-image: linear-gradient(to right, var(--mask-shown) calc(100% - var(--width-line-fade)), var(--mask-hidden));
+}
+
+/* The memory's form under its row, as the dialog has it, on the raised card every form there has. */
+.settings-dialog .plan-inline > .memory-form {
+  padding: var(--space-gap);
+  border-radius: var(--radius);
+  background: var(--colour-raised);
+  box-shadow: var(--shadow-card);
+  animation: rise var(--duration-felt) ease-out both;
+}
+
+.settings-dialog .plan-inline > .memory-form > p {
+  margin: 0;
+}
+
+.settings-dialog .plan-inline > .memory-form .memory-box {
+  width: 100%;
+}
+
+.small-form-foot > .form-cancel {
+  margin-inline-start: auto;
+}
+
+.small-form-foot > .form-cancel + .button {
+  margin-inline-start: 0;
 }
 
 /* The row being changed stays marked while its form is open. */

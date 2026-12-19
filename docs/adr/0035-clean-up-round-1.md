@@ -4,7 +4,9 @@
 is laid out by section; Past is greyed out for now) and ADR-0026 (the Signals offer at the first
 check-in is gone: the empty Signals panel holds a short note and its plus).*
 
-*Changed by ADR-0036: Settings is laid out in rows, and the early-meeting switch leaves it.*
+*Changed by ADR-0036: Settings is laid out in rows, and the early-meeting switch leaves it.
+Changed by ADR-0038: Add task asks no area (a task goes in the Tasks area) and takes its date in
+three boxes.*
 
 ## Dialogs
 

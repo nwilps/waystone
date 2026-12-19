@@ -14,6 +14,7 @@ import { activeMinutes } from "../logic/time.ts";
 import { FIELD_ORDER } from "./questions.ts";
 import { markText, stonesOf } from "../logic/trajectory.ts";
 import { onboardingYears } from "../logic/onboarding.ts";
+import { withTasksAreaIfUsed } from "../logic/tasks-area.ts";
 import { asOf, isWatched, loggedBy, revealedAt, trackedScores, untracked, type TrackedScores } from "../logic/period-scores.ts";
 import { buildReportParts, describeChanges, reportFileName, type ReportInput } from "../logic/report.ts";
 import { retargetOf } from "../logic/report-suggestions.ts";
@@ -101,7 +102,7 @@ export async function reportFor(client: Client, meeting: Meeting, options: { fel
     client.listFeltScores(meeting.id),
     client.listAnswers(meeting.id),
     client.listMemories(meeting.id),
-    client.listCategories(),
+    client.listAllCategories(),
     client.listGoals(),
     client.listSignals(),
     client.listTasks(),
@@ -183,7 +184,8 @@ export async function reportFor(client: Client, meeting: Meeting, options: { fel
     const v = currentTask(t);
     return v.status === "open" && v.quarter === frame.planQuarter;
   });
-  const areas = activeItems(categories, frame.planStart).map(({ item, version }) => ({
+  // The Tasks area only with a generic task in the plan (ADR-0038).
+  const areas = activeItems(withTasksAreaIfUsed(categories, planTasks), frame.planStart).map(({ item, version }) => ({
     name: version.name,
     level: focus?.categoryId === item.id ? t("report.focus-level", { level: version.level }) : version.level,
     goals: planGoals
@@ -217,7 +219,7 @@ export async function reportFor(client: Client, meeting: Meeting, options: { fel
       started: localMinute(meeting.startedAt),
       finished: localMinute(finishedAt),
     },
-    categories: asOf(categories, until),
+    categories: asOf(withTasksAreaIfUsed(categories, asOf(tasks, until)), until),
     goals: asOf(goals, until),
     signals: asOf(signals, until),
     tasks: asOf(tasks, until),

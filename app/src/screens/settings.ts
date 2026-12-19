@@ -4,7 +4,8 @@
  * the left and what sets it on the right (ui/setting-row.ts, ADR-0036).
  * General holds light or dark (docs/design/visual-pass.md), then your name,
  * birthday and the faith and spirituality preference (ADR-0021); then your
- * areas, your goals with their tasks, and your Signals; where reports are
+ * areas, your goals with their tasks, your Signals, and your memories by
+ * year (ADR-0038); where reports are
  * written (ADR-0002), with the backups folded under it (ADR-0001,
  * ADR-0014); and, apart at the foot of the list, updates, checked for only
  * when asked (ADR-0034).
@@ -13,7 +14,7 @@
  * the next report will show (ADR-0005). Nothing is deleted; a goal you stop
  * tracking is retired, with why.
  */
-import { Activity, Archive, ChevronRight, Download, FileText, FolderOpen, LayoutGrid, RefreshCw, RotateCcw, Target, UserRound, Wrench, type IconNode } from "lucide";
+import { Activity, Archive, ChevronRight, Download, FileText, FolderOpen, LayoutGrid, RefreshCw, RotateCcw, Sparkles, Target, UserRound, Wrench, type IconNode } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { devSettingsSection } from "../dev/dev-menu.ts"; // DEV-TOOLS (ADR-0022): temporary.
@@ -32,6 +33,7 @@ import { segmented } from "../ui/inputs.ts";
 import { settingGroup, settingRow } from "../ui/setting-row.ts";
 import { scrollChevrons } from "../ui/scroll-chevrons.ts";
 import { applyAppearance } from "../ui/theme.ts";
+import { memoriesSettings } from "./memories.ts";
 import { planEditor, type PlanPart } from "./plan-editor.ts";
 import { preferenceIn, TRADITIONS } from "./questions.ts";
 
@@ -57,6 +59,7 @@ export function settingsDialog(client: Client, today: Day, onboarded: boolean, o
     { label: t("settings.areas"), icon: LayoutGrid, section: plan("areas", t("settings.areas")) },
     { label: t("settings.goals"), icon: Target, section: plan("goals", t("settings.goals")) },
     { label: t("settings.signals"), icon: Activity, section: plan("signals", t("settings.signals")) },
+    { label: t("settings.memories"), icon: Sparkles, section: memoriesSettings(client, today, t("settings.memories")) },
     { label: t("settings.reports"), icon: FileText, section: reports },
   ];
   const updatesPage: Page = { label: t("settings.updates"), icon: RefreshCw, section: updates };

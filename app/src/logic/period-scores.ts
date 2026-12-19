@@ -8,6 +8,7 @@ import { weightingVersion } from "../../../src/scoring/history.ts";
 import { scoreQuarter } from "../../../src/scoring/rollup.ts";
 import type { Category, CheckIn, Goal, StepReached, Task } from "../data/types.ts";
 import { currentTask } from "./check-in.ts";
+import { isTasksArea } from "./tasks-area.ts";
 
 export interface ReviewedGoal {
   readonly id: string;
@@ -21,7 +22,11 @@ export interface ReviewedArea {
   readonly goals: readonly ReviewedGoal[];
 }
 
-/** The areas and their goals active at some point in the period, named as they were at its end. */
+/**
+ * The areas and their goals active at some point in the period, named as
+ * they were at its end: the ones given felt scores. Never the Tasks area,
+ * which has none (ADR-0038).
+ */
 export function reviewedAreas(categories: readonly Category[], goals: readonly Goal[], span: Span): ReviewedArea[] {
   const goalsIn = goals.flatMap((g) => {
     const v = weightingVersion(g.versions, span);
@@ -29,7 +34,7 @@ export function reviewedAreas(categories: readonly Category[], goals: readonly G
   });
   return categories.flatMap((c) => {
     const v = weightingVersion(c.versions, span);
-    if (!v) return [];
+    if (!v || isTasksArea(c.id)) return [];
     return [{ id: c.id, name: v.name, goals: goalsIn.filter((g) => g.categoryId === c.id).map(({ categoryId: _, ...g }) => g) }];
   });
 }
@@ -54,6 +59,8 @@ export interface TrackedArea {
   readonly goals: readonly TrackedGoal[];
   /** The pooled tasks line, if the area had tasks (ADR-0011). */
   readonly tasks: number | null;
+  /** The Tasks area (ADR-0038): scored from its tasks, never given a felt score. */
+  readonly feltless?: boolean;
 }
 
 /**
@@ -118,7 +125,14 @@ export function trackedScores(input: {
       }),
     };
   });
-  return { overall: result.overall, areas };
+  // The Tasks area, last, only when it had tasks in the period (ADR-0038).
+  const tasksArea = input.categories.find((c) => isTasksArea(c.id));
+  const generic = tasksArea ? result.categories.get(tasksArea.id) : undefined;
+  const tasksLine =
+    tasksArea && generic?.tasks
+      ? [{ id: tasksArea.id, name: weightingVersion(tasksArea.versions, input.span)!.name, tracked: generic.score, tasks: generic.tasks.score, goals: [], feltless: true }]
+      : [];
+  return { overall: result.overall, areas: [...areas, ...tasksLine] };
 }
 
 /** A period with nothing scored yet (a meeting held before its period began): the areas and goals, no scores. */

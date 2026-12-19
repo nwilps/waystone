@@ -86,11 +86,14 @@ describe("the shell of a build for real use", () => {
     }
   });
 
-  it("keeps its data under the same identifier, so an update or a reinstall finds it", () => {
+  it("keeps its data under its identifier, and carries it over from the one before", () => {
     // The data folder is named for the identifier (docs/RELEASING.md, "Where your data lives"):
-    // changing it would leave everyone's data behind in the old folder.
-    expect(conf.identifier).toBe("com.nwilps.waystone");
-    expect(read("src-tauri/src/lib.rs")).toMatch(/app\.path\(\)\.app_local_data_dir\(\)\?\.join\(database::FILE_NAME\)/);
+    // it changed once (ADR-0038), and the shell moves the old folder's data across on first launch.
+    expect(conf.identifier).toBe("com.waystone.app");
+    const lib = read("src-tauri/src/lib.rs");
+    expect(lib).toMatch(/app\.path\(\)\.app_local_data_dir\(\)\?;/);
+    expect(lib).toMatch(/database::carry_over\(&parent\.join\(database::OLD_FOLDER\), &folder\)/);
+    expect(read("src-tauri/src/database.rs")).toMatch(/pub const OLD_FOLDER: &str = "com\.nwilps\.waystone";/);
   });
 
   it("checks for updates at this repository's latest release, signed with Waystone's own key", () => {

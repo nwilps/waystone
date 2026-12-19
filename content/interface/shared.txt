@@ -209,6 +209,9 @@ Area
 [goal-form.due]
 Due (optional)
 
+[goal-form.area-generic]
+Generic
+
 [goal-form.signal-meaning]
 Signals are rated daily and never scored.
 

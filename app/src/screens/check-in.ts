@@ -22,6 +22,7 @@ import { amountFrom, inputKind, quarterKey, sessionDone, stepCount, tasksFor } f
 import { copyFrom } from "../logic/copy.ts";
 import { longDate, nearDate } from "../logic/dates-format.ts";
 import { describeConfig } from "../logic/styles.ts";
+import { isTasksArea } from "../logic/tasks-area.ts";
 import { isPreviewing } from "../logic/today.ts";
 import { activeItems, activeOn, latest } from "../logic/versions.ts";
 import { formatWeekCount, weekCount } from "../logic/week-counts.ts";
@@ -31,6 +32,7 @@ import { counter, segmented } from "../ui/inputs.ts";
 import { ledGauge } from "../ui/led-gauge.ts";
 
 const t = copyFrom("interface/everyday.txt");
+const shared = copyFrom("interface/shared.txt");
 
 export interface CheckInPanel {
   readonly element: HTMLElement;
@@ -66,8 +68,9 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     }
     const week = weekSpanOf(day);
     const month = monthSpanOf(day);
+    // The Tasks area too, last: its tasks show under "Generic" (ADR-0038).
     const [categories, goals, signals, tasks, checkIns, ratings] = await Promise.all([
-      client.listCategories(),
+      client.listAllCategories(),
       client.listGoals(),
       client.listSignals(),
       client.listTasks(),
@@ -87,9 +90,9 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
       }
     };
 
-    /** Every 1–10 rating is the LED gauge, marked so the keyboard can stay on it once it is drawn again. */
-    const gauge = (key: string, label: string, rating: number | undefined, onRate: (rating: number) => void) => {
-      const element = ledGauge({ label, value: rating ?? null, onChange: onRate }).element;
+    /** Every 1–10 rating is the LED gauge, marked so the keyboard can stay on it once it is drawn again. Delete or Backspace clears it. */
+    const gauge = (key: string, label: string, rating: number | undefined, onRate: (rating: number) => void, onClear: () => void) => {
+      const element = ledGauge({ label, value: rating ?? null, onChange: onRate, onClear }).element;
       element.dataset.gauge = key;
       return element;
     };
@@ -132,12 +135,12 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
             segmented(t("check-in.session-label"), [{ value: "yes", text: t("check-in.session-done") }, { value: "no", text: t("check-in.session-not-done") }] as const, done === undefined ? undefined : done ? "yes" : "no", (v) =>
               log(sessionDone(v === "yes", rating)),
             ),
-            done ? gauge(`session ${goal.id}`, t("check-in.session-rating", { goal: version.name }), rating, (r) => log(sessionDone(true, r))) : null,
+            done ? gauge(`session ${goal.id}`, t("check-in.session-rating", { goal: version.name }), rating, (r) => log(sessionDone(true, r)), () => log(sessionDone(true))) : null,
           );
           break;
         }
         case "rating":
-          input = gauge(`goal ${goal.id}`, version.name, value && "rating" in value ? value.rating : undefined, (r) => log({ rating: r }));
+          input = gauge(`goal ${goal.id}`, version.name, value && "rating" in value ? value.rating : undefined, (r) => log({ rating: r }), () => log(null));
           break;
       }
       let count: string | null = null;
@@ -155,7 +158,8 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
         input,
         count ? h("span", { class: "entry-count" }, count) : null,
       );
-      onContextMenu(row, () => (value ? [{ label: t("check-in.clear-entry"), action: () => void log(null) }] : []));
+      // A rating is cleared from its gauge, with Delete or Backspace; anything else from this menu.
+      if (inputKind(config) !== "rating") onContextMenu(row, () => (value ? [{ label: t("check-in.clear-entry"), action: () => void log(null) }] : []));
       return row;
     };
 
@@ -186,7 +190,7 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     // Each area's goals, and its tasks unless they have a panel of their own.
     const byArea = (goalsToo: boolean, areaTasks: typeof dayTasks) =>
       categories.flatMap((category) => {
-        const name = activeOn(category, day)?.name ?? latest(category)?.name ?? "";
+        const name = isTasksArea(category.id) ? shared("goal-form.area-generic") : activeOn(category, day)?.name ?? latest(category)?.name ?? "";
         const own = goalsToo ? activeGoals.filter((g) => g.version.categoryId === category.id) : [];
         const ownTasks = areaTasks.filter((t) => t.version.categoryId === category.id);
         if (own.length === 0 && ownTasks.length === 0) return [];
@@ -204,14 +208,13 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
     const signalRows = activeItems(signals, day).map(({ item, version }) => {
       const rating = rated.get(item.id) ?? undefined;
       // One line: the name, the gauge, its number.
-      const input = gauge(`signal ${item.id}`, version.name, rating, (r) => void changed(() => client.rateSignal(item.id, day, r)));
+      const input = gauge(`signal ${item.id}`, version.name, rating, (r) => void changed(() => client.rateSignal(item.id, day, r)), () => void changed(() => client.rateSignal(item.id, day, null)));
       const row = h(
         "li",
         { class: `${rating ? "entry logged" : "entry"} signal-row` },
         h("div", { class: "entry-name" }, h("span", { title: version.name }, version.name)),
         input,
       );
-      onContextMenu(row, () => (rating ? [{ label: t("check-in.clear-rating"), action: () => void changed(() => client.rateSignal(item.id, day, null)) }] : []));
       return row;
     });
 

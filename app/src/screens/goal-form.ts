@@ -20,10 +20,11 @@ import { settingRow } from "../ui/setting-row.ts";
 
 const t = copyFrom("interface/shared.txt");
 
+/** Growing left to right, Low to High, as everywhere (ADR-0038). */
 export const PRIORITIES: readonly { value: Priority; text: string }[] = [
-  { value: "High", get text() { return t("goal-form.priority-high"); } },
-  { value: "Medium", get text() { return t("goal-form.priority-medium"); } },
   { value: "Low", get text() { return t("goal-form.priority-low"); } },
+  { value: "Medium", get text() { return t("goal-form.priority-medium"); } },
+  { value: "High", get text() { return t("goal-form.priority-high"); } },
 ];
 
 export interface GoalFormResult {

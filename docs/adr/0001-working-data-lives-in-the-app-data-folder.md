@@ -3,7 +3,7 @@
 *Decided 2026-12-08 with Noah. Amended by ADR-0003; automatic backups are added by ADR-0014. "Never
 reads a report back" is relaxed by ADR-0032: reports now carry a full record for a later import (not
 built). ADR-0034: an update never reaches the app-data folder, and the data is backed up before one
-installs.*
+installs. ADR-0038: the folder is named `com.waystone.app` (it was `com.nwilps.waystone`).*
 
 Waystone's working data (meeting answers, the daily log, categories, goals, the trajectory,
 settings, time-capsule questions, which questions have been drawn) lives in the platform's normal
@@ -27,5 +27,5 @@ exposes hidden content, and fills Documents with files nobody should open.
 ## In the code
 
 The shell opens `waystone.sqlite3` in Tauri's app *local* data folder (on Linux,
-`~/.local/share/com.nwilps.waystone/`), so that a roaming Windows profile never copies the database
+`~/.local/share/com.waystone.app/`), so that a roaming Windows profile never copies the database
 behind the app's back.

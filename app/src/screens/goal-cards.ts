@@ -79,7 +79,7 @@ function cardBlanks(key: CardKey, start: CardValues, changed: () => void): { ele
     case "rate": {
       // Where you are now, on the Signals' gauge; the target is two above, quietly (ADR-0028, 2026-12-14).
       const cadences = CADENCES.map((value) => ({ value, text: { daily: t("area-goals.rate-daily"), weekly: t("area-goals.rate-weekly"), monthly: t("area-goals.rate-monthly") }[value] }));
-      const now = ledGauge({ label: t("area-goals.rate-start-label"), value: start.start, onChange: (rating) => set({ start: rating }) });
+      const now = ledGauge({ label: t("area-goals.rate-start-label"), value: start.start, onChange: (rating) => set({ start: rating }), onClear: () => set({ start: null }) });
       lines.push(
         sentence(period(t("area-goals.rate-cadence-label"), cadences, start.cadence, (cadence) => set({ cadence: cadence as CardValues["cadence"] }))),
         h("div", { class: "config" }, h("span", {}, t("area-goals.rate-start-label")), now.element),

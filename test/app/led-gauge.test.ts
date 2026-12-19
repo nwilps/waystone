@@ -61,6 +61,35 @@ describe("the LED gauge", () => {
     expect(saved).toEqual([7, 1, 10]);
   });
 
+  it("clears with Delete or Backspace, a run still waiting included, and saves nothing more (ADR-0038)", () => {
+    vi.useFakeTimers();
+    const saved: number[] = [];
+    let cleared = 0;
+    const { element, value } = ledGauge({ label: "Example", value: 5, onChange: (v) => saved.push(v), onClear: () => cleared++ });
+    key(element, "ArrowRight");
+    key(element, "Delete");
+    vi.advanceTimersByTime(1000);
+    expect([saved, cleared, value()]).toEqual([[], 1, null]);
+    expect(element.querySelectorAll(".led.lit")).toHaveLength(0);
+    expect(element.querySelector(".led-number")!.textContent).toBe("–");
+    expect(element.hasAttribute("aria-valuenow")).toBe(false);
+    // Already clear: nothing to clear again.
+    key(element, "Backspace");
+    expect(cleared).toBe(1);
+    // Set again, then Backspace, as a Mac's Delete key sends.
+    key(element, "End");
+    element.dispatchEvent(new FocusEvent("blur"));
+    key(element, "Backspace");
+    expect([saved, cleared, value()]).toEqual([[10], 2, null]);
+  });
+
+  it("leaves Delete and Backspace alone where it can't be cleared", () => {
+    const { element, value } = ledGauge({ label: "Example", value: 5 });
+    const event = new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true });
+    element.dispatchEvent(event);
+    expect([event.defaultPrevented, value()]).toEqual([false, 5]);
+  });
+
   it("saves nothing when a key leaves it where it was", () => {
     vi.useFakeTimers();
     const saved: number[] = [];

@@ -521,6 +521,8 @@ pub struct Memory {
     pub text: String,
     pub year: i64,
     pub on_dashboard: bool,
+    /// Retired from Settings (ADR-0038): kept, but no longer shown.
+    pub retired: bool,
     pub created_at: String,
 }
 
@@ -573,7 +575,8 @@ fn check_year(year: i64) -> Result<i64> {
     }
 }
 
-const MEMORY_COLUMNS: &str = "id, meeting_id, spot_id, text, year, on_dashboard, created_at";
+const MEMORY_COLUMNS: &str =
+    "id, meeting_id, spot_id, text, year, on_dashboard, retired_at IS NOT NULL, created_at";
 
 fn memory_row(row: &Row) -> rusqlite::Result<Memory> {
     Ok(Memory {
@@ -583,7 +586,8 @@ fn memory_row(row: &Row) -> rusqlite::Result<Memory> {
         text: row.get(3)?,
         year: row.get(4)?,
         on_dashboard: row.get(5)?,
-        created_at: row.get(6)?,
+        retired: row.get(6)?,
+        created_at: row.get(7)?,
     })
 }
 
@@ -690,6 +694,24 @@ pub fn set_memory_on_dashboard(connection: &Connection, id: &str, on: bool) -> R
         .execute(
             "UPDATE memories SET on_dashboard = ?2, updated_at = ?3 WHERE id = ?1",
             params![id, on, now(connection)?],
+        )
+        .map_err(sql)?;
+    if changed == 0 {
+        return Err("That memory no longer exists.".into());
+    }
+    Ok(())
+}
+
+/// Retires a memory from Settings (ADR-0038), with why if one is given. It
+/// is kept, and the reports already written keep it; it is no longer shown.
+pub fn retire_memory(connection: &Connection, id: &str, reason: Option<&str>) -> Result<()> {
+    let reason = reason.map(str::trim).filter(|r| !r.is_empty());
+    let at = now(connection)?;
+    let changed = connection
+        .execute(
+            "UPDATE memories SET retired_at = ?2, retire_reason = ?3, updated_at = ?2
+             WHERE id = ?1 AND retired_at IS NULL",
+            params![id, at, reason],
         )
         .map_err(sql)?;
     if changed == 0 {
@@ -1101,12 +1123,31 @@ pub struct NewCategoryVersion {
     pub change: Change,
 }
 
+/// The Tasks area's fixed ID (ADR-0038): Waystone's own area for the tasks
+/// that belong to none of yours. Made by migration 9, never changed.
+pub const TASKS_AREA: &str = "tasks";
+
+/// Puts the Tasks area back if it is missing, exactly as migration 9 made it:
+/// after the dev tools empty the database. Does nothing when it is there.
+pub fn ensure_tasks_area(connection: &Connection) -> Result<()> {
+    connection
+        .execute_batch(
+            "INSERT OR IGNORE INTO categories (id, created_at, device_id)
+             VALUES ('tasks', '1900-01-01T00:00:00.000Z', 'waystone');
+             INSERT OR IGNORE INTO category_versions
+               (id, category_id, effective_on, name, level, tasks_priority, retired, recorded_at, device_id)
+             VALUES ('tasks', 'tasks', '1900-01-01', 'Tasks', 'Light', 'Medium', 0, '1900-01-01T00:00:00.000Z', 'waystone');",
+        )
+        .map_err(sql)
+}
+
+/// Every area, in the order they were made, and the Tasks area last.
 pub fn categories(connection: &Connection) -> Result<Vec<Category>> {
     let mut statement = connection
         .prepare(&format!(
             "SELECT c.id, c.created_at, v.name, v.level, v.tasks_priority, {}
              FROM categories c JOIN category_versions v ON v.category_id = c.id
-             ORDER BY c.created_at, c.id, v.effective_on, v.recorded_at, v.id",
+             ORDER BY c.id = 'tasks', c.created_at, c.id, v.effective_on, v.recorded_at, v.id",
             STAMP
                 .split(", ")
                 .map(|s| format!("v.{s}"))
@@ -2422,7 +2463,7 @@ mod tests {
 
         finish_meeting(&connection, &meeting.id).unwrap();
         assert!(save_answer(&connection, &meeting.id, "year", "What surprised you?", "x").is_err());
-        assert!(edit_memory(&connection, &memory.id, "Changed later", None).is_err());
+        // A memory can still be changed from Settings (ADR-0038), never removed.
         assert!(remove_memory(&connection, &memory.id).is_err());
     }
 
@@ -2942,9 +2983,10 @@ mod tests {
         assert_eq!(all[1].id, dashboard.id);
 
         finish_meeting(&connection, &meeting.id).unwrap();
-        // Fixed once the meeting is over, apart from the dashboard.
-        assert!(edit_memory(&connection, &at_meeting.id, "Rain on the roof", None).is_err());
+        // Never deleted once the meeting is over, but changed from Settings (ADR-0038).
         assert!(remove_memory(&connection, &at_meeting.id).is_err());
+        edit_memory(&connection, &at_meeting.id, "Rain on the roof", None).unwrap();
+        assert_eq!(memories(&connection, &meeting.id).unwrap()[0].text, "Rain on the roof");
         set_memory_on_dashboard(&connection, &at_meeting.id, false).unwrap();
         assert!(!memories(&connection, &meeting.id).unwrap()[0].on_dashboard);
         // A dashboard memory stays editable, year and all.
@@ -2966,6 +3008,87 @@ mod tests {
         );
         remove_memory(&connection, &dashboard.id).unwrap();
         assert!(set_memory_on_dashboard(&connection, &dashboard.id, true).is_err());
+    }
+
+    #[test]
+    fn retires_a_memory_with_or_without_why_and_keeps_it() {
+        let connection = fresh();
+        let meeting = onboarding_meeting(&connection);
+        let kept = add_memory(&connection, &NewMemory::at(&meeting.id, "Rain on the tent")).unwrap();
+        assert!(!kept.retired);
+        finish_meeting(&connection, &meeting.id).unwrap();
+        retire_memory(&connection, &kept.id, Some("  ")).unwrap();
+        let after = &all_memories(&connection).unwrap()[0];
+        assert!(after.retired);
+        assert_eq!(after.text, "Rain on the tent");
+        let reason: Option<String> = connection
+            .query_row("SELECT retire_reason FROM memories WHERE id = ?1", [&kept.id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(reason, None);
+        // Once is enough; and a memory that isn't there says so.
+        assert!(retire_memory(&connection, &kept.id, Some("Twice")).is_err());
+        assert!(retire_memory(&connection, "nowhere", None).is_err());
+    }
+
+    #[test]
+    fn keeps_the_tasks_area_fixed_light_last_and_goal_free() {
+        let mut connection = fresh();
+        let fitness = category(&mut connection, "Fitness");
+        let all = categories(&connection).unwrap();
+        assert_eq!(all.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), [fitness.id.as_str(), TASKS_AREA]);
+        let tasks = all.last().unwrap();
+        assert_eq!((tasks.versions.len(), tasks.versions[0].level.as_str(), tasks.versions[0].stamp.retired), (1, "Light", false));
+        // Never renamed, re-levelled or retired.
+        for (level, retired) in [("Core", false), ("Light", true)] {
+            assert!(save_category_version(
+                &mut connection,
+                &NewCategoryVersion {
+                    category_id: Some(TASKS_AREA.into()),
+                    name: "Tasks".into(),
+                    level: level.into(),
+                    tasks_priority: None,
+                    change: Change { reason: Some("Because".into()), retired, ..change("2027-01-01") },
+                },
+            )
+            .is_err());
+        }
+        // It holds tasks, never goals.
+        assert!(save_goal_version(
+            &mut connection,
+            &NewGoalVersion {
+                goal_id: None,
+                category_id: TASKS_AREA.into(),
+                name: "Read".into(),
+                priority: "Low".into(),
+                elevated: false,
+                style: "frequency".into(),
+                config: serde_json::json!({ "style": "frequency", "per": "week", "times": 2 }),
+                change: change("2027-01-01"),
+            },
+        )
+        .is_err());
+        let task = save_task_version(
+            &mut connection,
+            &NewTaskVersion {
+                task_id: None,
+                added_on: Some("2027-01-04".into()),
+                planned_at: None,
+                title: "Post the letter".into(),
+                category_id: TASKS_AREA.into(),
+                priority: "Low".into(),
+                quarter: "2027-Q1".into(),
+                due_on: None,
+                status: "open".into(),
+                done_on: None,
+                reason: None,
+                meeting_id: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(task.versions[0].category_id, TASKS_AREA);
+        // Putting it back when it is there changes nothing.
+        ensure_tasks_area(&connection).unwrap();
+        assert_eq!(categories(&connection).unwrap().last().unwrap(), tasks);
     }
 
     #[test]

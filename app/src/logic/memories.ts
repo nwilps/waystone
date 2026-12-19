@@ -95,11 +95,22 @@ function dayHash(day: string): number {
   return hash;
 }
 
+/** Every memory still shown anywhere: all but the ones retired in Settings (ADR-0038). */
+export const shownMemories = <M extends Pick<Memory, "retired">>(memories: readonly M[]): M[] => memories.filter((m) => !m.retired);
+
+/** The memories the memory of the day is drawn from: shown, and not kept out of it in Settings (ADR-0038). */
+export const inTheRotation = <M extends Pick<Memory, "retired" | "onDashboard">>(memories: readonly M[]): M[] => shownMemories(memories).filter((m) => m.onDashboard);
+
+/** Memories by the year they belong to, the newest year first, each year's in the order given. */
+export function byYear<M extends Pick<Memory, "year">>(memories: readonly M[]): { year: number; memories: M[] }[] {
+  const years = [...new Set(memories.map((m) => m.year))].sort((a, b) => b - a);
+  return years.map((year) => ({ year, memories: memories.filter((m) => m.year === year) }));
+}
+
 /**
- * The dashboard's memory of the day: chosen by the date, so it stays the same
- * all day, with no skipping; none, when there are none. Every memory can be
- * shown (Noah, 2026-12-14): one kept off the dashboard before then is shown
- * too, its old flag let go.
+ * The dashboard's memory of the day, from `memories` (`inTheRotation`):
+ * chosen by the date, so it stays the same all day, with no skipping; none,
+ * when there are none.
  */
 export function memoryOfTheDay<M extends Pick<Memory, "id">>(memories: readonly M[], day: string): M | null {
   const shown = [...memories].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

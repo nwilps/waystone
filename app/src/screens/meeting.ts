@@ -257,7 +257,11 @@ function feltField(context: Context, state: Awaited<ReturnType<typeof feltState>
   let score = set?.score ?? draft?.score ?? null;
   const why = withWhy ? writingField({ "aria-label": t("felt-categories.why-label", { name: label }), placeholder: t("felt-categories.why-placeholder"), value: set?.note ?? draft?.note ?? "", disabled: !!set }) : null;
   const save = autosave(() => (score === null || set ? Promise.resolve() : context.client.saveDraft(key, feltDraftText({ score, note: why?.value.trim() || null }))));
-  const slider = feltGauge({ label, value: score, fixed: !!set, onChange: (s) => ((score = s), save.change(undefined)) });
+  const clear = () => {
+    score = null;
+    void save.flush().then(() => context.client.saveDraft(key, null));
+  };
+  const slider = feltGauge({ label, value: score, fixed: !!set, onChange: (s) => ((score = s), save.change(undefined)), onClear: clear });
   why?.addEventListener("input", () => save.change(undefined));
   // A score still waiting on a pause in the keys is kept before it is read or saved.
   return { element: h("div", { class: "felt-field" }, slider.element, why), value: () => (slider.flush(), slider.value()), save: () => (slider.flush(), save.flush()) };
@@ -383,7 +387,7 @@ function beatRow(beat: Beat): HTMLElement {
 
 async function revealPage(context: Context): Promise<Page> {
   const { client, meeting } = context;
-  const [categories, goals, tasks, felt] = await Promise.all([client.listCategories(), client.listGoals(), client.listTasks(), client.listFeltScores(meeting.id)]);
+  const [categories, goals, tasks, felt] = await Promise.all([client.listAllCategories(), client.listGoals(), client.listTasks(), client.listFeltScores(meeting.id)]);
   const tracked = await trackedAt(client, meeting, context.reached, { categories, goals, tasks });
   const beats = revealBeats(tracked, {
     overall: setFor(felt, "overall", null)?.score ?? null,
@@ -423,7 +427,7 @@ async function tasksPage(context: Context): Promise<Page> {
   const { client, meeting, slot } = context;
   const list = h("ul", { class: "task-review" });
   const draw = async () => {
-    const [tasks, categories] = await Promise.all([client.listTasks(), client.listCategories()]);
+    const [tasks, categories] = await Promise.all([client.listTasks(), client.listAllCategories()]);
     const review = tasksToReview(tasks, slot.reviewQuarters, meeting.id);
     fill(list, review.length === 0 ? h("li", { class: "quiet" }, t("tasks.none")) : review.map((r) => taskRow(r, categories)));
   };

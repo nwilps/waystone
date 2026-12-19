@@ -52,8 +52,8 @@ app; it never touches your data.
 Everything you write in Waystone stays on your computer, in one folder of its own, separate from
 the app:
 
-- **Mac:** your home folder's `Library/Application Support/com.nwilps.waystone`
-- **Windows:** `C:\Users\<your name>\AppData\Local\com.nwilps.waystone`
+- **Mac:** your home folder's `Library/Application Support/com.waystone.app`
+- **Windows:** `C:\Users\<your name>\AppData\Local\com.waystone.app`
 
 **Settings ▸ Backups ▸ Open data folder** opens it for you. Waystone keeps its own backup copies in
 there (one a day, and one before each update), and **Back up** in the same place saves a copy of

@@ -410,6 +410,11 @@
 
   /* Typed birth date boxes, the glossary reminder, the load card's dots. */
   --width-date-part: calc(52 * var(--unit));
+  /* A line that runs long fades out over this much before what follows it (Settings ▸ Memories). */
+  --width-line-fade: calc(48 * var(--unit));
+  /* A mask's two ends: where it shows what it covers, and where it hides it. Not colours seen. */
+  --mask-shown: #000;
+  --mask-hidden: transparent;
   --width-date-year: calc(76 * var(--unit));
   --width-term-tip: calc(280 * var(--unit));
   /* The pointer over a Waystone word: the system's help pointer until ui/term.ts draws Lucide's question mark. */

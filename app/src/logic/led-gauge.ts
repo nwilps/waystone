@@ -40,6 +40,12 @@ export function gaugeKey(value: number | null, key: string, bars: number): numbe
   }
 }
 
+/**
+ * Delete or Backspace clears a gauge back to unset (ADR-0038): both, so a
+ * Mac keyboard's Delete, which the browser reads as Backspace, clears too.
+ */
+export const isClearKey = (key: string): boolean => key === "Delete" || key === "Backspace";
+
 /** A bar's colour by where it sits (1-based): the first three tenths red, the next three yellow, the rest green. */
 export function zoneOf(bar: number, bars: number): LedZone {
   if (bar <= Math.round(bars * 0.3)) return "red";

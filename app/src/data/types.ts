@@ -65,8 +65,10 @@ export interface Memory {
   readonly spotId: string | null;
   readonly text: string;
   readonly year: number;
-  /** False when it was kept out of the memory of the day. No longer read: every memory can be shown (2026-12-14). */
+  /** False when it is hidden from the memory of the day, in Settings ▸ Memories (ADR-0038). */
   readonly onDashboard: boolean;
+  /** Retired in Settings ▸ Memories (ADR-0038): kept, but no longer shown. */
+  readonly retired: boolean;
   readonly createdAt: string;
 }
 

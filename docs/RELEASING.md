@@ -25,13 +25,15 @@ signed, and Waystone installs only what Waystone's key signed.
 ## Where your data lives
 
 Waystone keeps everything in one folder of its own, named for its identifier,
-`com.nwilps.waystone` (`src-tauri/src/lib.rs`, `app_local_data_dir`):
+`com.waystone.app` (`src-tauri/src/lib.rs`, `app_local_data_dir`). Up to 0.1.2 it was
+`com.nwilps.waystone`; the first launch of a newer version moves everything from that folder into
+the new one (`database::carry_over`, ADR-0038):
 
 | System | Folder |
 | --- | --- |
-| Windows | `%LOCALAPPDATA%\com.nwilps.waystone` (`C:\Users\<you>\AppData\Local\com.nwilps.waystone`) |
-| macOS | `~/Library/Application Support/com.nwilps.waystone` |
-| Linux | `~/.local/share/com.nwilps.waystone` |
+| Windows | `%LOCALAPPDATA%\com.waystone.app` (`C:\Users\<you>\AppData\Local\com.waystone.app`) |
+| macOS | `~/Library/Application Support/com.waystone.app` |
+| Linux | `~/.local/share/com.waystone.app` |
 
 In it: the database, `waystone.sqlite3` (with `-wal` and `-shm` beside it while Waystone is open),
 which holds everything, the reports included; and `backups/`, the automatic copies. Settings ▸

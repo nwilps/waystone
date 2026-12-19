@@ -57,7 +57,10 @@ Don't build ahead of the design.
   today, Signals renamed or retired with no reason, the memory card that never scrolls), 0037
   (clean-up round 3: Settings' forms under what they change, with Save, Retire or Drop and a small
   cross; a goal added in Settings with the goal cards; the birthday in three boxes; the dialogs'
-  bare close button).
+  bare close button), 0038 (before the Mac: the identifier `com.waystone.app` and the data carried
+  over; the hidden Tasks area, "Generic" when editing a task, Light with no felt score; Settings ▸
+  Memories; levels and priorities small to big; no system menu or stray selection; Delete or
+  Backspace clears a gauge).
 - Releases: 0034 (updates only when asked, a backup before every install, saving on close, the
   release workflow; how to release in `docs/RELEASING.md`, where the data lives there too).
 
@@ -101,7 +104,8 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
   - `src/data/` — the typed client for the Tauri commands. The only way to the data.
   - `src/logic/` — the interface's pure logic (step order and resume, week counts, calendar day
     states, countdown, ages, suggestions; for the onboarding: guided goals and what 100 means,
-    the goal cards in `guided-goals.ts` (drawn by `screens/goal-cards.ts`, for the onboarding and Settings), ordering and elevating in `order.ts`, a 1–10 goal's target and
+    the goal cards in `guided-goals.ts` (drawn by `screens/goal-cards.ts`, for the onboarding and Settings),
+    the Tasks area and which lists see it (`tasks-area.ts`, ADR-0038), ordering and elevating in `order.ts`, a 1–10 goal's target and
     growth in `rating-goals.ts`, the load check with its tunable thresholds in `load.ts`, the typed birth date,
     which Waystone words are taught where (`glossary.ts`); who is asked which tagged question, in
     `faith.ts`; light and dark (`theme.ts`); the meeting's arrow keys (`keys.ts`); felt drafts and the slider's words (`felt.ts`), memory prompts and the memory of
@@ -119,7 +123,7 @@ earlier one says so at its top, and the earlier one gets a line pointing at it.
     can page within itself (`advance`/`retreat`, one area a page, in `paged.ts`) and jump to another
     (`goTo`, the review's Edit buttons). Every rating and felt score is set on the one LED gauge,
     `ui/led-gauge.ts`: ten bars for a 1–10 rating, a hundred for a felt score (`feltGauge` in
-    `ui/felt-slider.ts`, colours in `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`, its reminder placed by `logic/tip-place.ts`. A box that scrolls gets its chevrons from `ui/scroll-chevrons.ts` (no scroll bars anywhere). Every dashboard card is made by `ui/panel.ts`, its plus too. Every Settings row is `ui/setting-row.ts`. Every dropdown is `ui/dropdown.ts`, wrapping a hidden `<select>`; every typed date is three boxes, `ui/date-boxes.ts`; the pictures are drawn by
+    `ui/felt-slider.ts`, colours in `logic/felt-colour.ts`); every field of several lines is made by `ui/writing.ts`; an underlined Waystone word is `ui/term.ts`, its reminder placed by `logic/tip-place.ts`. A box that scrolls gets its chevrons from `ui/scroll-chevrons.ts` (no scroll bars anywhere). Every dashboard card is made by `ui/panel.ts`, its plus too. Every Settings row is `ui/setting-row.ts`; every Settings form that opens under its row is `ui/inline-form.ts`. Every dropdown is `ui/dropdown.ts`, wrapping a hidden `<select>`; every typed date is three boxes, `ui/date-boxes.ts`; the pictures are drawn by
     hand with `ui/sketch.ts` (`ui/cairn.ts`, `ui/scenes.ts`). The marks' pictures are `ui/scenes.ts`. Enter in a field is `enterMove` in `logic/keys.ts`. Every date shown is written by `logic/dates-format.ts`. `questions.ts` holds every shipped question, filtered by the faith
     preference; `faith-picker.ts` asks it, on the first screen and in Settings.
   - `src/style/` — all styling values in `tokens.css`; no other stylesheet holds a literal,
