@@ -5,6 +5,8 @@ under **Unreleased**; a release moves those lines under its version.
 
 ## Unreleased
 
+## 0.1.3 — 2026-12-19
+
 - Before the Mac: Waystone's identifier is now `com.waystone.app`, and your data moves to the
   folder of that name by itself the first time a new version opens. Add task asks only for the task
   and an optional date, typed in three boxes like every other date; tasks added there sit under
