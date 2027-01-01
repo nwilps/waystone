@@ -60,6 +60,19 @@ describe("meeting availability", () => {
     expect(meetingStatus("2027-02-12", [february], false)).toMatchObject({ state: "upcoming", slot: { label: "Q1 2027" } });
   });
 
+  it("never offers a meeting for a quarter before the first meeting's plan (ADR-0039)", () => {
+    // Held early in December: Q4 2026 opens afterwards, but the plan starts with Q1 2027.
+    const december = { ...onboarding, startedAt: "2026-12-10T09:00:00.000Z", finishedAt: "2026-12-10T11:00:00.000Z" };
+    for (const day of ["2026-12-10", "2026-12-24", "2026-12-28", "2027-01-02"]) {
+      expect(meetingStatus(day, [december], false)).toMatchObject({ state: "upcoming", slot: { label: "Q1 2027" } });
+    }
+    // The clock since set back a year: the next one offered is still the plan's own.
+    expect(meetingStatus("2025-12-12", [december], false)).toMatchObject({ state: "upcoming", slot: { label: "Q1 2027" } });
+    // Held in September: Q3 has begun and is the plan's first quarter, so its meeting comes as before.
+    const september = { ...onboarding, periodStart: "2026-09-10", periodEnd: "2027-09-09", startedAt: "2027-09-10T09:00:00.000Z", finishedAt: "2027-09-10T11:00:00.000Z" };
+    expect(meetingStatus("2027-09-23", [september], false)).toMatchObject({ state: "due", slot: { label: "Q3 2027" } });
+  });
+
   it("keeps offering a meeting whose days passed until it is held or skipped (ADR-0019)", () => {
     const [q1, q2, , q4] = meetingSlots(2027, 2027);
     // The day after Q1's window closes, it is still there, waiting.

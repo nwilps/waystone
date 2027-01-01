@@ -5,6 +5,8 @@
 *Changed by ADR-0038: a task can belong to the Tasks area, Waystone's own, scored like a Light area
 from its tasks alone, with no felt score.*
 
+*Added to by ADR-0039: no task is filed in a quarter before the first meeting's plan begins.*
+
 A task is plain one-off work, done or not (file taxes, book the trip, finish the draft). The due date
 is optional; without one, the deadline is the end of the quarter. Each task has a High, Medium or Low
 priority.

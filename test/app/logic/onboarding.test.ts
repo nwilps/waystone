@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  firstQuarter,
+  firstQuarterFrom,
   formatDuration,
   halfOf,
   nextStep,
@@ -161,5 +163,37 @@ describe("the years an onboarding covers", () => {
     expect(years.periodEnd).toBe("2027-05-09");
     expect(years.planStart).toBe("2027-05-10");
     expect(years.firstQuarter).toBe("2027-Q2");
+  });
+});
+
+describe("the first quarter, where Waystone's history starts (ADR-0039)", () => {
+  it("is the new year's Q1 whatever day January 1st falls on", () => {
+    // Friday (2027), Saturday (2028), Monday (2029), Thursday (2026), Sunday (2034).
+    for (const year of [2027, 2028, 2029, 2026, 2034]) {
+      const years = onboardingYears(`${year - 1}-12-30`);
+      expect(years.planStart).toBe(`${year}-01-01`);
+      expect(years.firstQuarter).toBe(`${year}-Q1`);
+    }
+  });
+
+  it("is never the quarter just closing, for a meeting held on a quarter's first days", () => {
+    // January 1st to 3rd, 2027 end a week of Q4 2026; October 1st, 2027 is a Friday too.
+    for (const day of ["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"]) expect(onboardingYears(day).firstQuarter).toBe("2027-Q1");
+    expect(onboardingYears("2027-10-01").firstQuarter).toBe("2027-Q4");
+    // The last days of June 2026 are in a week of Q3: the Thursday rule is the later one.
+    expect(firstQuarterFrom("2026-06-30")).toBe("2026-Q3");
+  });
+
+  it("is read from the first meeting, the earliest yearly one, and there is none before it", () => {
+    const meeting = (kind: "yearly" | "quarterly", periodEnd: string, startedAt: string) => ({ kind, periodEnd, startedAt });
+    const first = meeting("yearly", "2026-12-31", "2026-12-30T09:00:00.000Z");
+    expect(firstQuarter([])).toBeNull();
+    expect(firstQuarter([first])).toBe("2027-Q1");
+    expect(firstQuarter([meeting("yearly", "2027-12-31", "2027-12-30T09:00:00.000Z"), meeting("quarterly", "2027-03-28", "2027-03-24T09:00:00.000Z"), first])).toBe("2027-Q1");
+    // Each day a first meeting can begin, the meeting's row gives the plan's own first quarter.
+    for (const day of ["2026-12-01", "2026-12-30", "2027-01-01", "2027-01-02", "2027-05-10", "2027-10-01"]) {
+      const years = onboardingYears(day);
+      expect(firstQuarter([meeting("yearly", years.periodEnd, `${day}T09:00:00.000Z`)])).toBe(years.firstQuarter);
+    }
   });
 });

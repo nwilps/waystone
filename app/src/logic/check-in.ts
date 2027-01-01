@@ -53,6 +53,16 @@ export function quarterKey(day: Day): string {
   return `${year}-Q${quarter}`;
 }
 
+/**
+ * The quarter a new task is filed in: the one it is due in, or this one. Never
+ * one before `first`, the first quarter of the first meeting's plan, where
+ * Waystone's history starts (ADR-0039).
+ */
+export function taskQuarter(from: Day, dueOn: Day | null, first: string | null): string {
+  const quarter = quarterKey(dueOn && dueOn > from ? dueOn : from);
+  return first !== null && quarter < first ? first : quarter;
+}
+
 /** The task as it stands: its newest version (ADR-0011). */
 export function currentTask(task: Task): TaskVersion {
   return task.versions.at(-1)!;

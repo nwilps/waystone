@@ -2,6 +2,8 @@
 
 *Decided 2026-12-09 with Noah. Adds to ADR-0016's meeting windows.*
 
+*Added to by ADR-0039: a meeting for a quarter before the first meeting's plan is never offered.*
+
 **A meeting never silently disappears.** Each meeting can be held in a window around its date
 (a few days before, up to a month after, closing when the next opens). If the window passes and the
 meeting was never started, the dashboard keeps offering it: "Your Q4 2027 meeting is waiting. Its
