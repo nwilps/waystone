@@ -5,6 +5,16 @@ under **Unreleased**; a release moves those lines under its version.
 
 ## Unreleased
 
+## 0.1.5 — 2027-01-01
+
+- The tasks you planned in your first meeting now count in the first quarter of your plan. In years
+  when January 1st falls on a Friday, Saturday or Sunday, as in 2027, Waystone had put them in the
+  last quarter of the old year, where they would never have counted. Tasks already planned there are
+  moved by themselves the first time this version opens; their due dates stay the same, and there is
+  nothing for you to do.
+- Waystone's history starts with your first meeting: a task added right after it no longer lands in
+  the old year, and no meeting is offered for a quarter before your plan begins.
+
 ## 0.1.4 — 2026-12-19
 
 - macOS auto-updater verification release.
