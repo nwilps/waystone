@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
+import { firstQuarter } from "../../app/src/logic/onboarding.ts";
 
 // The same SQL files the Rust shell applies (`src-tauri/src/database.rs`), run
 // here against an in-memory SQLite. `migrate` mirrors the Rust runner: each
@@ -562,5 +563,119 @@ describe("memories and the trajectory by area (migrations 6 and 7, ADR-0024, ADR
     version("n2", 1); // retired: its place is free
     version("n4");
     expect(() => version("n2")).toThrow(/three stepping stones at most/);
+  });
+});
+
+describe("the first meeting's tasks in the plan's first quarter (migration 10, ADR-0039)", () => {
+  const AT = "2026-12-30T10:00:00.000Z";
+  let old: DatabaseSync;
+
+  /** A database as 0.1.4 left it, with a first meeting that looked back on the given days. */
+  const before = (periodStart: string, periodEnd: string, at = AT) => {
+    old = new DatabaseSync(":memory:");
+    old.exec("PRAGMA foreign_keys = ON");
+    migrate(old, 9);
+    old.exec(`
+      INSERT INTO meetings (id, kind, period_start, period_end, started_at, device_id) VALUES ('first', 'yearly', '${periodStart}', '${periodEnd}', '${at}', 'laptop');
+      INSERT INTO categories (id, created_at, device_id) VALUES ('home', '${at}', 'laptop');
+      INSERT INTO category_versions (category_id, effective_on, name, recorded_at, device_id) VALUES ('home', '${periodStart}', 'Home', '${at}', 'laptop');
+    `);
+  };
+  const task = (id: string, quarter: string, over: { meeting?: string | null; due?: string; status?: string; done?: string; reason?: string; at?: string } = {}) => {
+    const { meeting = "first", due = null, status = "open", done = null, reason = null, at = AT } = over;
+    old.prepare("INSERT OR IGNORE INTO tasks (id, added_on, meeting_id, created_at, device_id) VALUES (?, '2026-12-30', ?, ?, 'laptop')").run(id, meeting, at);
+    old.prepare("INSERT INTO task_versions (id, task_id, title, category_id, priority, quarter, due_on, status, done_on, reason, recorded_at, device_id) VALUES (?, ?, ?, 'home', 'High', ?, ?, ?, ?, ?, ?, 'laptop')")
+      .run(`${id}-${quarter}-${at}`, id, `Task ${id}`, quarter, due, status, done, reason, at);
+  };
+  const focus = (quarter: string, category: string | null, at = AT) =>
+    old.prepare("INSERT INTO focus_choices (quarter, category_id, meeting_id, recorded_at, device_id) VALUES (?, ?, 'first', ?, 'laptop')").run(quarter, category, at);
+  const versions = (id: string) =>
+    old.prepare("SELECT title, category_id, priority, quarter, due_on, status, done_on, reason, meeting_id, device_id FROM task_versions WHERE task_id = ? ORDER BY recorded_at, id").all(id) as Record<string, unknown>[];
+  const quarters = (id: string) => versions(id).map((v) => v.quarter);
+  const everything = () => JSON.stringify([old.prepare("SELECT * FROM task_versions ORDER BY id").all(), old.prepare("SELECT * FROM focus_choices ORDER BY id").all()]);
+  const repair = () => old.exec(migrations.find((m) => m.version === 10)!.sql);
+
+  it("moves them with one new version, the same in all but its quarter and why, and keeps the old one", () => {
+    before("2026-01-01", "2026-12-31");
+    task("undated", "2026-Q4");
+    task("dated", "2026-Q4", { due: "2027-01-02" });
+    task("done", "2026-Q4", { status: "done", done: "2026-12-31" });
+    migrate(old);
+    const device = (old.prepare("SELECT id FROM this_device").get() as { id: string }).id;
+    for (const id of ["undated", "dated", "done"]) {
+      const [was, now, ...more] = versions(id);
+      expect(more).toEqual([]);
+      expect(was!.quarter).toBe("2026-Q4");
+      expect(now).toEqual({ ...was, quarter: "2027-Q1", reason: expect.stringMatching(/\S/), device_id: device });
+    }
+    expect(versions("dated").at(-1)!.due_on).toBe("2027-01-02");
+    expect(versions("done").at(-1)).toMatchObject({ status: "done", done_on: "2026-12-31" });
+  });
+
+  it("leaves alone every other task: later quarters, dropped ones, and ones added outside the first meeting", () => {
+    before("2026-01-01", "2026-12-31");
+    task("first-quarter", "2027-Q1");
+    task("later", "2027-Q2", { due: "2027-05-15" });
+    task("dropped", "2026-Q4", { status: "dropped", reason: "Not needed" });
+    task("dashboard", "2026-Q4", { meeting: null });
+    // Filed wrongly at first, and since carried forward: only its newest version counts.
+    task("carried", "2026-Q4");
+    task("carried", "2027-Q2", { at: "2027-03-24T10:00:00.000Z" });
+    const was = everything();
+    migrate(old);
+    expect(everything()).toBe(was);
+  });
+
+  it("changes nothing when January 1st is in the new year's own first week", () => {
+    // January 1st, 2026 is a Thursday: 0.1.4 filed these rightly.
+    before("2025-01-01", "2025-12-31", "2025-12-30T10:00:00.000Z");
+    task("undated", "2026-Q1", { at: "2025-12-30T10:00:00.000Z" });
+    const was = everything();
+    migrate(old);
+    expect(everything()).toBe(was);
+  });
+
+  it("changes nothing the second time, or with no first meeting", () => {
+    before("2026-01-01", "2026-12-31");
+    task("undated", "2026-Q4");
+    migrate(old);
+    const once = everything();
+    repair();
+    expect(everything()).toBe(once);
+    expect(() => repair()).not.toThrow();
+  });
+
+  it("keeps the new version newest even if the clock has gone back", () => {
+    before("2026-01-01", "2026-12-31");
+    task("undated", "2026-Q4", { at: "2999-01-01T00:00:00.000Z" });
+    migrate(old);
+    expect(quarters("undated")).toEqual(["2026-Q4", "2027-Q1"]);
+    repair();
+    expect(quarters("undated")).toHaveLength(2);
+  });
+
+  it("moves the focus of a first meeting held on January 2nd, the newest choice, unless the quarter has one", () => {
+    const chosen = () => old.prepare("SELECT quarter, category_id FROM focus_choices ORDER BY recorded_at, id").all();
+    before("2026-01-02", "2027-01-01", "2027-01-02T10:00:00.000Z");
+    focus("2026-Q4", null, "2027-01-02T10:00:00.000Z");
+    focus("2026-Q4", "home", "2027-01-02T10:01:00.000Z");
+    migrate(old);
+    expect(chosen()).toEqual([{ quarter: "2026-Q4", category_id: null }, { quarter: "2026-Q4", category_id: "home" }, { quarter: "2027-Q1", category_id: "home" }]);
+    repair();
+    expect(chosen()).toHaveLength(3);
+    before("2026-01-02", "2027-01-01", "2027-01-02T10:00:00.000Z");
+    focus("2026-Q4", "home", "2027-01-02T10:00:00.000Z");
+    focus("2027-Q1", null, "2027-01-02T10:01:00.000Z");
+    migrate(old);
+    expect(chosen()).toHaveLength(2);
+  });
+
+  it("works out the first quarter exactly as the app does", () => {
+    for (const end of ["2025-12-31", "2026-12-31", "2027-12-31", "2028-12-31", "2033-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-05-09", "2026-06-29", "2027-06-30", "2027-09-30", "2027-10-03", "2028-02-28"]) {
+      before("2020-01-01", end);
+      task("old", "2000-Q1");
+      migrate(old);
+      expect(quarters("old").at(-1), end).toBe(firstQuarter([{ kind: "yearly", periodEnd: end, startedAt: AT }]));
+    }
   });
 });

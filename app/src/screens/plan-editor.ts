@@ -25,9 +25,11 @@ import { BookmarkX, Pencil, Plus, X } from "lucide";
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import type { Category, CategoryVersion, Goal, GoalVersion, Level, NewTaskVersion, Priority, Signal, SignalVersion, Task, TaskVersion, VersionStamp } from "../data/types.ts";
+import { taskQuarter } from "../logic/check-in.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { describeConfig, type StyleChoice } from "../logic/styles.ts";
 import { nearDate } from "../logic/dates-format.ts";
+import { firstQuarter } from "../logic/onboarding.ts";
 import { isTasksArea, TASKS_AREA_ID } from "../logic/tasks-area.ts";
 import { latest } from "../logic/versions.ts";
 import { button, fill, h, note } from "../ui/dom.ts";
@@ -36,7 +38,6 @@ import { inlineForms } from "../ui/inline-form.ts";
 import { segmented } from "../ui/inputs.ts";
 import { settingRow } from "../ui/setting-row.ts";
 import { signalAdder } from "./add-signal.ts";
-import { taskQuarter } from "./check-in.ts";
 import { goalComposer } from "./goal-cards.ts";
 import { goalForm, PRIORITIES, type GoalFormResult } from "./goal-form.ts";
 
@@ -103,7 +104,7 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
         title: result.name,
         categoryId: result.categoryId,
         priority: result.priority,
-        quarter: meeting ? meeting.planQuarter : taskQuarter(today, result.dueOn ?? null),
+        quarter: meeting ? meeting.planQuarter : taskQuarter(today, result.dueOn ?? null, firstQuarter(await client.listMeetings())),
         dueOn: result.dueOn ?? null,
         status: "open",
         reason: result.reason ?? null,
@@ -341,7 +342,7 @@ async function drawPlan(options: PlanEditorOptions, section: HTMLElement): Promi
       onSave: async (name, made) => {
         if ("task" in made) {
           const dueOn = made.task.dueOn;
-          await client.saveTaskVersion({ taskId: null, addedOn: today, plannedAt: null, title: name, categoryId: area.value, priority: "Low", quarter: taskQuarter(today, dueOn), dueOn, status: "open" });
+          await client.saveTaskVersion({ taskId: null, addedOn: today, plannedAt: null, title: name, categoryId: area.value, priority: "Low", quarter: taskQuarter(today, dueOn, firstQuarter(await client.listMeetings())), dueOn, status: "open" });
         } else {
           await client.saveGoalVersion({ goalId: null, categoryId: area.value, name, priority: "Medium", elevated: false, style: made.config.style, config: made.config, ...stamp(null) });
         }

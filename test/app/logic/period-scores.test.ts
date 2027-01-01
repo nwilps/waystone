@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Category, Task, TaskVersion } from "../../../app/src/data/types.ts";
+import type { Category, CheckIn, Goal, Task, TaskVersion } from "../../../app/src/data/types.ts";
 import { asOf, isWatched, loggedBy, revealedAt, reviewedAreas, trackedScores } from "../../../app/src/logic/period-scores.ts";
 import { isTasksArea, ownAreas, TASKS_AREA_ID, withTasksAreaIfUsed } from "../../../app/src/logic/tasks-area.ts";
 import { quarterSpan } from "../../../src/scoring/days.ts";
@@ -105,5 +105,29 @@ describe("your areas and the Tasks area (ADR-0038)", () => {
     expect(withTasksAreaIfUsed([tasksArea, area], [done, task("g", [version({ categoryId: TASKS_AREA_ID })])]).map((c) => c.id)).toEqual(["c1", TASKS_AREA_ID]);
     expect(isTasksArea(TASKS_AREA_ID)).toBe(true);
     expect(isTasksArea("c1")).toBe(false);
+  });
+});
+
+describe("the first quarter's scores start with the first meeting's plan (ADR-0039)", () => {
+  const span = quarterSpan(2027, 1);
+  const goal: Goal = {
+    id: "g1", createdAt: "2026-12-31T10:00:00.000Z",
+    versions: [{ id: "gv1", effectiveOn: "2027-01-01", retired: false, recordedAt: "2026-12-31T10:00:00.000Z", categoryId: "c1", name: "Walk", priority: "Medium", elevated: false, style: "frequency", config: { style: "frequency", per: "week", times: 7 } }],
+  };
+  const walked = (day: string, count: number): CheckIn => ({ id: day, goalId: "g1", day, value: { count }, loggedAt: `${day}T20:00:00.000Z` });
+  const scored = (checkIns: readonly CheckIn[], tasks: readonly Task[] = []) => trackedScores({ span, categories: [area], goals: [goal], tasks, checkIns, quarters: ["2027-Q1"] });
+
+  it("leave out January 1st to 3rd, 2027, the end of a week of Q4 2026", () => {
+    const week = ["2027-01-04", "2027-01-05", "2027-01-06"].map((day) => walked(day, 1));
+    const before = ["2027-01-01", "2027-01-02", "2027-01-03"].map((day) => walked(day, 0));
+    expect(scored([...before, ...week]).areas[0]!.goals[0]!.tracked).toBe(100);
+    expect(scored([...before, ...week])).toEqual(scored(week));
+    expect(scored(before).overall).toBeNull();
+  });
+
+  it("count the first meeting's task once it is in the first quarter, even done before the quarter's first Monday", () => {
+    const filed = version({ id: "d1", quarter: "2026-Q4", status: "done", doneOn: "2027-01-02", recordedAt: "2027-01-02T10:00:00.000Z" });
+    expect(scored([], [task("t4", [filed])]).areas[0]!.tasks).toBeNull();
+    expect(scored([], [task("t4", [filed, { ...filed, id: "d2", quarter: "2027-Q1", recordedAt: "2027-01-02T12:00:00.000Z" }])]).areas[0]!.tasks).toBe(100);
   });
 });

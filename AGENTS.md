@@ -60,7 +60,9 @@ Don't build ahead of the design.
   bare close button), 0038 (before the Mac: the identifier `com.waystone.app` and the data carried
   over; the hidden Tasks area, "Generic" when editing a task, Light with no felt score; Settings ▸
   Memories; levels and priorities small to big; no system menu or stray selection; Delete or
-  Backspace clears a gauge).
+  Backspace clears a gauge), 0039 (history starts at the first meeting's plan: no task, focus or
+  meeting before its first quarter, `firstQuarter` in `app/src/logic/onboarding.ts`; the one-time
+  repair in migration 10).
 - Releases: 0034 (updates only when asked, a backup before every install, saving on close, the
   release workflow; how to release in `docs/RELEASING.md`, where the data lives there too).
 

@@ -57,6 +57,11 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
         "tasks_area_and_memories_in_settings",
         include_str!("../migrations/0009_tasks_area_and_memories_in_settings.sql"),
     ),
+    (
+        10,
+        "first_meeting_first_quarter",
+        include_str!("../migrations/0010_first_meeting_first_quarter.sql"),
+    ),
 ];
 
 /// The folder Waystone's data lived in before its identifier became
@@ -288,6 +293,63 @@ mod tests {
             .query_row("SELECT id FROM this_device", [], |row| row.get(0))
             .unwrap();
         assert_eq!(first, second);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn moves_the_first_meetings_tasks_to_its_first_quarter_when_an_old_file_opens() {
+        // A file as 0.1.4 left it (ADR-0039): January 1st, 2027 is a Friday,
+        // so the first meeting's task was filed in the old year's Q4.
+        let folder =
+            std::env::temp_dir().join(format!("waystone-test-quarter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join(FILE_NAME);
+        let old = Connection::open(&path).unwrap();
+        configure(&old).unwrap();
+        old.execute_batch(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT;",
+        )
+        .unwrap();
+        for &(version, name, sql) in MIGRATIONS.iter().filter(|(version, _, _)| *version < 10) {
+            old.execute_batch(sql).unwrap();
+            old.execute(
+                "INSERT INTO schema_migrations VALUES (?1, ?2, 't')",
+                params![version, name],
+            )
+            .unwrap();
+            old.pragma_update(None, "user_version", version).unwrap();
+        }
+        old.execute_batch(
+            "INSERT INTO meetings (id, kind, period_start, period_end, started_at, finished_at, device_id)
+             VALUES ('m', 'yearly', '2026-01-01', '2026-12-31', '2026-12-30T10:00:00.000Z', '2026-12-31T10:00:00.000Z', 'd');
+             INSERT INTO tasks (id, added_on, meeting_id, created_at, device_id)
+             VALUES ('t', '2026-12-31', 'm', '2026-12-31T09:00:00.000Z', 'd');
+             INSERT INTO task_versions (task_id, title, category_id, quarter, due_on, recorded_at, device_id)
+             VALUES ('t', 'Book the trip', 'tasks', '2026-Q4', '2027-01-02', '2026-12-31T09:00:00.000Z', 'd');",
+        )
+        .unwrap();
+        drop(old);
+        // Opening it is all it takes, and opening it again adds nothing.
+        for _ in 0..2 {
+            let opened = open(&path).unwrap();
+            assert!(opened.backup_problem.is_none());
+            let tasks = crate::store::tasks(&opened.connection).unwrap();
+            let versions = &tasks[0].versions;
+            assert_eq!(versions.len(), 2);
+            assert_eq!(versions[0].quarter, "2026-Q4");
+            assert_eq!(versions[1].quarter, "2027-Q1");
+            assert_eq!(versions[1].due_on.as_deref(), Some("2027-01-02"));
+        }
+        // The file was copied aside first, as it was.
+        let kept_aside = backup::folder_for(&path).join("before-update-v10.sqlite3");
+        let copy = Connection::open(kept_aside).unwrap();
+        let kept: i64 = copy
+            .query_row("SELECT count(*) FROM task_versions", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(kept, 1);
+        // Closed before the folder goes: Windows won't delete an open file.
+        drop(copy);
         std::fs::remove_dir_all(folder).unwrap();
     }
 

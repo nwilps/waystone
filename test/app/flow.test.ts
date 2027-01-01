@@ -780,6 +780,11 @@ describe("the interface, end to end", () => {
     await submit($(".goal-composer") as HTMLFormElement);
     expect(conflict().versions.at(-1).retired).toBe(true);
     expect(db.tasks.map((x: any) => [x.versions.at(-1).title, x.plannedAt, x.versions.at(-1).status, x.versions.at(-1).dueOn])).toEqual([["Handling conflict", "m", "open", "2027-02-15"]]);
+    // With no date it is the plan's first quarter's, though January 1st, 2027 is in Q4 2026's last week (ADR-0039).
+    await clickText(onboarding("area-goals.change", { what: "Handling conflict" }));
+    for (const key of ["profile.day-label", "profile.month-label", "profile.year-label"]) type(dueBox(key), "");
+    await submit($(".goal-composer") as HTMLFormElement);
+    expect(db.tasks[0].versions.at(-1)).toMatchObject({ dueOn: null, quarter: "2027-Q1", status: "open" });
     await clickText(onboarding("common.remove", { what: "Handling conflict" }));
     expect(db.tasks[0].versions.at(-1).status).toBe("dropped");
     // More than an area holds well, for the load check to notice.

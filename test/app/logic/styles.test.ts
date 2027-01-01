@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountFrom, feltScoreFrom, inputKind, quarterKey, sessionDone, stepCount, tasksFor } from "../../../app/src/logic/check-in.ts";
+import { amountFrom, feltScoreFrom, inputKind, quarterKey, sessionDone, stepCount, taskQuarter, tasksFor } from "../../../app/src/logic/check-in.ts";
 import { choiceOf, defaultConfig, describeConfig, STYLE_CHOICES } from "../../../app/src/logic/styles.ts";
 import type { Task } from "../../../app/src/data/types.ts";
 import { copyFrom } from "../../../app/src/logic/copy.ts";
@@ -79,6 +79,20 @@ describe("check-in values", () => {
   it("name quarters by the Thursday rule", () => {
     expect(quarterKey("2027-02-10")).toBe("2027-Q1");
     expect(quarterKey("2027-01-01")).toBe("2026-Q4");
+  });
+
+  it("file a task in the quarter it is due in, never before the first meeting's plan (ADR-0039)", () => {
+    // January 1st, 2027 is a Friday, in the last week of Q4 2026.
+    expect(taskQuarter("2027-01-01", null, "2027-Q1")).toBe("2027-Q1");
+    expect(taskQuarter("2027-01-01", "2027-01-02", "2027-Q1")).toBe("2027-Q1");
+    expect(taskQuarter("2027-01-01", "2027-02-15", "2027-Q1")).toBe("2027-Q1");
+    expect(taskQuarter("2027-01-01", "2027-05-15", "2027-Q1")).toBe("2027-Q2");
+    // Added from the dashboard between the first meeting and its plan.
+    expect(taskQuarter("2026-12-31", null, "2027-Q1")).toBe("2027-Q1");
+    expect(taskQuarter("2026-12-31", "2026-12-31", "2027-Q1")).toBe("2027-Q1");
+    // A year whose January 1st is a Thursday, and any later day: the Thursday rule as it was.
+    expect(taskQuarter("2026-01-01", null, "2026-Q1")).toBe("2026-Q1");
+    expect(taskQuarter("2028-01-01", null, "2027-Q1")).toBe("2027-Q4");
   });
 
   it("show open tasks, and done ones only on the day they were done", () => {

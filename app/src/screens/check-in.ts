@@ -18,7 +18,7 @@ import { daysOf, monthSpanOf, weekSpanOf, type Day, type Span } from "../../../s
 import type { CheckInValue } from "../../../src/scoring/types.ts";
 import type { Client } from "../data/client.ts";
 import type { Goal, GoalVersion, Task } from "../data/types.ts";
-import { amountFrom, inputKind, quarterKey, sessionDone, stepCount, tasksFor } from "../logic/check-in.ts";
+import { amountFrom, inputKind, sessionDone, stepCount, tasksFor } from "../logic/check-in.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { longDate, nearDate } from "../logic/dates-format.ts";
 import { describeConfig } from "../logic/styles.ts";
@@ -261,6 +261,3 @@ export function checkInPanel(options: { client: Client; day: Day; showCounts: bo
   void refresh();
   return { element, signals: signalsElement, tasks: tasksElement, refresh };
 }
-
-/** Today's tasks' quarter, for a task added from the dashboard. */
-export const taskQuarter = (today: Day, dueOn: Day | null) => quarterKey(dueOn && dueOn > today ? dueOn : today);

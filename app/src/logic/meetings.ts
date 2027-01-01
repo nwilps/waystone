@@ -8,7 +8,7 @@ import { addDays, daysBetween, quarterSpan, yearSpan, type Day, type Span } from
 import type { Meeting, MeetingSkip, StepReached } from "../data/types.ts";
 import { copyFrom } from "./copy.ts";
 import { MEETING_DATES, describeCountdown } from "./countdown.ts";
-import { memoryIndex, memoryStep } from "./onboarding.ts";
+import { firstQuarter, memoryIndex, memoryStep } from "./onboarding.ts";
 
 const t = copyFrom("interface/meetings.txt");
 
@@ -130,7 +130,9 @@ const skipped = (slot: MeetingSlot, skips: readonly Pick<MeetingSkip, "kind" | "
 /**
  * What the dashboard offers today. The onboarding is the first meeting:
  * nothing that opened before it finished is offered afterwards, and it counts
- * as its own year's yearly meeting.
+ * as its own year's yearly meeting. Nor is a meeting offered that reviews only
+ * quarters before its plan's first (ADR-0039): held early in December, the
+ * old year's Q4 meeting has nothing of Waystone's to look back on.
  *
  * A meeting is never silently lost (ADR-0019): one whose days passed without
  * it is offered, oldest first and ahead of the one due now, until it is held
@@ -146,9 +148,13 @@ export function meetingStatus(
   if (open) return { state: "resume", meeting: open };
   const onboarded = meetings.map((m) => m.finishedAt).filter((f): f is string => f !== null).sort()[0];
   const from = onboarded ? onboarded.slice(0, 10) : today;
+  const start = firstQuarter(meetings);
+  const tracked = (slot: MeetingSlot) => start === null || slot.reviewQuarters.at(-1)! >= start;
   const year = Number(today.slice(0, 4));
   const first = Math.min(year - 1, Number(from.slice(0, 4)));
-  const slots = meetingSlots(first, year + 1).filter((s) => s.opensOn >= from && !held(s, meetings) && !skipped(s, skips));
+  // Far enough that one always follows, even if the clock has gone back since the first meeting.
+  const last = Math.max(year, start === null ? year : Number(start.slice(0, 4))) + 1;
+  const slots = meetingSlots(first, last).filter((s) => s.opensOn >= from && tracked(s) && !held(s, meetings) && !skipped(s, skips));
   const missed = slots.find((s) => s.closesOn < today);
   if (missed) return { state: "missed", slot: missed };
   const due = slots.find((s) => s.opensOn <= today && today <= s.closesOn);

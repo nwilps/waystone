@@ -13,6 +13,9 @@ the first stone, and the path is revealed as it is laid.*
 (memory prompts in place of Memories), ADR-0025 (the trajectory by area, stones in two stages) and
 ADR-0026 (two halves in place of two fixed days, and the screens redesigned).*
 
+*Added to by ADR-0039: Waystone's history starts with this meeting's plan, and nothing planned in it
+belongs to an earlier quarter.*
+
 The first meeting is the onboarding, split over two days at the turn of the year.
 
 **Day one (Dec 30): looking back.** There is no tracked data yet, so it is pure reflection. Name and

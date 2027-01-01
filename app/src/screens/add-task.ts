@@ -8,12 +8,13 @@
 import type { Day } from "../../../src/scoring/days.ts";
 import type { Client } from "../data/client.ts";
 import { parseDueDate } from "../logic/birth-date.ts";
+import { taskQuarter } from "../logic/check-in.ts";
 import { copyFrom } from "../logic/copy.ts";
+import { firstQuarter } from "../logic/onboarding.ts";
 import { TASKS_AREA_ID } from "../logic/tasks-area.ts";
 import { dateBoxes } from "../ui/date-boxes.ts";
 import { openDialog } from "../ui/dialog.ts";
 import { button, h, note } from "../ui/dom.ts";
-import { taskQuarter } from "./check-in.ts";
 
 const t = copyFrom("interface/everyday.txt");
 const shared = copyFrom("interface/shared.txt");
@@ -44,7 +45,8 @@ export function addTaskDialog(client: Client, today: Day, onAdded: () => void): 
     if ("problem" in parsed) return problem.say(parsed.problem);
     try {
       const dueOn = parsed.day;
-      await client.saveTaskVersion({ taskId: null, addedOn: today, title: name.value.trim(), categoryId: TASKS_AREA_ID, priority: "Low", quarter: taskQuarter(today, dueOn), dueOn, status: "open" });
+      const first = firstQuarter(await client.listMeetings());
+      await client.saveTaskVersion({ taskId: null, addedOn: today, title: name.value.trim(), categoryId: TASKS_AREA_ID, priority: "Low", quarter: taskQuarter(today, dueOn, first), dueOn, status: "open" });
       dialog.close();
       onAdded();
     } catch (error) {

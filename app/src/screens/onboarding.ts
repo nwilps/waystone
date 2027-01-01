@@ -30,6 +30,7 @@ import type { Client } from "../data/client.ts";
 import type { Category, FaithPreference, FeltScore, Goal, Level, Meeting, MemorySpot, Profile, QuestionDraw, StepReached, Task, TrajectoryItem } from "../data/types.ts";
 import { MARKS, markAge } from "../logic/ages.ts";
 import { parseBirthDate } from "../logic/birth-date.ts";
+import { taskQuarter } from "../logic/check-in.ts";
 import { contentText } from "../logic/content-files.ts";
 import { copyFrom } from "../logic/copy.ts";
 import { fieldsOf, headed, parseScript, type Prompt } from "../logic/content.ts";
@@ -56,7 +57,6 @@ import { writingField } from "../ui/writing.ts";
 import { allWords } from "../ui/term.ts";
 import { faithPicker } from "./faith-picker.ts";
 import { goalComposer } from "./goal-cards.ts";
-import { taskQuarter } from "./check-in.ts";
 import { NUDGES, onboardingPrompts, preferenceIn } from "./questions.ts";
 import { pagedStep } from "./paged.ts";
 import { finishWithReport, reportFor } from "./report-writer.ts";
@@ -552,7 +552,7 @@ async function saveFromCard(context: Context, areaId: string, name: string, made
   const { client, meeting, years } = context;
   if ("task" in made) {
     const dueOn = made.task.dueOn;
-    const quarter = taskQuarter(years.planStart, dueOn);
+    const quarter = taskQuarter(years.planStart, dueOn, years.firstQuarter);
     if (editing?.kind === "task") {
       const v = editing.task.versions.at(-1)!;
       await client.saveTaskVersion({ ...v, taskId: editing.task.id, title: name, dueOn, quarter, meetingId: null });

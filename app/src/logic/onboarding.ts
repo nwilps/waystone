@@ -3,8 +3,9 @@
  * up again (ADR-0014). Two halves, looking back then looking forward, either
  * in one sitting or split at the halfway point. Pure: no DOM, no data access.
  */
-import { addDays, quarterOf, type Day } from "../../../src/scoring/days.ts";
-import type { StepReached } from "../data/types.ts";
+import { addDays, type Day } from "../../../src/scoring/days.ts";
+import type { Meeting, StepReached } from "../data/types.ts";
+import { quarterKey } from "./check-in.ts";
 
 /** Before the looking back: who you are, the faith question, the cairn, the opening (ADR-0026). */
 export const BEFORE = ["profile", "faith", "cairn", "opening"] as const;
@@ -188,6 +189,30 @@ export interface OnboardingYears {
 }
 
 /**
+ * The first quarter of a plan beginning on `planStart` (ADR-0039): the one its
+ * week belongs to by the Thursday rule or the calendar's, whichever is later.
+ * They differ only when a quarter's first days are a Friday, Saturday or
+ * Sunday: that week closes the quarter before, and a plan that has just begun
+ * has no quarter before it. January 1st, 2027, a Friday, gives 2027-Q1.
+ */
+export function firstQuarterFrom(planStart: Day): string {
+  const byWeek = quarterKey(planStart);
+  const byCalendar = `${planStart.slice(0, 4)}-Q${Math.floor((Number(planStart.slice(5, 7)) - 1) / 3) + 1}`;
+  return byWeek > byCalendar ? byWeek : byCalendar;
+}
+
+/**
+ * The quarter Waystone's history starts with: the first of the plan made at
+ * the first meeting (ADR-0039). No task is filed, and no meeting offered, for
+ * a quarter before it. The plan begins the day after the period that meeting
+ * looked back on. Null before the first meeting.
+ */
+export function firstQuarter(meetings: readonly Pick<Meeting, "kind" | "periodEnd" | "startedAt">[]): string | null {
+  const first = meetings.filter((m) => m.kind === "yearly").sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1))[0];
+  return first ? firstQuarterFrom(addDays(first.periodEnd, 1)) : null;
+}
+
+/**
  * Which year the onboarding looks back on and plans for. In December (the
  * normal case, Dec 30–31) it reviews this calendar year and plans the next,
  * starting January 1. Begun any other time, it reviews the past twelve months
@@ -202,16 +227,15 @@ export function onboardingYears(today: Day): OnboardingYears {
       periodEnd: `${year}-12-31`,
       planYear: year + 1,
       planStart: `${year + 1}-01-01`,
-      firstQuarter: `${year + 1}-Q1`,
+      firstQuarter: firstQuarterFrom(`${year + 1}-01-01`),
     };
   }
-  const { year: qYear, quarter } = quarterOf(today);
   return {
     reviewLabel: "the past year",
     periodStart: addDays(today, -365),
     periodEnd: addDays(today, -1),
     planYear: year,
     planStart: today,
-    firstQuarter: `${qYear}-Q${quarter}`,
+    firstQuarter: firstQuarterFrom(today),
   };
 }
